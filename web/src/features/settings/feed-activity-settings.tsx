@@ -10,10 +10,12 @@ export function FeedActivitySettings({
   userId,
   personalize,
   onChange,
+  onCleared,
 }: {
   userId: string;
   personalize: boolean;
   onChange: (userId: string, personalize: boolean) => void;
+  onCleared?: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -44,6 +46,7 @@ export function FeedActivitySettings({
     try {
       await api.clearFeedActivity();
       setCleared(true);
+      onCleared?.();
       return true;
     } catch (reason) {
       setClearError(errorMessage(reason));
@@ -84,7 +87,7 @@ export function FeedActivitySettings({
         <div className="min-w-0">
           <p className="text-sm font-medium">Clear feed activity</p>
           <p className="mt-0.5 text-sm text-muted-foreground" aria-live="polite">
-            {cleared ? "Your feed activity was cleared." : "Delete everything recorded so far."}
+            {cleared ? "Your feed activity was cleared." : "Delete everything recorded so far, and reset your topics, snoozes, ratings and sliders."}
           </p>
         </div>
         <ConfirmationDialog
@@ -102,7 +105,7 @@ export function FeedActivitySettings({
             </button>
           }
           title="Clear feed activity?"
-          description="This deletes the record of posts you viewed and interacted with. Your posts, likes and follows stay as they are."
+          description="This deletes the record of posts you viewed and interacted with, your topic choices, snoozes and post ratings, and sets the sliders back to the middle. Your posts, likes and follows stay as they are."
           confirmLabel="Clear activity"
           destructive
           error={clearError}
