@@ -25,6 +25,9 @@ export type SessionUser = User & {
   /** `null` means the default navigation. */
   navigation: NavigationItem[] | null;
   feedPersonalize: boolean;
+  feedDiscovery: number;
+  feedFreshness: number;
+  feedReplies: number;
   namePaintsDisabled: boolean;
   namePaintAnimationsDisabled: boolean;
 };
