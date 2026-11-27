@@ -534,8 +534,12 @@ function RouteFallback({ fullPage }: { fullPage: boolean }) {
 
 function HomeFeed({ session }: { session: Session | null }) {
   usePageTitle("Feed");
+  const { pathname } = useLocation();
   if (session === null) return <PostListSkeleton />;
-  if (feedLocked(session)) return <Navigate to="/following" replace />;
+  if (feedLocked(session))
+    return pathname === "/"
+      ? <Navigate to="/following" replace />
+      : <HomeFeedList session={session} surface="following" header={<TrendingTopicsStrip />} />;
   return <HomeFeedList session={session} surface="for_you" header={<TrendingTopicsStrip />} />;
 }
 function GuestHome({ session, onLogoClick }: { session: Session | null; onLogoClick: (event: MouseEvent<HTMLAnchorElement>) => void }) {
