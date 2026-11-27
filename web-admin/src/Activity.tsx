@@ -37,6 +37,7 @@ const actionLabels: Record<string, string> = {
   reviewEventSubmission: 'Reviewed event entry', publishEventResults: 'Published event results', unpublishEventResults: 'Unpublished event results',
   banUser: 'Banned account', unbanUser: 'Unbanned account', removeUser: 'Removed account',
   endVoiceChat: 'Ended voice chat',
+  updateFeedConfig: 'Changed feed configuration',
 }
 const label = (action: string) => actionLabels[action] ?? action
 const destructive = new Set(['removePost', 'removeImageFlag', 'banUser', 'removeUser', 'deleteEvent'])
