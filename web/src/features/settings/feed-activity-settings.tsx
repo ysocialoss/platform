@@ -5,6 +5,7 @@ import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { SettingsGroup } from "./settings-group";
 import { AuthApi } from "@ysocialoss/shared";
 import type { Session } from "@/lib/shared-types";
+import { forgetRankedFeeds } from "@/features/feed/use-feed";
 
 export function FeedActivitySettings({
   userId,
@@ -32,6 +33,7 @@ export function FeedActivitySettings({
       if (!current.authenticated || current.needsOnboarding || current.user.id !== userId)
         throw new Error("account changed");
       const saved = await api.setFeedPreferences(checked);
+      forgetRankedFeeds();
       onChange(userId, saved.personalize);
     } catch (reason) {
       onChange(userId, !checked);
@@ -45,6 +47,7 @@ export function FeedActivitySettings({
     setClearError("");
     try {
       await api.clearFeedActivity();
+      forgetRankedFeeds();
       setCleared(true);
       onCleared?.();
       return true;
