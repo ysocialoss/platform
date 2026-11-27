@@ -28,6 +28,7 @@ export type SessionUser = User & {
   feedDiscovery: number;
   feedFreshness: number;
   feedReplies: number;
+  ageConfirmed: boolean;
   namePaintsDisabled: boolean;
   namePaintAnimationsDisabled: boolean;
 };
