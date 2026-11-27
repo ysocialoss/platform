@@ -21,6 +21,7 @@ import { preloadRoute } from "@/routes";
 import { defaultNavigation, hiddenNavigation, navigation } from "./navigation";
 import { HiddenNavigation } from "./hidden-navigation";
 import { useShowHiddenNavigation } from "@/lib/show-hidden-navigation";
+import { useFeedUnlock } from "@/features/feed/feed-unlock";
 
 const COMPACT_AFTER = 64;
 const MOBILE_BLUR_LEVELS = [1, 4, 12, 28];
@@ -137,6 +138,7 @@ export function MobileNavigation({ auth }: { auth: AuthState }) {
     <UserRound aria-hidden="true" />
   );
   const order = account?.user.navigation ?? defaultNavigation;
+  const feedUnlock = useFeedUnlock(auth);
   const showHidden = useShowHiddenNavigation();
   const hidden = showHidden ? hiddenNavigation(order, !!user) : [];
   const items = order
@@ -159,6 +161,9 @@ export function MobileNavigation({ auth }: { auth: AuthState }) {
               callClassName="h-[1.125rem] min-w-[1.125rem] bg-white text-zinc-950 ring-zinc-950"
             />
           ) : undefined,
+        locked: id === "feed" && feedUnlock.locked,
+        onLockedClick: id === "feed" ? feedUnlock.unlock : undefined,
+        tag: id === "feed" ? "Beta" : undefined,
       };
     });
   const activeTo = pathname.startsWith("/posts/")
@@ -205,6 +210,7 @@ export function MobileNavigation({ auth }: { auth: AuthState }) {
               className="pointer-events-auto w-max min-w-0 max-w-80"
             />
           )}
+          {feedUnlock.dialog}
           <div
             inert={!newPost}
             className={cn(

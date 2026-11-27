@@ -248,6 +248,26 @@ const pageSchema = z.object({
   nextCursor: z.nullable(z.string()),
   serverNow: z.string(),
 });
+export const feedReasons = ["explore", "network", "following", "conversation", "social", "nearby", "popular", "recent"] as const;
+const placementSchema = z.object({
+  requestId: z.string(),
+  position: z.int(),
+  reason: z._default(z.enum(feedReasons), "recent"),
+});
+export type FeedPlacement = z.infer<typeof placementSchema>;
+export type FeedReason = (typeof feedReasons)[number];
+const placementsSchema = z._default(z.record(z.string(), placementSchema), {});
+const followingPageSchema = z.extend(pageSchema, {
+  requestId: z._default(z.nullable(z.string()), null),
+  placements: placementsSchema,
+});
+const rankedPageSchema = z.extend(pageSchema, {
+  requestId: z._default(z.nullable(z.string()), null),
+  placements: placementsSchema,
+  caughtUp: z._default(z.boolean(), false),
+  fallback: z._default(z.boolean(), false),
+});
+export type RankedPage = z.infer<typeof rankedPageSchema>;
 const feedPreferencesSchema = z.object({ personalize: z.boolean(), chosen: z._default(z.boolean(), true), cleared: z.optional(z.number()) });
 const postResponseSchema = z.object({
   post: postSchema,
@@ -1274,13 +1294,21 @@ export const api = {
       signal,
     );
   },
+  forYou: (cursor?: string, signal?: AbortSignal) =>
+    request(
+      `/api/feed/for-you${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+      rankedPageSchema,
+      "GET",
+      undefined,
+      signal,
+    ),
   following: (cursor?: string, signal?: AbortSignal, anchor?: string) => {
     const query = new URLSearchParams();
     if (anchor) query.set("anchor", anchor);
     if (cursor) query.set("cursor", cursor);
     return request(
       `/api/feed/following${query.size ? `?${query}` : ""}`,
-      pageSchema,
+      followingPageSchema,
       "GET",
       undefined,
       signal,
@@ -1300,8 +1328,10 @@ export const api = {
     request(`/api/drafts/${encodeURIComponent(id)}`, z.undefined(), "DELETE", undefined, AbortSignal.timeout(10_000)),
   feedPreferences: (signal?: AbortSignal) =>
     request("/api/feed/preferences", feedPreferencesSchema, "GET", undefined, signal),
-  setFeedPreferences: (personalize: boolean) =>
-    request("/api/feed/preferences", feedPreferencesSchema, "PATCH", { personalize }, AbortSignal.timeout(10_000)),
+  setFeedPreferences: (personalize: boolean, source?: "nav") =>
+    request("/api/feed/preferences", feedPreferencesSchema, "PATCH", source ? { personalize, source } : { personalize }, AbortSignal.timeout(10_000)),
+  feedChoiceDeclined: () =>
+    request("/api/feed/choice-declined", z.undefined(), "POST", undefined, AbortSignal.timeout(10_000)),
   clearFeedActivity: () =>
     request("/api/feed/reset", z.object({ cleared: z.number() }), "POST", undefined, AbortSignal.timeout(15_000)),
   search: (query: string, signal?: AbortSignal) =>

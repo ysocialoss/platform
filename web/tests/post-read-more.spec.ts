@@ -28,7 +28,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       reposted: false,
     };
     await signInForFeed(page);
-    await page.route("**/api/posts", (route) =>
+    await page.route(/\/api\/(posts|feed\/for-you)$/, (route) =>
       route.fulfill({
         json: { posts: [post], nextCursor: null, serverNow: post.createdAt },
       }),
