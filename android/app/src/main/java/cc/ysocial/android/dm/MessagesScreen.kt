@@ -1,5 +1,6 @@
 package cc.ysocial.android.dm
 
+import androidx.annotation.DrawableRes
 import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -80,6 +81,18 @@ import androidx.compose.ui.res.pluralStringResource
 import android.content.Context
 import androidx.compose.ui.platform.LocalContext
 
+@Composable
+private fun HeaderAction(@DrawableRes icon: Int, label: String, muted: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(40.dp)) {
+        Icon(
+            painterResource(icon),
+            label,
+            Modifier.size(16.dp),
+            tint = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
 /** Why the Messages tab can't show conversations, if it can't. */
 enum class MessagesAccess { SignedOut, Waitlisted, Allowed }
 
@@ -95,27 +108,27 @@ fun MessagesScreen(
     val ready = controller.ready
     Column(modifier = modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth().height(56.dp).padding(start = 20.dp, end = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = 16.dp, bottom = 12.dp).heightIn(min = 40.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = stringResource(R.string.messages_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
             )
             if (access == MessagesAccess.Allowed && ready != null) {
+                HeaderAction(LucideR.drawable.lucide_ic_settings, stringResource(R.string.dm_settings_title), muted = true, onClick = controller::openSettings)
                 if (controller.canReadAll) {
-                    IconButton(onClick = controller::readAll, enabled = !controller.busy) {
-                        Icon(painterResource(LucideR.drawable.lucide_ic_check_check), stringResource(R.string.dm_read_all))
-                    }
+                    HeaderAction(
+                        LucideR.drawable.lucide_ic_check_check,
+                        stringResource(R.string.dm_read_all),
+                        muted = true,
+                        enabled = !controller.busy,
+                        onClick = controller::readAll,
+                    )
                 }
-                IconButton(onClick = controller::openSettings) {
-                    Icon(painterResource(LucideR.drawable.lucide_ic_settings), stringResource(R.string.dm_settings_title))
-                }
-                IconButton(onClick = { composing = true }) {
-                    Icon(painterResource(LucideR.drawable.lucide_ic_square_pen), stringResource(R.string.new_message))
-                }
+                HeaderAction(LucideR.drawable.lucide_ic_plus, stringResource(R.string.new_message), onClick = { composing = true })
             }
         }
         when {
