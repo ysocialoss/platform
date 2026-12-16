@@ -29,6 +29,8 @@ import cc.ysocial.android.auth.UnreachableScreen
 import cc.ysocial.android.home.HomeFeeds
 import cc.ysocial.android.home.HomeFeedScreen
 import cc.ysocial.android.navigation.MainScreen
+import cc.ysocial.android.home.ComposerSlot
+import cc.ysocial.shared.composer.ComposerInspiration
 import cc.ysocial.android.post.LocalPostInteractions
 import cc.ysocial.android.post.PostInteractions
 import cc.ysocial.android.post.LocalOpenPost
@@ -444,6 +446,11 @@ private fun AuthGate(
         onOpened()
     }
     val showHome: () -> Unit = { showTab = ShowTab(BottomNavTab.Home) }
+    val composerSlot = composers.newPost?.takeIf { active != null }?.let { controller ->
+        ComposerSlot(ComposerInspiration.label(controller.inspiration)) {
+            if (interactions.canReply) newPostOpen = true else interactions.promptForAccess()
+        }
+    }
     var statusOpen by rememberSaveable { mutableStateOf(false) }
     // Straight into the chat with someone, from their profile. Without this phone set up, Messages says what's missing.
     val messagePerson: (String) -> Unit = { handle ->
@@ -538,7 +545,7 @@ private fun AuthGate(
                 tabs = tabs,
                 hiddenTabs = allowedTabs - tabs.toSet(),
                 showHidden = appearance.showHiddenTabs,
-                followingContent = { onTab -> FollowingScreen(homeFeeds, onTab && tabsVisible, interactions.outgoingPosts) },
+                followingContent = { onTab -> FollowingScreen(homeFeeds, onTab && tabsVisible, interactions.outgoingPosts, composerSlot) },
                 searchContent = {
                     CompositionLocalProvider(LocalFeedPlace provides FeedPlace(FeedSurface.Search, active = tabsVisible)) {
                         SearchScreen(api = search, recent = recentSearches, onBack = null)
@@ -564,6 +571,7 @@ private fun AuthGate(
                         active = onTab && tabsVisible,
                         following = dmAllowed && BottomNavTab.Following !in tabs,
                         outgoing = interactions.outgoingPosts,
+                        composer = composerSlot,
                     )
                 },
                 onSignIn = { session.signIn(context) },

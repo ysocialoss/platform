@@ -1,5 +1,8 @@
 package cc.ysocial.android.home
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -150,8 +153,19 @@ fun FeedList(
     /** Scroll here once, then call [onRestored]. */
     restore: FeedPosition? = null,
     onRestored: () -> Unit = {},
+    composer: (@Composable () -> Unit)? = null,
+    onComposerHidden: ((Boolean) -> Unit)? = null,
 ) {
     val listState = rememberLazyListState()
+    var composerHeight by remember { mutableIntStateOf(0) }
+    val composerHidden by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset >= composerHeight }
+    }
+    if (composer != null && onComposerHidden != null) {
+        val report by rememberUpdatedState(onComposerHidden)
+        LaunchedEffect(composerHidden, onComposerHidden) { report(composerHidden) }
+        DisposableEffect(Unit) { onDispose { report(false) } }
+    }
     val scope = rememberCoroutineScope()
     val topPx = with(LocalDensity.current) { top.roundToPx() }
     LaunchedEffect(scrollToTopKey) { if (scrollToTopKey != null) listState.animateScrollToItem(0) }
@@ -208,7 +222,15 @@ fun FeedList(
                 contentPadding = PaddingValues(top = top, bottom = LocalFloatingNavPadding.current),
             ) {
                 // Always there, so a list that's at the top stays there when posts are added.
-                item(key = "header") { Box(Modifier.fillMaxWidth().heightIn(min = 1.dp)) { header() } }
+                item(key = "header") {
+                    Column(Modifier.fillMaxWidth().heightIn(min = 1.dp)) {
+                        if (composer != null) {
+                            Box(Modifier.padding(horizontal = 16.dp).onSizeChanged { composerHeight = it.height }) { composer() }
+                            Spacer(Modifier.height(24.dp))
+                        }
+                        header()
+                    }
+                }
                 itemsIndexed(feed, key = { _, it -> "${it.post.id}-${it.repostedBy?.handle}" }) { index, item ->
                     PostPosition(index) {
                         FeedPost(

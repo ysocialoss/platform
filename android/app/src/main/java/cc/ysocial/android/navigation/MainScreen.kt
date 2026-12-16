@@ -22,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -108,6 +109,7 @@ fun MainScreen(
     var legalOpen by rememberSaveable { mutableStateOf(false) }
     var accountOpen by rememberSaveable { mutableStateOf(false) }
     var notificationsOpen by rememberSaveable { mutableStateOf(false) }
+    val newPostShown = remember { mutableStateMapOf<BottomNavTab, Boolean>() }
     val navScroll = rememberFloatingNavScrollState()
     // The screens are the haze source; the nav's glass and the bottom blur sample them.
     val hazeState = rememberHazeState()
@@ -165,6 +167,7 @@ fun MainScreen(
                             key = { pages.getOrElse(it) { _ -> it } },
                         ) { page ->
                             val tab = pages.getOrNull(page)
+                            val reportNewPost = remember(tab) { { show: Boolean -> if (tab != null) newPostShown[tab] = show } }
                             val underHeader = tab == BottomNavTab.Home || tab == BottomNavTab.Following
                             Box(
                                 modifier = Modifier
@@ -172,6 +175,7 @@ fun MainScreen(
                                     .then(if (underHeader) Modifier else Modifier.padding(top = topInset + MobileHeaderHeight)),
                                 contentAlignment = Alignment.Center,
                             ) {
+                                CompositionLocalProvider(LocalNewPostTarget provides reportNewPost) {
                                 when (tab) {
                                     BottomNavTab.Home -> homeContent(pagerState.settledPage == page && !settingsOpen)
                                     BottomNavTab.Following -> followingContent(pagerState.settledPage == page && !settingsOpen)
@@ -181,6 +185,7 @@ fun MainScreen(
                                     BottomNavTab.Activity -> activityContent(pagerState.settledPage == page && !settingsOpen)
                                     BottomNavTab.Profile -> profileContent { settingsOpen = true }
                                     null -> Unit
+                                }
                                 }
                             }
                         }
@@ -220,6 +225,7 @@ fun MainScreen(
                 onProfileHold = onProfileTabHold,
                 compact = navScroll.compact,
                 onNewPostClick = onNewPostClick,
+                newPostVisible = pages.getOrNull(pagerState.currentPage)?.let { newPostShown[it] } == true,
                 hazeState = hazeState,
                 modifier = Modifier.align(Alignment.BottomCenter),
                 badges = badges,
