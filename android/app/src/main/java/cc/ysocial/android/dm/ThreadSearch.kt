@@ -214,7 +214,7 @@ internal fun ThreadSearchResults(search: ThreadSearch, context: ConversationCont
                 Row(
                     Modifier.fillMaxWidth().clickable { onPick(hit.message.id) }.padding(horizontal = 16.dp, vertical = 10.dp),
                 ) {
-                    UserAvatar(sender?.avatarUrl, Modifier.size(36.dp))
+                    UserAvatar(sender?.avatarUrl, Modifier.size(36.dp), name = sender?.let { it.displayName.ifBlank { it.handle } })
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {

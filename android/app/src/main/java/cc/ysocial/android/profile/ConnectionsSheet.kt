@@ -244,7 +244,7 @@ private fun ConnectionRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        UserAvatar(url = user.avatarUrl, modifier = Modifier.size(36.dp))
+        UserAvatar(url = user.avatarUrl, modifier = Modifier.size(36.dp), name = user.displayName.ifBlank { user.handle })
         Column(modifier = Modifier.weight(1f)) {
             PaintedName(
                 user.displayName.ifBlank { user.handle },

@@ -272,7 +272,7 @@ fun ShareSheet(
                             onClick = { toggle(recipient) },
                         ) {
                             when (recipient) {
-                                is Recipient.Person -> UserAvatar(recipient.user.avatarUrl, Modifier.size(48.dp), CircleShape)
+                                is Recipient.Person -> UserAvatar(recipient.user.avatarUrl, Modifier.size(48.dp), CircleShape, name = recipient.user.displayName.ifBlank { recipient.user.handle })
                                 is Recipient.Group -> GroupAvatar(
                                     recipient.chat.members.filter { it.id != device?.userId }.map { it.avatarUrl },
                                     Modifier.size(48.dp).clip(CircleShape),

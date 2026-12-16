@@ -112,7 +112,7 @@ fun PersonRow(
             .heightIn(min = 56.dp)
             .padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
-        UserAvatar(person.avatarUrl, Modifier.size(40.dp))
+        UserAvatar(person.avatarUrl, Modifier.size(40.dp), name = person.displayName.ifBlank { person.handle })
         Column(Modifier.weight(1f)) {
             PaintedName(
                 person.displayName.ifBlank { person.handle },

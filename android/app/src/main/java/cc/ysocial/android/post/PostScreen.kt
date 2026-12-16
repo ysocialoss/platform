@@ -301,7 +301,7 @@ internal fun FocusedPost(post: Post, connectFromPrev: Boolean) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             val toProfile = if (authorTap != null) Modifier.clickable(onClick = authorTap::tap) else Modifier
             Box {
-                UserAvatar(post.author.avatarUrl, Modifier.size(44.dp).then(toProfile), userId = post.author.id)
+                UserAvatar(post.author.avatarUrl, Modifier.size(44.dp).then(toProfile), userId = post.author.id, name = post.author.displayName.ifBlank { post.author.handle })
                 if (authorTap != null) AuthorMenu(authorTap)
             }
             Column(Modifier.weight(1f).then(toProfile)) {

@@ -228,7 +228,7 @@ private fun MemberRow(
             }
         },
         supportingContent = { Text(listOfNotNull("@" + member.handle, status).joinToString(" · ")) },
-        leadingContent = { UserAvatar(member.avatarUrl, Modifier.size(40.dp)) },
+        leadingContent = { UserAvatar(member.avatarUrl, Modifier.size(40.dp), name = member.displayName.ifBlank { member.handle }) },
         trailingContent = if (!canManage) null else {
             {
                 Box {

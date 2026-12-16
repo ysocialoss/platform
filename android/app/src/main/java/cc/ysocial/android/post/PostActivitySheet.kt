@@ -270,7 +270,7 @@ private fun ActivityRow(user: PostActivityUser, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        UserAvatar(user.avatarUrl, Modifier.size(36.dp))
+        UserAvatar(user.avatarUrl, Modifier.size(36.dp), name = user.displayName.ifBlank { user.handle })
         Column(Modifier.weight(1f)) {
             PaintedName(
                 user.displayName.ifBlank { user.handle },

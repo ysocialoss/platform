@@ -131,7 +131,7 @@ private fun ProfileCard(account: SignedInAccount, profile: Profile?, onEdit: () 
                     .size(72.dp)
                     .background(colors.background, RoundedCornerShape(30))
                     .padding(4.dp),
-            ) { UserAvatar(url = profile?.avatarUrl ?: account.avatarUrl, modifier = Modifier.fillMaxSize(), hat = true) }
+            ) { UserAvatar(url = profile?.avatarUrl ?: account.avatarUrl, modifier = Modifier.fillMaxSize(), hat = true, name = account.handle) }
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
             Column(Modifier.weight(1f)) {

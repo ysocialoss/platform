@@ -278,7 +278,7 @@ private fun InviteeChip(person: FoundUser, onRemove: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        UserAvatar(person.avatarUrl, Modifier.size(24.dp), CircleShape)
+        UserAvatar(person.avatarUrl, Modifier.size(24.dp), CircleShape, name = person.displayName.ifBlank { person.handle })
         PaintedName(
             name,
             person.paint?.definition,

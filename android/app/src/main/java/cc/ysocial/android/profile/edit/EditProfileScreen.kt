@@ -314,7 +314,7 @@ internal fun ProfilePictures(profile: Profile, enabled: Boolean, onPicture: () -
                 .semantics { contentDescription = change }
                 .padding(4.dp),
         ) {
-            UserAvatar(url = profile.avatarUrl, modifier = Modifier.fillMaxSize(), hat = false)
+            UserAvatar(url = profile.avatarUrl, modifier = Modifier.fillMaxSize(), hat = false, name = profile.displayName.ifBlank { profile.handle })
             Box(
                 Modifier.fillMaxSize().clip(RoundedCornerShape(30)).background(Color.Black.copy(alpha = 0.35f)),
                 contentAlignment = Alignment.Center,

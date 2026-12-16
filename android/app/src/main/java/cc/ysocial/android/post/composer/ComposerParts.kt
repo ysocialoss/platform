@@ -320,7 +320,7 @@ internal fun MentionSuggestions(users: List<User>, onPick: (User) -> Unit) {
                     .heightIn(min = 48.dp)
                     .padding(horizontal = 12.dp, vertical = 6.dp),
             ) {
-                UserAvatar(url = user.avatarUrl, modifier = Modifier.size(32.dp))
+                UserAvatar(url = user.avatarUrl, modifier = Modifier.size(32.dp), name = user.displayName.ifBlank { user.handle })
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     PaintedName(user.displayName, user.paint?.definition, star = user.eveStar, style = MaterialTheme.typography.bodyMedium, maxLines = 1,)
@@ -359,7 +359,7 @@ internal fun ComposerReplyContext(post: Post, modifier: Modifier = Modifier) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            UserAvatar(url = post.author.avatarUrl, modifier = Modifier.size(24.dp))
+            UserAvatar(url = post.author.avatarUrl, modifier = Modifier.size(24.dp), name = post.author.displayName.ifBlank { post.author.handle })
             Spacer(Modifier.width(8.dp))
             PaintedName(
                 post.author.displayName,

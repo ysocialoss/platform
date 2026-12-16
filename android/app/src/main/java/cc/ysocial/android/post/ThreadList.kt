@@ -260,7 +260,7 @@ private fun CollapsedReply(row: ThreadRow.Reply, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(painterResource(LucideR.drawable.lucide_ic_chevrons_up_down), null, Modifier.size(16.dp), tint = muted)
-        UserAvatar(row.post.author.avatarUrl, Modifier.size(20.dp))
+        UserAvatar(row.post.author.avatarUrl, Modifier.size(20.dp), name = row.post.author.displayName.ifBlank { row.post.author.handle })
         PaintedName(
             row.post.author.displayName,
             row.post.author.paint?.definition,

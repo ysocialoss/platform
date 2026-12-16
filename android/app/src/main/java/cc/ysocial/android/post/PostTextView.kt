@@ -362,7 +362,7 @@ private fun AnnotatedString.Builder.chipLabel(
                 icon { ChipIcon(LucideR.drawable.lucide_ic_link_2) }
                 append(shorten(link.text))
             } else {
-                icon { UserAvatar(linked.author.avatarUrl, Modifier.size(16.dp)) }
+                icon { UserAvatar(linked.author.avatarUrl, Modifier.size(16.dp), name = linked.author.displayName.ifBlank { linked.author.handle }) }
                 val name = linked.author.displayName.ifBlank { "@${linked.author.handle}" }
                 withStyle(context.nameSpans(linked.author.paint?.definition, name)) { append(name) }
                 append(" / ")

@@ -241,7 +241,7 @@ private fun NotificationRow(item: SocialNotification, hideContent: Boolean, onOp
                 }
                 .semantics { contentDescription = viewProfile },
         ) {
-            UserAvatar(item.actor.avatarUrl, Modifier.size(40.dp))
+            UserAvatar(item.actor.avatarUrl, Modifier.size(40.dp), name = item.actor.displayName.ifBlank { item.actor.handle })
             KindBadge(item.kind, Modifier.align(Alignment.BottomEnd).offset(x = 5.dp, y = 5.dp))
         }
         Column(Modifier.weight(1f)) {

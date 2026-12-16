@@ -124,7 +124,7 @@ private fun ProfileEmbedCard(embed: MessageEmbed.Profile, linked: LinkedProfile?
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (profile != null) {
-                    UserAvatar(profile.avatarUrl, Modifier.size(40.dp), CircleShape)
+                    UserAvatar(profile.avatarUrl, Modifier.size(40.dp), CircleShape, name = profile.displayName.ifBlank { profile.handle })
                 } else {
                     Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant))
                 }

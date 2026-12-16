@@ -1,6 +1,14 @@
 package cc.ysocial.android.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -22,11 +30,31 @@ import cc.ysocial.android.celebrations.festiveHat
  * [hat] anyone's does, or nobody's.
  */
 @Composable
-fun UserAvatar(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(30), hat: Boolean? = null, userId: String? = null) {
+fun UserAvatar(
+    url: String?,
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(30),
+    hat: Boolean? = null,
+    userId: String? = null,
+    name: String? = null,
+) {
     val resolved = MediaUrl.resolve(BuildConfig.API_URL, url)
     val wearsHat = hat ?: LocalOwnPicture.current?.isOf(userId, resolved) ?: false
-    Box(modifier = (if (wearsHat) modifier.festiveHat() else modifier).clip(shape)) {
-        DefaultAvatar(modifier = Modifier.fillMaxSize())
+    val initials = name?.trim()?.take(2)?.takeIf { it.isNotEmpty() }
+    BoxWithConstraints(modifier = (if (wearsHat) modifier.festiveHat() else modifier).clip(shape)) {
+        if (initials != null) {
+            val side = maxWidth
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                Text(
+                    text = initials,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = with(LocalDensity.current) { (side * 0.42f).toSp() },
+                    maxLines = 1,
+                )
+            }
+        } else {
+            DefaultAvatar(modifier = Modifier.fillMaxSize())
+        }
         if (resolved != null) {
             AsyncImage(
                 model = resolved,
@@ -35,5 +63,6 @@ fun UserAvatar(url: String?, modifier: Modifier = Modifier, shape: Shape = Round
                 modifier = Modifier.fillMaxSize(),
             )
         }
+        Box(Modifier.fillMaxSize().border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), shape))
     }
 }

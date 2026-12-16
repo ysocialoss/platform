@@ -355,7 +355,7 @@ private fun CallButton(context: ConversationContext) {
 @Composable
 fun ConversationAvatar(context: ConversationContext, modifier: Modifier = Modifier) {
     if (context.isGroup) GroupAvatar(context.others.map { it.avatarUrl }, modifier)
-    else UserAvatar(context.peer.avatarUrl, modifier)
+    else UserAvatar(context.peer.avatarUrl, modifier, name = context.peer.displayName.ifBlank { context.peer.handle })
 }
 
 /** A member's (or former member's) avatar URL. */

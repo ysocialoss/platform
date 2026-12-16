@@ -231,7 +231,7 @@ private fun SearchUserRow(user: SearchUser, onClick: () -> Unit) {
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        UserAvatar(user.avatarUrl, Modifier.size(40.dp))
+        UserAvatar(user.avatarUrl, Modifier.size(40.dp), name = user.displayName.ifBlank { user.handle })
         Column(Modifier.weight(1f)) {
             PaintedName(
                 user.displayName.ifBlank { user.handle },

@@ -190,7 +190,7 @@ internal fun QuotedPostCard(quote: PostQuote, modifier: Modifier = Modifier) {
             .padding(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            UserAvatar(url = quoted.author.avatarUrl, modifier = Modifier.size(20.dp))
+            UserAvatar(url = quoted.author.avatarUrl, modifier = Modifier.size(20.dp), name = quoted.author.displayName.ifBlank { quoted.author.handle })
             PaintedName(
                 quoted.author.displayName,
                 quoted.author.paint?.definition,
@@ -422,7 +422,7 @@ internal fun PostEmbedCard(href: String, post: ApiPost?, modifier: Modifier = Mo
             return@Box
         }
         Row {
-            UserAvatar(post.author.avatarUrl, Modifier.size(28.dp))
+            UserAvatar(post.author.avatarUrl, Modifier.size(28.dp), name = post.author.displayName.ifBlank { post.author.handle })
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
