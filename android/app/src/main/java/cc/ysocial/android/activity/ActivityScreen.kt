@@ -106,13 +106,17 @@ fun ActivityScreen(
                 style = if (onClose != null) SheetTitleStyle else MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
-            if (signedIn && canMarkRead && controller.items.isNotEmpty()) {
+            if (signedIn && canMarkRead) {
                 TextButton(
                     onClick = controller::markAllRead,
-                    enabled = controller.unreadCount > 0 && !controller.markingAll,
+                    enabled = controller.unreadCount > 0 && controller.items.isNotEmpty() && !controller.markingAll,
                 ) {
                     Icon(painterResource(LucideR.drawable.lucide_ic_check_check), null, Modifier.size(16.dp))
-                    Text(stringResource(R.string.activity_mark_all_read), modifier = Modifier.padding(start = 6.dp))
+                    Text(
+                        stringResource(R.string.activity_mark_all_read),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(start = 6.dp),
+                    )
                 }
             }
             if (onClose != null) {
