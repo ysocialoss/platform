@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -167,8 +168,9 @@ fun FeedList(
     onRestored: () -> Unit = {},
     composer: (@Composable () -> Unit)? = null,
     onComposerHidden: ((Boolean) -> Unit)? = null,
+    listState: LazyListState = rememberLazyListState(),
+    between: (@Composable (position: Int) -> Unit)? = null,
 ) {
-    val listState = rememberLazyListState()
     var composerHeight by remember { mutableIntStateOf(0) }
     val composerHidden by remember {
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset >= composerHeight }
@@ -252,6 +254,7 @@ fun FeedList(
                         )
                     }
                     ProfileDivider()
+                    between?.invoke(index)
                 }
                 when {
                     loading -> item(key = "loading") { FeedStatus { CircularProgressIndicator() } }

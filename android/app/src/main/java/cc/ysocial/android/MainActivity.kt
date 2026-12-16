@@ -155,6 +155,7 @@ import cc.ysocial.shared.network.MediaUrl
 import cc.ysocial.android.celebrations.OwnPicture
 import cc.ysocial.android.advent.AdventCalendarOverlay
 import cc.ysocial.android.home.HomeMenuItem
+import cc.ysocial.android.landing.GuestLanding
 
 // Same scrims enableEdgeToEdge() uses by default for 3-button navigation.
 private val LightNavScrim = android.graphics.Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
@@ -588,6 +589,21 @@ private fun AuthGate(
                 onStatusClick = if (dmAllowed) ({ statusOpen = true }) else null,
                 onSavedPosts = { if (interactions.canReply) savedOpen = true else interactions.promptForAccess() },
                 onBlockedAccounts = { blockedOpen = true },
+                guestContent = if (state is AuthState.SignedOut) {
+                    { onMenuClick ->
+                        GuestLanding(
+                            feeds = homeFeeds,
+                            trending = trending,
+                            active = tabsVisible,
+                            onJoin = { session.signIn(context) },
+                            onLogIn = { session.signIn(context) },
+                            onMenuClick = onMenuClick,
+                            onSearchClick = { searchOpen = true },
+                        )
+                    }
+                } else {
+                    null
+                },
                 messagesContent = {
                     MessagesScreen(controller = dm, access = messagesAccess, onSignIn = { session.signIn(context) })
                 },

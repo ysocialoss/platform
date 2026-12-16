@@ -1,6 +1,8 @@
 package cc.ysocial.android.home
 
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.res.stringResource
@@ -98,7 +100,7 @@ private fun FollowingFeed(feeds: HomeFeeds, active: Boolean, outgoing: List<Post
 }
 
 @Composable
-private fun ControlledFeed(
+internal fun ControlledFeed(
     controller: HomeFeedController,
     outgoing: List<Post>,
     top: Dp,
@@ -107,6 +109,8 @@ private fun ControlledFeed(
     onScrolled: (FeedItem?, Int) -> Unit = { _, _ -> },
     composer: ComposerSlot? = null,
     shown: Boolean = false,
+    listState: LazyListState = rememberLazyListState(),
+    between: (@Composable (position: Int) -> Unit)? = null,
 ) {
     val newPostTarget = LocalNewPostTarget.current
     val menu = LocalPostMenu.current
@@ -142,6 +146,8 @@ private fun ControlledFeed(
         onRestored = controller::restored,
         composer = composer?.let { slot -> { InlineComposer(slot.placeholder, slot.onOpen) } },
         onComposerHidden = if (composer != null && shown) newPostTarget else null,
+        listState = listState,
+        between = between,
     )
 }
 
