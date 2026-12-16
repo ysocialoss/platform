@@ -41,7 +41,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cc.ysocial.android.navigation.LocalFloatingNavPadding
-import cc.ysocial.android.navigation.LocalTopBarPadding
 import cc.ysocial.android.ui.theme.Corners
 import cc.ysocial.android.ui.theme.Radius
 import cc.ysocial.android.ui.theme.SourceSans
@@ -80,7 +79,7 @@ fun Sheet(
         dragHandle = { SheetHandle() },
         contentWindowInsets = { WindowInsets(0) },
     ) {
-        CompositionLocalProvider(LocalFloatingNavPadding provides 0.dp, LocalTopBarPadding provides 0.dp) {
+        CompositionLocalProvider(LocalFloatingNavPadding provides 0.dp) {
             if (title != null) {
                 Text(
                     text = title,

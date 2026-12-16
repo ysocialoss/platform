@@ -72,9 +72,6 @@ import cc.ysocial.shared.contract.SocialNotification
 import cc.ysocial.shared.network.ApiError
 import cc.ysocial.shared.share.ShareLinks
 import com.composables.icons.lucide.R as LucideR
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.HorizontalDivider
-import cc.ysocial.android.ui.components.SheetTitleStyle
 import java.util.Calendar
 import kotlinx.coroutines.flow.distinctUntilChanged
 import cc.ysocial.android.ui.components.paintedSpan
@@ -93,17 +90,16 @@ fun ActivityScreen(
     canMarkRead: Boolean,
     onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
-    title: String = stringResource(R.string.activity_title),
-    onClose: (() -> Unit)? = null,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth().height(56.dp).padding(start = if (onClose != null) 16.dp else 20.dp, end = if (onClose != null) 4.dp else 8.dp),
+            modifier = Modifier.fillMaxWidth().height(56.dp).padding(start = 20.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = title,
-                style = if (onClose != null) SheetTitleStyle else MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                text = stringResource(R.string.activity_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
             if (signedIn && canMarkRead) {
@@ -119,13 +115,7 @@ fun ActivityScreen(
                     )
                 }
             }
-            if (onClose != null) {
-                IconButton(onClick = onClose) {
-                    Icon(painterResource(LucideR.drawable.lucide_ic_x), stringResource(R.string.close), Modifier.size(20.dp))
-                }
-            }
         }
-        if (onClose != null) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         if (!signedIn) {
             Notice(icon = LucideR.drawable.lucide_ic_bell, body = stringResource(R.string.activity_signed_out)) {
                 Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.sign_in)) }

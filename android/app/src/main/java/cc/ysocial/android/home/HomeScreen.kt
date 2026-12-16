@@ -4,10 +4,13 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Surface
@@ -50,19 +54,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import cc.ysocial.android.R
 import cc.ysocial.android.feed.PostPosition
 import cc.ysocial.android.navigation.LocalFloatingNavPadding
-import cc.ysocial.android.navigation.LocalTopBarPadding
 import cc.ysocial.android.post.FeedPost
 import cc.ysocial.android.post.menu.WhyShown
 import cc.ysocial.android.profile.ProfileTabs
@@ -81,7 +87,11 @@ import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 
+// The web's mobile header is 4rem tall (min-h-16); compact, it shrinks like the nav (80%).
+private val HeaderHeight = 64.dp
+private val CompactHeaderHeight = 48.dp
 private val TabsHeight = 44.dp
+private val NavEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 /**
  * The feeds under a header with the ysocial wordmark: everyone's latest posts, and for those who can
@@ -90,31 +100,33 @@ private val TabsHeight = 44.dp
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
+    /** True after scrolling down, same as the floating nav. */
+    compact: Boolean = false,
+    onMenuClick: () -> Unit = {},
+    onSearchClick: () -> Unit = {},
     following: Boolean = false,
     pagerState: PagerState = rememberPagerState { 2 },
     /** A feed: page 0 is the latest posts, 1 is Following. [top] is how much of it the header covers. */
     feed: @Composable (page: Int, top: Dp) -> Unit = { _, top -> FeedList(top = top) },
 ) {
     Box(modifier = modifier.fillMaxSize()) {
-        val header = LocalTopBarPadding.current
-        val top = if (following) header + TabsHeight else header
+        val top = if (following) HeaderHeight + TabsHeight else HeaderHeight
         if (following) {
             HorizontalPager(state = pagerState, beyondViewportPageCount = 1, modifier = Modifier.fillMaxSize()) { page -> feed(page, top) }
         } else {
             feed(0, top)
         }
-        if (following) {
-            val scope = rememberCoroutineScope()
-            ProfileTabs(
-                labels = listOf(stringResource(R.string.feed_latest), stringResource(R.string.feed_following)),
-                selected = pagerState.currentPage,
-                position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
-                onSelect = { scope.launch { pagerState.animateScrollToPage(it) } },
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = header - 12.dp)
-                    .background(MaterialTheme.colorScheme.background),
-            )
+        Column(Modifier.align(Alignment.TopCenter).background(MaterialTheme.colorScheme.background)) {
+            HomeHeader(compact = compact, onMenuClick = onMenuClick, onSearchClick = onSearchClick)
+            if (following) {
+                val scope = rememberCoroutineScope()
+                ProfileTabs(
+                    labels = listOf(stringResource(R.string.feed_latest), stringResource(R.string.feed_following)),
+                    selected = pagerState.currentPage,
+                    position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
+                    onSelect = { scope.launch { pagerState.animateScrollToPage(it) } },
+                )
+            }
         }
     }
 }
@@ -335,7 +347,7 @@ private fun FeedError(message: String, onRetry: () -> Unit) {
 
 /** The wordmark. On a special day a tap says what it's about. */
 @Composable
-fun HomeLogo(modifier: Modifier = Modifier, home: (() -> Unit)? = null) {
+private fun HomeLogo(modifier: Modifier = Modifier) {
     val branding = LocalCelebrations.current?.branding
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -347,7 +359,7 @@ fun HomeLogo(modifier: Modifier = Modifier, home: (() -> Unit)? = null) {
         branding?.url != null -> {
             { uriHandler.openUri(branding.url) }
         }
-        else -> home
+        else -> null
     }
     Wordmark(
         branding,
@@ -356,6 +368,49 @@ fun HomeLogo(modifier: Modifier = Modifier, home: (() -> Unit)? = null) {
             else Modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = branding?.let { stringResource(it.label) }, onClick = onClick),
         ),
     )
+}
+
+/**
+ * Full-width header in the background colour: menu on the left, wordmark centred, search on the
+ * right. After scrolling down it gets shorter and its content scales to 80%, like the nav.
+ */
+@Composable
+private fun HomeHeader(
+    compact: Boolean,
+    onMenuClick: () -> Unit,
+    onSearchClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val spec = tween<Float>(durationMillis = 500, easing = NavEasing)
+    val progress by animateFloatAsState(if (compact) 1f else 0f, spec, label = "HomeHeaderCompact")
+    val height = lerp(HeaderHeight, CompactHeaderHeight, progress)
+    val scale = 1f - 0.2f * progress
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        val contentScale = Modifier.graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        IconButton(onClick = onMenuClick, modifier = Modifier.align(Alignment.CenterStart).then(contentScale)) {
+            Icon(
+                painter = painterResource(LucideR.drawable.lucide_ic_menu),
+                contentDescription = stringResource(R.string.menu),
+            )
+        }
+        HomeLogo(contentScale)
+        IconButton(onClick = onSearchClick, modifier = Modifier.align(Alignment.CenterEnd).then(contentScale)) {
+            Icon(
+                painter = painterResource(LucideR.drawable.lucide_ic_search),
+                contentDescription = stringResource(R.string.search),
+            )
+        }
+    }
 }
 
 @Preview(showBackground = true)

@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import cc.ysocial.android.ui.theme.Corners
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -77,6 +80,14 @@ enum class SearchTab(@StringRes val label: Int) {
     Posts(R.string.search_tab_posts),
     People(R.string.search_tab_people),
     Topics(R.string.search_tab_topics),
+}
+
+/** Search, sliding in over the app. What's found opens on top of it. */
+@Composable
+fun SearchOverlay(visible: Boolean, api: SearchApi, recent: RecentSearches, onClose: () -> Unit) {
+    AnimatedVisibility(visible = visible, enter = slideInHorizontally { it }, exit = slideOutHorizontally { it }) {
+        SearchScreen(api = api, recent = recent, onBack = onClose)
+    }
 }
 
 /**

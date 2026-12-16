@@ -100,6 +100,7 @@ import cc.ysocial.android.push.PushController
 import cc.ysocial.android.push.PushNotification
 import cc.ysocial.android.R
 import cc.ysocial.android.search.RecentSearches
+import cc.ysocial.android.search.SearchOverlay
 import cc.ysocial.android.settings.AccountSection
 import cc.ysocial.android.settings.BlockedAccountsOverlay
 import cc.ysocial.android.settings.ConnectionsSettings
@@ -153,6 +154,7 @@ import cc.ysocial.android.celebrations.LocalOwnPicture
 import cc.ysocial.shared.network.MediaUrl
 import cc.ysocial.android.celebrations.OwnPicture
 import cc.ysocial.android.advent.AdventCalendarOverlay
+import cc.ysocial.android.home.HomeMenuItem
 
 // Same scrims enableEdgeToEdge() uses by default for 3-button navigation.
 private val LightNavScrim = android.graphics.Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
@@ -381,6 +383,8 @@ private fun AuthGate(
     var changelogOpen by rememberSaveable { mutableStateOf(false) }
     // Saved posts, from the profile's bookmark button.
     var savedOpen by rememberSaveable { mutableStateOf(false) }
+    // Search, from the home header.
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
     // Editing the own profile, from the profile and the settings.
     var editProfileOpen by rememberSaveable { mutableStateOf(false) }
     var blockedOpen by rememberSaveable { mutableStateOf(false) }
@@ -432,6 +436,7 @@ private fun AuthGate(
                 if (!dmIsReady || opening.answer && !dm.conversationsLoaded) return@LaunchedEffect
                 // Nothing over the chat.
                 postStack.clear()
+                searchOpen = false
                 savedOpen = false
                 if (opening.conversationId == null) showTab = ShowTab(BottomNavTab.Messages)
                 opening.conversationId?.let { id ->
@@ -456,6 +461,7 @@ private fun AuthGate(
     val messagePerson: (String) -> Unit = { handle ->
         val toChats = {
             postStack.clear()
+            searchOpen = false
             savedOpen = false
             blockedOpen = false
             showTab = ShowTab(BottomNavTab.Messages)
@@ -475,7 +481,7 @@ private fun AuthGate(
         onPauseOrDispose {}
     }
     // Nothing over the tabs: what's under it isn't being read.
-    val tabsVisible = postStack.isEmpty() && dm.openConversationId == null && !dm.settingsOpen && !savedOpen &&
+    val tabsVisible = postStack.isEmpty() && dm.openConversationId == null && !dm.settingsOpen && !savedOpen && !searchOpen &&
         !editProfileOpen && !blockedOpen && !changelogOpen && !newPostOpen && composers.quote == null
     val browser = LocalUriHandler.current
     CompositionLocalProvider(
@@ -561,35 +567,27 @@ private fun AuthGate(
                     val url = item.url(BuildConfig.API_URL)
                     when {
                         url != null -> openInBrowser(context, url)
+                        item == HomeMenuItem.Advent -> advent.openCalendar()
                         else -> changelogOpen = true
                     }
                 },
-                homeContent = { onTab ->
+                homeContent = { compact, onTab, onMenuClick ->
                     HomeFeedScreen(
                         feeds = homeFeeds,
                         trending = trending,
+                        compact = compact,
                         active = onTab && tabsVisible,
                         following = dmAllowed && BottomNavTab.Following !in tabs,
                         outgoing = interactions.outgoingPosts,
+                        onMenuClick = onMenuClick,
+                        onSearchClick = { searchOpen = true },
                         composer = composerSlot,
                     )
                 },
                 onSignIn = { session.signIn(context) },
                 onStatusClick = if (dmAllowed) ({ statusOpen = true }) else null,
-                onAdvent = { advent.openCalendar() },
                 onSavedPosts = { if (interactions.canReply) savedOpen = true else interactions.promptForAccess() },
                 onBlockedAccounts = { blockedOpen = true },
-                notificationsContent = { close ->
-                    ActivityScreen(
-                        controller = notifications,
-                        signedIn = notificationsUserId != null,
-                        active = true,
-                        canMarkRead = dmAllowed,
-                        onSignIn = { session.signIn(context) },
-                        title = stringResource(R.string.notifications),
-                        onClose = close,
-                    )
-                },
                 messagesContent = {
                     MessagesScreen(controller = dm, access = messagesAccess, onSignIn = { session.signIn(context) })
                 },
@@ -694,6 +692,9 @@ private fun AuthGate(
                     onChanged = profileChanged,
                     onClose = { editProfileOpen = false },
                 )
+            }
+            CompositionLocalProvider(LocalFeedPlace provides FeedPlace(FeedSurface.Search, active = postStack.isEmpty())) {
+                SearchOverlay(visible = searchOpen, api = search, recent = recentSearches, onClose = { searchOpen = false })
             }
             // Keyed by position, so each stacked view keeps its own scroll and loaded thread.
             postStack.forEachIndexed { index, entry ->

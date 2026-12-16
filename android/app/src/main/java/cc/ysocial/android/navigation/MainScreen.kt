@@ -8,13 +8,13 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -30,10 +30,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.tooling.preview.Preview
 import com.composables.icons.lucide.R as LucideR
+import cc.ysocial.android.home.HomeMenuDrawer
 import cc.ysocial.android.home.HomeMenuItem
 import cc.ysocial.android.home.HomeScreen
 import cc.ysocial.android.profile.ProfileScreen
@@ -69,14 +69,12 @@ fun MainScreen(
     // Placeholder for previews; matches the sample profile.
     account: SignedInAccount? = SignedInAccount(displayName = "whz", handle = "whz"),
     onSignOut: (() -> Unit)? = null,
+    // Something chosen in the menu that opens from the Home tab's header.
     onMenuItem: (HomeMenuItem) -> Unit = {},
-    onSignIn: () -> Unit = {},
-    onStatusClick: (() -> Unit)? = null,
-    onAdvent: () -> Unit = {},
-    onSavedPosts: () -> Unit = {},
-    onBlockedAccounts: () -> Unit = {},
-    notificationsContent: @Composable (close: () -> Unit) -> Unit = {},
-    homeContent: @Composable (active: Boolean) -> Unit = { HomeScreen() },
+    // The Home tab, given whether the bars are compact, whether it's the one being looked at, and what opens the menu. Previews show the sample feed.
+    homeContent: @Composable (compact: Boolean, active: Boolean, onMenuClick: () -> Unit) -> Unit = { compact, _, onMenuClick ->
+        HomeScreen(compact = compact, onMenuClick = onMenuClick)
+    },
     // The tabs that aren't in the bar unless the viewer wants them.
     followingContent: @Composable (active: Boolean) -> Unit = {},
     searchContent: @Composable () -> Unit = {},
@@ -96,6 +94,11 @@ fun MainScreen(
     profileContent: @Composable (onSettingsClick: () -> Unit) -> Unit = {
         ProfileScreen()
     },
+    onSignIn: () -> Unit = {},
+    onStatusClick: (() -> Unit)? = null,
+    onSavedPosts: () -> Unit = {},
+    onBlockedAccounts: () -> Unit = {},
+    guestContent: (@Composable (onMenuClick: () -> Unit) -> Unit)? = null,
 ) {
     // A hidden tab that was opened comes after the others, where the button for them is.
     var opened by rememberSaveable { mutableStateOf<BottomNavTab?>(null) }
@@ -106,10 +109,8 @@ fun MainScreen(
     var hiddenOpen by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
-    var legalOpen by rememberSaveable { mutableStateOf(false) }
-    var accountOpen by rememberSaveable { mutableStateOf(false) }
-    var notificationsOpen by rememberSaveable { mutableStateOf(false) }
     val newPostShown = remember { mutableStateMapOf<BottomNavTab, Boolean>() }
+    val menu = rememberDrawerState(DrawerValue.Closed)
     val navScroll = rememberFloatingNavScrollState()
     // The screens are the haze source; the nav's glass and the bottom blur sample them.
     val hazeState = rememberHazeState()
@@ -132,35 +133,59 @@ fun MainScreen(
     LaunchedEffect(showTab) {
         if (showTab != null) {
             settingsOpen = false
-            accountOpen = false
-            notificationsOpen = false
+            menu.close()
             goTo(showTab.tab)
         }
     }
 
-    Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        val sheetOpen = legalOpen || accountOpen || notificationsOpen
-        Box(modifier = Modifier.fillMaxSize().then(if (sheetOpen) Modifier.blur(12.dp) else Modifier)) {
-            // Content runs to the bottom of the screen behind the floating bar; scrolling screens add
-            // LocalFloatingNavPadding at their end so nothing stays hidden under it.
-            Column(modifier = Modifier.fillMaxSize()) {
-                TopBanners(banners)
-                val topInset = if (banners.isNotEmpty()) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-                val topBar = mobileHeaderPadding(topInset)
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    CompositionLocalProvider(LocalFloatingNavPadding provides floatingNavPadding(), LocalTopBarPadding provides topBar) {
+    HomeMenuDrawer(
+        state = menu,
+        onSelect = onMenuItem,
+        account = { close ->
+            AccountMenu(
+                account = account,
+                appearance = appearance,
+                close = close,
+                onProfile = { scope.launch { goTo(BottomNavTab.Profile) } },
+                onStatus = onStatusClick,
+                onSavedPosts = onSavedPosts,
+                onAccountSettings = { settingsOpen = true },
+                onBlockedAccounts = onBlockedAccounts,
+                onSignIn = onSignIn,
+                onSignOut = onSignOut,
+            )
+        },
+    ) {
+        Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                if (guestContent != null) {
+                    guestContent { scope.launch { menu.open() } }
+                } else {
+                // Content runs to the bottom of the screen behind the floating bar; scrolling screens add
+                // LocalFloatingNavPadding at their end so nothing stays hidden under it.
+                Column(modifier = Modifier.fillMaxSize()) {
+                    TopBanners(banners)
+                    CompositionLocalProvider(LocalFloatingNavPadding provides floatingNavPadding()) {
                         // Swipe between the bar's screens. The profile's own tab pager is nested inside;
                         // swiping past its first tab hands the gesture back to this pager.
                         HorizontalPager(
                             state = pagerState,
                             modifier = Modifier
-                                .fillMaxSize()
+                                .weight(1f)
+                                .fillMaxWidth()
                                 .hazeSource(hazeState)
                                 // The blur samples this layer, so it draws its own opaque background
                                 // (after hazeSource, so the background is part of what's captured).
                                 .background(MaterialTheme.colorScheme.background)
                                 .nestedScroll(navScroll.connection)
-                                .consumeWindowInsets(WindowInsets.statusBars),
+                                // A banner already sits below the status bar.
+                                .then(
+                                    if (banners.isNotEmpty()) {
+                                        Modifier.consumeWindowInsets(WindowInsets.statusBars)
+                                    } else {
+                                        Modifier.windowInsetsPadding(WindowInsets.statusBars)
+                                    },
+                                ),
                             // Keep the screens next to the current one built, so swiping onto the profile doesn't
                             // have to compose it during the gesture.
                             beyondViewportPageCount = 1,
@@ -168,16 +193,10 @@ fun MainScreen(
                         ) { page ->
                             val tab = pages.getOrNull(page)
                             val reportNewPost = remember(tab) { { show: Boolean -> if (tab != null) newPostShown[tab] = show } }
-                            val underHeader = tab == BottomNavTab.Home || tab == BottomNavTab.Following
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .then(if (underHeader) Modifier else Modifier.padding(top = topInset + MobileHeaderHeight)),
-                                contentAlignment = Alignment.Center,
-                            ) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 CompositionLocalProvider(LocalNewPostTarget provides reportNewPost) {
                                 when (tab) {
-                                    BottomNavTab.Home -> homeContent(pagerState.settledPage == page && !settingsOpen)
+                                    BottomNavTab.Home -> homeContent(navScroll.compact, pagerState.settledPage == page && !settingsOpen) { scope.launch { menu.open() } }
                                     BottomNavTab.Following -> followingContent(pagerState.settledPage == page && !settingsOpen)
                                     BottomNavTab.Search -> searchContent()
                                     BottomNavTab.Saved -> savedContent(pagerState.settledPage == page && !settingsOpen)
@@ -190,84 +209,56 @@ fun MainScreen(
                             }
                         }
                     }
-                    MobileHeader(
-                        hazeState = hazeState,
-                        profile = account?.let { NavProfile(displayName = it.displayName, handle = it.handle, avatarUrl = it.avatarUrl) },
-                        unreadNotifications = unreadActivity,
-                        onMenu = { legalOpen = true },
-                        onNotifications = { notificationsOpen = true },
-                        onAccount = { accountOpen = true },
-                        onLogo = { scope.launch { goTo(BottomNavTab.Home) } },
-                        topInset = topInset,
-                        modifier = Modifier.align(Alignment.TopCenter),
+                }
+                FloatingNavScrim(
+                    hazeState = hazeState,
+                    compact = navScroll.compact,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+                val badges = { tab: BottomNavTab ->
+                    when (tab) {
+                        BottomNavTab.Messages -> unreadMessages
+                        BottomNavTab.Activity -> unreadActivity
+                        else -> 0
+                    }
+                }
+                val hiddenButton = hiddenTabs.isNotEmpty() && (showHidden || extra != null || BottomNavTab.Profile in hiddenTabs)
+                FloatingNavigation(
+                    tabs = tabs,
+                    selected = pagerState.currentPage,
+                    position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
+                    onSelect = { scope.launch { pagerState.animateScrollToPage(it) } },
+                    onProfileHold = onProfileTabHold,
+                    compact = navScroll.compact,
+                    onNewPostClick = onNewPostClick,
+                    newPostVisible = pages.getOrNull(pagerState.currentPage)?.let { newPostShown[it] } == true,
+                    hazeState = hazeState,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    badges = badges,
+                    onHiddenClick = if (hiddenButton) ({ hiddenOpen = true }) else null,
+                    hiddenUnread = hiddenTabs.sumOf(badges),
+                    // Signed out, the tab keeps its plain icon.
+                    profile = account?.let { NavProfile(displayName = it.displayName, handle = it.handle, avatarUrl = it.avatarUrl) },
+                )
+                if (hiddenOpen) {
+                    HiddenTabsSheet(
+                        tabs = hiddenTabs,
+                        open = extra?.takeIf { pagerState.currentPage == tabs.size },
+                        badges = badges,
+                        onSelect = { scope.launch { goTo(it) } },
+                        onDismiss = { hiddenOpen = false },
                     )
                 }
-            }
-            FloatingNavScrim(
-                hazeState = hazeState,
-                compact = navScroll.compact,
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
-            val badges = { tab: BottomNavTab ->
-                when (tab) {
-                    BottomNavTab.Messages -> unreadMessages
-                    BottomNavTab.Activity -> unreadActivity
-                    else -> 0
                 }
-            }
-            // The way to the settings is on the profile, so there's always one to that.
-            val hiddenButton = hiddenTabs.isNotEmpty() && (showHidden || extra != null || BottomNavTab.Profile in hiddenTabs)
-            FloatingNavigation(
-                tabs = tabs,
-                selected = pagerState.currentPage,
-                position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
-                onSelect = { scope.launch { pagerState.animateScrollToPage(it) } },
-                onProfileHold = onProfileTabHold,
-                compact = navScroll.compact,
-                onNewPostClick = onNewPostClick,
-                newPostVisible = pages.getOrNull(pagerState.currentPage)?.let { newPostShown[it] } == true,
-                hazeState = hazeState,
-                modifier = Modifier.align(Alignment.BottomCenter),
-                badges = badges,
-                onHiddenClick = if (hiddenButton) ({ hiddenOpen = true }) else null,
-                hiddenUnread = hiddenTabs.sumOf(badges),
-                // Signed out, the tab keeps its plain icon.
-                profile = account?.let { NavProfile(displayName = it.displayName, handle = it.handle, avatarUrl = it.avatarUrl) },
-            )
-            if (hiddenOpen) {
-                HiddenTabsSheet(
-                    tabs = hiddenTabs,
-                    open = extra?.takeIf { pagerState.currentPage == tabs.size },
-                    badges = badges,
-                    onSelect = { scope.launch { goTo(it) } },
-                    onDismiss = { hiddenOpen = false },
-                )
-            }
-            if (legalOpen) LegalMenuSheet(onSelect = onMenuItem, onDismiss = { legalOpen = false })
-            if (notificationsOpen) NotificationsSheet(onDismiss = { notificationsOpen = false }) { close -> notificationsContent(close) }
-            if (accountOpen) {
-                AccountMenuSheet(
-                    account = account,
+                // Settings covers the whole app, nav bar included.
+                SettingsOverlay(
+                    visible = settingsOpen,
+                    onClose = { settingsOpen = false },
                     appearance = appearance,
-                    onDismiss = { accountOpen = false },
-                    onProfile = { scope.launch { goTo(BottomNavTab.Profile) } },
-                    onStatus = onStatusClick,
-                    onAdvent = onAdvent,
-                    onSavedPosts = onSavedPosts,
-                    onAccountSettings = { settingsOpen = true },
-                    onBlockedAccounts = onBlockedAccounts,
-                    onSignIn = onSignIn,
-                    onSignOut = onSignOut,
+                    onSignOut = onSignOut?.let { signOut -> { settingsOpen = false; signOut() } },
+                    sectionContent = settingsContent,
                 )
             }
-            // Settings covers the whole app, nav bar included.
-            SettingsOverlay(
-                visible = settingsOpen,
-                onClose = { settingsOpen = false },
-                appearance = appearance,
-                onSignOut = onSignOut?.let { signOut -> { settingsOpen = false; signOut() } },
-                sectionContent = settingsContent,
-            )
         }
     }
 }

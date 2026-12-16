@@ -12,16 +12,20 @@ import cc.ysocial.android.post.Post
 import cc.ysocial.android.post.menu.LocalPostMenu
 import cc.ysocial.shared.api.FeedSurface
 import cc.ysocial.shared.network.ApiError
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cc.ysocial.android.advent.LocalAdvent
 import cc.ysocial.android.advent.AdventGift
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Alignment
 import cc.ysocial.android.navigation.LocalFloatingNavPadding
-import cc.ysocial.android.navigation.LocalTopBarPadding
 import cc.ysocial.android.navigation.LocalNewPostTarget
 
 /**
@@ -32,15 +36,21 @@ import cc.ysocial.android.navigation.LocalNewPostTarget
 fun HomeFeedScreen(
     feeds: HomeFeeds,
     trending: TrendingTopics,
+    compact: Boolean,
     active: Boolean,
     /** Whether the viewer can follow people, and so has that feed. */
     following: Boolean,
     outgoing: List<Post> = emptyList(),
+    onMenuClick: () -> Unit = {},
+    onSearchClick: () -> Unit = {},
     composer: ComposerSlot? = null,
 ) {
     val pager = rememberPagerState { 2 }
     Box(Modifier.fillMaxSize()) {
     HomeScreen(
+        compact = compact,
+        onMenuClick = onMenuClick,
+        onSearchClick = onSearchClick,
         following = following,
         pagerState = pager,
     ) { page, top ->
@@ -60,7 +70,16 @@ fun HomeFeedScreen(
 /** The feed of the people the viewer follows on its own, for those who have it in their navigation. */
 @Composable
 fun FollowingScreen(feeds: HomeFeeds, active: Boolean, outgoing: List<Post>, composer: ComposerSlot? = null) {
-    FollowingFeed(feeds, active, outgoing, LocalTopBarPadding.current, composer)
+    Column(Modifier.fillMaxSize()) {
+        Text(
+            stringResource(R.string.nav_following),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+        FollowingFeed(feeds, active, outgoing, 0.dp, composer)
+    }
 }
 
 @Composable
