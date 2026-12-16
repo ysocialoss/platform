@@ -1,5 +1,6 @@
 package cc.ysocial.android.dm
 
+import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -109,7 +109,7 @@ internal fun NewChatSheet(
                 placeholder = { Text(stringResource(R.string.people_search_placeholder)) },
                 leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_search), null, Modifier.size(18.dp)) },
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+                shape = Corners.lg,
                 keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Search),
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
@@ -120,7 +120,7 @@ internal fun NewChatSheet(
                     onValueChange = { name = it.take(64) },
                     label = { Text(stringResource(R.string.dm_group_name_optional)) },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = Corners.lg,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }

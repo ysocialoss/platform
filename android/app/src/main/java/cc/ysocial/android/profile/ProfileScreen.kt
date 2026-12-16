@@ -1,5 +1,6 @@
 package cc.ysocial.android.profile
 
+import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -292,7 +293,7 @@ fun ProfileScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier
                                     .padding(start = 8.dp)
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clip(Corners.sm)
                                     .background(MaterialTheme.colorScheme.surfaceVariant)
                                     .padding(horizontal = 6.dp, vertical = 2.dp),
                             )

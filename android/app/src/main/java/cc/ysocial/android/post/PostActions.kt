@@ -1,5 +1,6 @@
 package cc.ysocial.android.post
 
+import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -181,7 +181,7 @@ private fun PostActionRow(
                 contentDescription = label,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(Corners.md)
                     .clickable(role = Role.Button, onClickLabel = label, onClick = onShare)
                     .padding(horizontal = 8.dp, vertical = ActionPadding)
                     .size(14.dp),
@@ -227,7 +227,7 @@ private fun PostAction(
     }
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(Corners.md)
             .then(interaction)
             .padding(horizontal = 8.dp, vertical = ActionPadding),
         verticalAlignment = Alignment.CenterVertically,

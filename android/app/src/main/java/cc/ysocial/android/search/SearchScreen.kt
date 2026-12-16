@@ -1,5 +1,6 @@
 package cc.ysocial.android.search
 
+import cc.ysocial.android.ui.theme.Corners
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -219,7 +219,7 @@ private fun SearchField(
             }
         },
         singleLine = true,
-        shape = RoundedCornerShape(14.dp),
+        shape = Corners.xl,
         textStyle = MaterialTheme.typography.bodyLarge,
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.None,
@@ -253,7 +253,7 @@ private fun SearchStart(typed: Boolean, recent: RecentSearches, onPick: (String)
         }
         recent.searches.forEach { query ->
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { onPick(query) },
+                Modifier.fillMaxWidth().clip(Corners.lg).clickable(role = Role.Button) { onPick(query) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(painterResource(LucideR.drawable.lucide_ic_clock), null, Modifier.padding(start = 4.dp, end = 12.dp).size(18.dp), tint = muted)

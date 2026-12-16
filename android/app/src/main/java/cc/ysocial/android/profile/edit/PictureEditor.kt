@@ -1,5 +1,6 @@
 package cc.ysocial.android.profile.edit
 
+import cc.ysocial.android.ui.theme.Corners
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
@@ -378,9 +379,9 @@ private fun PickArea(text: String, hint: String, modifier: Modifier, onClick: ()
     val colors = MaterialTheme.colorScheme
     Column(
         modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(Corners.xl)
             .background(colors.surfaceVariant.copy(alpha = 0.4f))
-            .border(1.dp, colors.outlineVariant, RoundedCornerShape(12.dp))
+            .border(1.dp, colors.outlineVariant, Corners.xl)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

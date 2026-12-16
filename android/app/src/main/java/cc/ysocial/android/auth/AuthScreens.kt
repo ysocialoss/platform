@@ -1,5 +1,6 @@
 package cc.ysocial.android.auth
 
+import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -173,8 +174,8 @@ private fun CheckRow(text: Int, checked: Boolean, enabled: Boolean, onChange: (B
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+            .clip(Corners.xl)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, Corners.xl)
             .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,

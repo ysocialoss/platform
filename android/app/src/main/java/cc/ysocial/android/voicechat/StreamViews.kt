@@ -1,5 +1,6 @@
 package cc.ysocial.android.voicechat
 
+import cc.ysocial.android.ui.theme.Corners
 import android.app.Activity
 import android.media.AudioDeviceInfo
 import android.media.projection.MediaProjectionManager
@@ -26,7 +27,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -105,7 +105,7 @@ internal fun LiveBadge(modifier: Modifier = Modifier) = Text(
     style = MaterialTheme.typography.labelSmall,
     fontWeight = FontWeight.Bold,
     color = Color.White,
-    modifier = modifier.clip(RoundedCornerShape(6.dp)).background(LiveRed).padding(horizontal = 6.dp, vertical = 2.dp),
+    modifier = modifier.clip(Corners.sm).background(LiveRed).padding(horizontal = 6.dp, vertical = 2.dp),
 )
 
 @Composable
@@ -126,7 +126,7 @@ internal fun StreamCards(session: VoiceChatSession, controller: VoiceChatControl
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         session.streams.forEach { stream ->
             key(stream.ownerId) {
-                val shape = RoundedCornerShape(12.dp)
+                val shape = Corners.xl
                 Column(Modifier.fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
                     // A picture of one's own screen would show itself forever.
                     if (!stream.local) {
@@ -361,7 +361,7 @@ private fun DeviceRow(icon: Int, label: String, chosen: Boolean, onClick: () -> 
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(Corners.lg)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .semantics { selected = chosen }
             .heightIn(min = 48.dp)

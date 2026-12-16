@@ -1,5 +1,6 @@
 package cc.ysocial.android.post.composer
 
+import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -127,7 +128,7 @@ internal fun SongPickerSheet(controller: PostComposerController, onDismiss: () -
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(Corners.xl)
                             .clickable(enabled = picking == null) {
                                 picking = item.id
                                 controller.pickSong(item) { picked ->
@@ -314,7 +315,7 @@ private fun DraftRow(draft: PostDraft, baseUrl: String, image: (String) -> Any, 
                         model = image(id),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+                        modifier = Modifier.size(64.dp).clip(Corners.md).background(MaterialTheme.colorScheme.surfaceVariant),
                     )
                 }
             }
@@ -324,7 +325,7 @@ private fun DraftRow(draft: PostDraft, baseUrl: String, image: (String) -> Any, 
                 model = MediaUrl.gif(baseUrl, gif.previewUrl),
                 contentDescription = gif.title,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.padding(top = 8.dp).heightIn(max = 120.dp).clip(RoundedCornerShape(8.dp)),
+                modifier = Modifier.padding(top = 8.dp).heightIn(max = 120.dp).clip(Corners.md),
             )
         }
         draft.song?.let { song ->

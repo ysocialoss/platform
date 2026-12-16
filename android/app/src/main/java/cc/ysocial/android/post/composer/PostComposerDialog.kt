@@ -1,5 +1,6 @@
 package cc.ysocial.android.post.composer
 
+import cc.ysocial.android.ui.theme.Corners
 import android.Manifest
 import android.content.pm.PackageManager
 import android.widget.Toast
@@ -23,7 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -347,7 +347,7 @@ private fun ComposerAttachments(controller: PostComposerController) {
                 model = MediaUrl.gif(controller.baseUrl, gif.previewUrl) ?: MediaUrl.gif(controller.baseUrl, gif.url),
                 contentDescription = gif.title,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.heightIn(max = 160.dp).clip(RoundedCornerShape(12.dp)),
+                modifier = Modifier.heightIn(max = 160.dp).clip(Corners.xl),
             )
             RemoveButton(stringResource(R.string.composer_remove_gif), Modifier.align(Alignment.TopEnd).padding(4.dp), controller::removeGif)
         }

@@ -1,5 +1,6 @@
 package cc.ysocial.android.post.composer
 
+import cc.ysocial.android.ui.theme.Corners
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -140,9 +140,9 @@ private fun EveryoneWarning() {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(Corners.xl)
             .background(if (dark) Color(0xE6461901) else Color(0xF2FFFBEB))
-            .border(1.dp, amber.copy(alpha = if (dark) 0.3f else 0.4f), RoundedCornerShape(12.dp))
+            .border(1.dp, amber.copy(alpha = if (dark) 0.3f else 0.4f), Corners.xl)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -240,7 +240,7 @@ private fun Invitees(controller: PostComposerController, chat: ComposerVoiceChat
             placeholder = { Text(stringResource(if (full) R.string.voice_chat_invite_full else R.string.voice_chat_invite)) },
             leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_search), null, Modifier.size(18.dp)) },
             singleLine = true,
-            shape = RoundedCornerShape(12.dp),
+            shape = Corners.lg,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Search),
             modifier = Modifier.fillMaxWidth(),
         )

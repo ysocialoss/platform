@@ -1,5 +1,6 @@
 package cc.ysocial.android.dm
 
+import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -149,7 +150,7 @@ fun GifSearchSheet(gifs: GifsApi, baseUrl: String, onPick: (GifItem) -> Unit, on
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .aspectRatio(gifRatio(item))
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(Corners.md)
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
                                 .clickable { onPick(item) },
                         )

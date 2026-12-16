@@ -1,5 +1,6 @@
 package cc.ysocial.android.profile.edit
 
+import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -126,9 +126,9 @@ private fun PaintOption(name: String, paint: CatalogPaint?, selected: Boolean, s
     val locked = paint != null && !paint.owned
     Column(
         modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(Corners.xl)
             .background(if (selected) colors.surfaceVariant else Color.Transparent)
-            .border(1.dp, if (selected) colors.onSurface else colors.outlineVariant, RoundedCornerShape(12.dp))
+            .border(1.dp, if (selected) colors.onSurface else colors.outlineVariant, Corners.xl)
             .selectable(selected = selected, enabled = !locked, role = Role.RadioButton, onClick = onClick)
             .alpha(if (locked || saving) 0.5f else 1f)
             .padding(12.dp),

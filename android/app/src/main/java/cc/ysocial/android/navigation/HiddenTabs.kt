@@ -1,10 +1,10 @@
 package cc.ysocial.android.navigation
 
+import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -56,7 +56,7 @@ internal fun HiddenTabsSheet(
                         onSelect(tab)
                         scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() }
                     },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = Corners.xl,
                     colors = NavigationDrawerItemDefaults.colors(
                         unselectedContainerColor = Color.Transparent,
                         selectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,

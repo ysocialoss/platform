@@ -1,5 +1,6 @@
 package cc.ysocial.android.ui.components
 
+import cc.ysocial.android.ui.theme.Corners
 import android.content.Context
 import android.graphics.Paint
 import androidx.annotation.StringRes
@@ -20,7 +21,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -131,7 +131,7 @@ fun EmojiPickerSheet(onPick: (String) -> Unit, onDismiss: () -> Unit) {
                 placeholder = { Text(stringResource(R.string.emoji_search)) },
                 leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_search), null, Modifier.size(18.dp)) },
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+                shape = Corners.lg,
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -200,7 +200,7 @@ private fun EmojiCell(emoji: String, label: String, modifier: Modifier = Modifie
     Box(
         modifier
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(Corners.lg)
             .then(
                 if (selected) Modifier.background(MaterialTheme.colorScheme.surfaceVariant) else Modifier,
             )

@@ -1,5 +1,6 @@
 package cc.ysocial.android.dm
 
+import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -60,7 +61,7 @@ import coil3.compose.AsyncImage
 import com.composables.icons.lucide.R as LucideR
 import cc.ysocial.android.ui.components.PaintedName
 
-private val CardShape = RoundedCornerShape(14.dp)
+private val CardShape = Corners.xl
 private val CardWidth = 280.dp
 
 /** The message is only a post or profile link: its card stands in for the text. */

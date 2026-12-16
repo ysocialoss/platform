@@ -1,5 +1,6 @@
 package cc.ysocial.android.auth
 
+import cc.ysocial.android.ui.theme.Corners
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -179,7 +180,7 @@ fun EnterInviteDialog(onCode: (String) -> Unit, onDismiss: () -> Unit) {
                 placeholder = { Text(stringResource(R.string.invite_enter_hint)) },
                 singleLine = true,
                 isError = text.isNotBlank() && code == null && text.length > 16,
-                shape = RoundedCornerShape(12.dp),
+                shape = Corners.lg,
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.None,
                     autoCorrectEnabled = false,

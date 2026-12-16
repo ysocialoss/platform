@@ -1,5 +1,6 @@
 package cc.ysocial.android.post
 
+import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -330,7 +330,7 @@ internal fun SlimButton(icon: Int?, text: String, onClick: () -> Unit, modifier:
     Row(
         modifier
             .heightIn(min = SlimRowHeight)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(Corners.md)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

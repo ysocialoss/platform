@@ -1,5 +1,6 @@
 package cc.ysocial.android.search
 
+import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -99,7 +99,7 @@ internal fun SearchFilterSheet(filters: SearchFilters, onChange: (SearchFilters)
                         { Text(stringResource(R.string.search_user_invalid)) }
                     } else null,
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = Corners.lg,
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.None,
                         autoCorrectEnabled = false,
@@ -169,8 +169,8 @@ private fun DayField(label: String, day: Long?, onPick: () -> Unit, onClear: () 
             Modifier
                 .fillMaxWidth()
                 .height(52.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+                .clip(Corners.xl)
+                .border(1.dp, MaterialTheme.colorScheme.outline, Corners.xl)
                 .clickable(role = Role.Button, onClick = onPick)
                 .padding(start = 12.dp),
             verticalAlignment = Alignment.CenterVertically,

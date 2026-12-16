@@ -1,5 +1,6 @@
 package cc.ysocial.android.share
 
+import cc.ysocial.android.ui.theme.Corners
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
@@ -19,7 +20,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -322,7 +322,7 @@ fun ShareSheet(
                     placeholder = { Text(stringResource(R.string.share_note)) },
                     enabled = !sending,
                     maxLines = 3,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = Corners.lg,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth(),
                 )

@@ -1,5 +1,6 @@
 package cc.ysocial.android.voicechat
 
+import cc.ysocial.android.ui.theme.Corners
 import android.content.pm.PackageManager
 import android.Manifest
 import android.os.Build
@@ -164,7 +165,7 @@ private fun VoiceChatBar(session: VoiceChatSession, controller: VoiceChatControl
                 Row(
                     Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(Corners.xl)
                         .clickable(enabled = active, role = Role.Button, onClickLabel = stringResource(R.string.voice_chat_show_people), onClick = onOpen)
                         .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -394,7 +395,7 @@ private fun PersonRow(person: VoiceChatPerson, session: VoiceChatSession, onClic
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(Corners.xl)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -541,7 +542,7 @@ private fun ControlRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(Corners.lg)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .alpha(if (enabled) 1f else 0.5f)
             .heightIn(min = 48.dp)

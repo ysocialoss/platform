@@ -1,5 +1,6 @@
 package cc.ysocial.android.post
 
+import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -246,7 +247,7 @@ internal fun SongCover(coverMd5: String?, size: Dp) {
     val media = LocalPostMedia.current ?: return
     val px = with(LocalDensity.current) { (size * 2).roundToPx() }
     var failed by remember(coverMd5) { mutableStateOf(false) }
-    Box(Modifier.size(size).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).clip(Corners.md).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
         val url = media.songCover(coverMd5, px)
         if (url != null && !failed) {
             AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, onError = { failed = true }, modifier = Modifier.fillMaxSize())
@@ -330,7 +331,7 @@ private fun ProviderRow(links: List<SongLink>, modifier: Modifier = Modifier) {
                 Box(
                     Modifier
                         .size(28.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(Corners.md)
                         .clickable { runCatching { uriHandler.openUri(link.url) } }
                         .semantics { contentDescription = description },
                     contentAlignment = Alignment.Center,

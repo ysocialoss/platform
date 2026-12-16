@@ -1,5 +1,6 @@
 package cc.ysocial.android.moderation
 
+import cc.ysocial.android.ui.theme.Corners
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
@@ -187,7 +188,7 @@ private fun Decision(decision: ModerationDecision, api: ModerationApi, onAppeale
         )
         val appeal = decision.appeal
         if (appeal != null) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(colors.surfaceContainerHighest).padding(12.dp)) {
+            Column(Modifier.fillMaxWidth().clip(Corners.xl).background(colors.surfaceContainerHighest).padding(12.dp)) {
                 Text(
                     stringResource(
                         when (appeal.status) {
@@ -232,7 +233,7 @@ private fun Appeal(decision: ModerationDecision, api: ModerationApi, onAppealed:
         onValueChange = { text = it.take(ModerationDecision.APPEAL_LENGTH.last) },
         label = { Text(stringResource(R.string.appeal_question)) },
         enabled = !busy,
-        shape = RoundedCornerShape(12.dp),
+        shape = Corners.lg,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
     )

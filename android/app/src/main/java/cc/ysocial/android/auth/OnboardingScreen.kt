@@ -1,5 +1,6 @@
 package cc.ysocial.android.auth
 
+import cc.ysocial.android.ui.theme.Corners
 import android.content.pm.PackageManager
 import android.Manifest
 import android.os.Build
@@ -253,7 +254,7 @@ private fun HandleStep(
         },
         isError = status == HandleStatus.Taken || status == HandleStatus.Invalid && handle.isNotEmpty(),
         singleLine = true,
-        shape = RoundedCornerShape(12.dp),
+        shape = Corners.xl,
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.None,
             autoCorrectEnabled = false,
@@ -267,7 +268,7 @@ private fun HandleStep(
         onValueChange = { onDisplayName(it.take(80)) },
         label = { Text(stringResource(R.string.display_name)) },
         singleLine = true,
-        shape = RoundedCornerShape(12.dp),
+        shape = Corners.lg,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
         modifier = Modifier.fillMaxWidth(),
     )
@@ -300,7 +301,7 @@ private fun AboutStep(
             onValueChange = { onCustom(it.take(PRONOUNS_LIMIT)) },
             placeholder = { Text(stringResource(R.string.profile_pronouns_placeholder)) },
             singleLine = true,
-            shape = RoundedCornerShape(12.dp),
+            shape = Corners.lg,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Done),
             modifier = Modifier.fillMaxWidth(),
         )

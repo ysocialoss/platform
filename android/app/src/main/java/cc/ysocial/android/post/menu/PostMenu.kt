@@ -1,5 +1,6 @@
 package cc.ysocial.android.post.menu
 
+import cc.ysocial.android.ui.theme.Corners
 import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
@@ -252,7 +253,7 @@ internal fun MenuRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(Corners.lg)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .heightIn(min = 48.dp)
             .padding(horizontal = 10.dp),
@@ -315,7 +316,7 @@ private fun WhyShownDialog(why: WhyShown, onDismiss: () -> Unit) {
 
 private const val FEED_EXPLANATION_URL = "${BuildConfig.API_URL}/legal/feed?lang=en"
 
-internal val ButtonShape = RoundedCornerShape(10.dp)
+internal val ButtonShape = Corners.lg
 
 /** The web's destructive button: red on a faint red. */
 @Composable

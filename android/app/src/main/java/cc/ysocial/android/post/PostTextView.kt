@@ -1,5 +1,6 @@
 package cc.ysocial.android.post
 
+import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -188,7 +189,7 @@ private fun Block(block: PostBlock, path: String, context: TextContext) {
             modifier = Modifier
                 .padding(vertical = 6.dp)
                 .then(if (context.tint == null) Modifier.fillMaxWidth() else Modifier)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(Corners.md)
                 .background(context.tint?.copy(alpha = 0.12f) ?: MaterialTheme.colorScheme.surfaceVariant)
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp, vertical = 8.dp),

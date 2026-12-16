@@ -1,5 +1,6 @@
 package cc.ysocial.android.post
 
+import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -108,7 +109,7 @@ private fun EditHistoryDialog(postId: String, onDismiss: () -> Unit) {
 
 @Composable
 private fun VersionCard(version: PostVersion, current: Boolean) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = Corners.md
     Column(
         Modifier
             .fillMaxWidth()

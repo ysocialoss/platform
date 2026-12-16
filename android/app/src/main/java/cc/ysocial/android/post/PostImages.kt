@@ -1,5 +1,6 @@
 package cc.ysocial.android.post
 
+import cc.ysocial.android.ui.theme.Corners
 import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -28,7 +29,6 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -80,8 +80,8 @@ import me.saket.telephoto.zoomable.rememberZoomableState
 import cc.ysocial.android.feed.LocalTrackPost
 import cc.ysocial.shared.api.FeedEventType
 
-internal val AttachmentShape = RoundedCornerShape(12.dp)
-private val ImageShape = RoundedCornerShape(12.dp)
+internal val AttachmentShape = Corners.xl
+private val ImageShape = Corners.xl
 private val MaxImageHeight = 384.dp
 internal val CompactImageHeight = 160.dp
 

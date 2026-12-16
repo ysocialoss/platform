@@ -1,5 +1,6 @@
 package cc.ysocial.android.post.menu
 
+import cc.ysocial.android.ui.theme.Corners
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
@@ -117,7 +117,7 @@ internal fun ReportSheet(controller: PostMenuController, report: Report) {
                     maxLines = 8,
                     textStyle = MaterialTheme.typography.bodyMedium,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = Corners.xl,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -158,7 +158,7 @@ private fun CheckRow(text: String, checked: Boolean, enabled: Boolean, onChange:
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(Corners.lg)
             .toggleable(checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange)
             .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -181,7 +181,7 @@ private fun ReasonRow(reason: ReportReason, selected: Boolean, enabled: Boolean,
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(Corners.lg)
             .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
             .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect)
             .padding(horizontal = 8.dp, vertical = 10.dp),
@@ -225,7 +225,7 @@ private fun LegalGroundField(value: LegalCategory?, enabled: Boolean, onChange: 
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyMedium,
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = open) },
-                shape = RoundedCornerShape(12.dp),
+                shape = Corners.lg,
                 modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled),
             )
             ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {

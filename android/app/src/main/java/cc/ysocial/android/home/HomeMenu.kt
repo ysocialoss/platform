@@ -1,5 +1,6 @@
 package cc.ysocial.android.home
 
+import cc.ysocial.android.ui.theme.Corners
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
@@ -8,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.Icon
@@ -82,7 +82,7 @@ fun HomeMenuDrawer(state: DrawerState, onSelect: (HomeMenuItem) -> Unit, content
                                 scope.launch { state.close() }
                                 onSelect(item)
                             },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = Corners.xl,
                             colors = NavigationDrawerItemDefaults.colors(unselectedContainerColor = Color.Transparent),
                         )
                     }

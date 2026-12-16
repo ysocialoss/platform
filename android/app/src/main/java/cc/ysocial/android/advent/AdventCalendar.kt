@@ -1,5 +1,6 @@
 package cc.ysocial.android.advent
 
+import cc.ysocial.android.ui.theme.Corners
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -290,7 +291,7 @@ private fun Countdown(advent: AdventController, today: AdventDate, now: Long, mo
     val colors = MaterialTheme.colorScheme
     val before = today.month != 12
     Row(
-        modifier.clip(RoundedCornerShape(12.dp)).background(colors.surfaceVariant.copy(alpha = 0.65f)).padding(start = 14.dp, end = 10.dp),
+        modifier.clip(Corners.xl).background(colors.surfaceVariant.copy(alpha = 0.65f)).padding(start = 14.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (!before && today.day >= ADVENT_DOORS) {

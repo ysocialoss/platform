@@ -1,5 +1,6 @@
 package cc.ysocial.android.dm
 
+import cc.ysocial.android.ui.theme.Corners
 import android.media.MediaPlayer
 import android.text.format.Formatter
 import androidx.compose.foundation.background
@@ -263,11 +264,11 @@ private fun PollView(poll: MessagePoll, message: DmMessage, selfId: String, thre
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(Corners.lg)
                         .border(
                             1.dp,
                             if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                            RoundedCornerShape(10.dp),
+                            Corners.lg,
                         )
                         .clickable(enabled = !thread.busy && message.id.isNotEmpty()) { thread.vote(message, index) },
                 ) {
@@ -313,7 +314,7 @@ fun ReplyQuote(
 ) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(Corners.xl)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
             .padding(start = 10.dp, end = if (onClose == null) 10.dp else 0.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,

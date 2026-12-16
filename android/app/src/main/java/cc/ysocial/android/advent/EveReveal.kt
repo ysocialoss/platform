@@ -1,5 +1,6 @@
 package cc.ysocial.android.advent
 
+import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
@@ -25,7 +26,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -121,7 +121,7 @@ internal fun ColumnScope.EveReveal(
                 Modifier
                     .weight(1f)
                     .alpha(if (shown >= step.min) 1f else 0.4f)
-                    .background(if (step == tier) colors.surfaceVariant else colors.surfaceVariant.copy(alpha = 0f), RoundedCornerShape(12.dp))
+                    .background(if (step == tier) colors.surfaceVariant else colors.surfaceVariant.copy(alpha = 0f), Corners.xl)
                     .padding(horizontal = 2.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp),

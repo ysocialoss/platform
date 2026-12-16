@@ -1,5 +1,6 @@
 package cc.ysocial.android.dm
 
+import cc.ysocial.android.ui.theme.Corners
 import android.Manifest
 import android.content.pm.PackageManager
 import android.text.format.DateUtils
@@ -297,7 +298,7 @@ private fun ThreadHeader(context: ConversationContext?, onBack: () -> Unit, onSe
         }
         if (context != null) {
             Row(
-                modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(onClick = onInfo).padding(4.dp),
+                modifier = Modifier.weight(1f).clip(Corners.xl).clickable(onClick = onInfo).padding(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ConversationAvatar(context, Modifier.size(36.dp))
@@ -597,7 +598,7 @@ private fun MessageRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = if (showAvatar && !own) 6.dp else 0.dp)
-            .background(glow, RoundedCornerShape(14.dp))
+            .background(glow, Corners.xl)
             .then(if (message.payload != null) Modifier.holdAnywhere(stringResource(R.string.dm_message_actions), onActions) else Modifier),
     ) {
         if (!own) {
@@ -647,7 +648,7 @@ private fun MessageRow(
             }
             val reactions = message.reactions.groupingBy { it.emoji }.eachCount()
             if (reactions.isNotEmpty()) {
-                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.clickable(onClick = onActions)) {
+                Surface(shape = Corners.xl, color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.clickable(onClick = onActions)) {
                     Text(
                         reactions.entries.joinToString(" ") { (emoji, count) -> if (count > 1) "$emoji $count" else emoji },
                         style = MaterialTheme.typography.bodySmall,
@@ -867,7 +868,7 @@ private fun UnreadSeparator() {
 private fun SecurityCodeNote(text: String, onClick: () -> Unit) {
     Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = Corners.xl,
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
             onClick = onClick,
             modifier = Modifier.widthIn(max = 320.dp),
@@ -1318,7 +1319,7 @@ private fun AttachedFile(file: PreparedFile, onCrop: () -> Unit, onRemove: () ->
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(Corners.xl)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1328,11 +1329,11 @@ private fun AttachedFile(file: PreparedFile, onCrop: () -> Unit, onRemove: () ->
                 model = file.bytes,
                 contentDescription = stringResource(R.string.dm_photo),
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(72.dp).clip(RoundedCornerShape(10.dp)),
+                modifier = Modifier.size(72.dp).clip(Corners.lg),
             )
         } else {
             Box(
-                Modifier.size(44.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp)),
+                Modifier.size(44.dp).background(MaterialTheme.colorScheme.surfaceVariant, Corners.lg),
                 contentAlignment = Alignment.Center,
             ) { Icon(painterResource(LucideR.drawable.lucide_ic_file_text), null) }
         }

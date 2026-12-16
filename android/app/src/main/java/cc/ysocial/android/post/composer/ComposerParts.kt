@@ -1,5 +1,6 @@
 package cc.ysocial.android.post.composer
 
+import cc.ysocial.android.ui.theme.Corners
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
@@ -159,7 +160,7 @@ internal fun PollFields(poll: DraftPoll, onChange: (DraftPoll) -> Unit, onRemove
             singleLine = true,
             enabled = enabled,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            shape = RoundedCornerShape(12.dp),
+            shape = Corners.lg,
             modifier = Modifier.fillMaxWidth(),
         )
         poll.options.forEachIndexed { index, option ->
@@ -174,7 +175,7 @@ internal fun PollFields(poll: DraftPoll, onChange: (DraftPoll) -> Unit, onRemove
                     enabled = enabled,
                     isError = index in duplicates,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = Corners.lg,
                     modifier = Modifier.weight(1f),
                 )
                 if (index >= PostComposer.POLL_MIN_OPTIONS && index == poll.options.lastIndex) {
@@ -202,7 +203,7 @@ internal fun PollFields(poll: DraftPoll, onChange: (DraftPoll) -> Unit, onRemove
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
+                .clip(Corners.md)
                 .clickable(enabled = enabled) { onChange(poll.copy(anonymous = !poll.anonymous)) },
         ) {
             Checkbox(checked = poll.anonymous, onCheckedChange = null, enabled = enabled, modifier = Modifier.padding(8.dp))
@@ -222,7 +223,7 @@ internal fun ComposerImages(images: List<ComposerImage>, onRemove: (ComposerImag
             Box(
                 Modifier
                     .size(80.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(Corners.xl)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 AsyncImage(
@@ -283,7 +284,7 @@ internal fun TopicSuggestions(topics: List<TopicCount>, onPick: (String) -> Unit
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(Corners.xl)
                     .clickable { onPick(topic.name) }
                     .heightIn(min = 44.dp)
                     .padding(horizontal = 12.dp),
@@ -314,7 +315,7 @@ internal fun MentionSuggestions(users: List<User>, onPick: (User) -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(Corners.xl)
                     .clickable { onPick(user) }
                     .heightIn(min = 48.dp)
                     .padding(horizontal = 12.dp, vertical = 6.dp),
