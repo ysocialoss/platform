@@ -521,6 +521,8 @@
     <string name="share">Share</string>
     <string name="share_post">Share post</string>
     <string name="share_profile">Share profile</string>
+    <string name="copy_profile_link">Copy profile link</string>
+    <string name="profile_title">Profile</string>
     <string name="share_copy_link">Copy link</string>
     <string name="share_copied">Copied</string>
     <string name="share_sent">Sent</string>

@@ -93,8 +93,8 @@ fun MainScreen(
     // Settings about the account, by section. Previews show none.
     settingsContent: @Composable ColumnScope.(SettingsSection) -> Unit = {},
     // The Profile tab: the account's profile, or sign-in when signed out. Previews show the sample.
-    profileContent: @Composable (onSettingsClick: () -> Unit) -> Unit = { onSettingsClick ->
-        ProfileScreen(onSettingsClick = onSettingsClick)
+    profileContent: @Composable (onSettingsClick: () -> Unit) -> Unit = {
+        ProfileScreen()
     },
 ) {
     // A hidden tab that was opened comes after the others, where the button for them is.

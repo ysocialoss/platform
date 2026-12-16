@@ -634,9 +634,6 @@ private fun AuthGate(
                         AccountProfileScreen(
                             account = account,
                             api = profiles,
-                            onSettingsClick = openSettings,
-                            onChangelogClick = { changelogOpen = true },
-                            onSavedPostsClick = { if (interactions.canReply) savedOpen = true else interactions.promptForAccess() },
                             onEditProfileClick = { editProfileOpen = true },
                             edits = profileEdits,
                             cache = profileCache,

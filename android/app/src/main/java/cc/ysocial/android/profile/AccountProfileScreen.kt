@@ -32,9 +32,6 @@ import java.util.Date
 fun AccountProfileScreen(
     account: SignedInAccount,
     api: ProfilesApi,
-    onSettingsClick: () -> Unit,
-    onChangelogClick: () -> Unit = {},
-    onSavedPostsClick: () -> Unit = {},
     onEditProfileClick: () -> Unit = {},
     /** Changes when the profile was edited, to load it again. */
     edits: Int = 0,
@@ -99,9 +96,6 @@ fun AccountProfileScreen(
         postCount = profile?.postCount,
         onFollowersClick = { sheet = ConnectionList.Followers },
         onFollowingClick = { sheet = ConnectionList.Following },
-        onSettingsClick = onSettingsClick,
-        onChangelogClick = onChangelogClick,
-        onSavedPostsClick = onSavedPostsClick,
         onEditProfileClick = onEditProfileClick,
         details = profile,
         liveOnTwitch = rememberTwitchLive(api, profile),

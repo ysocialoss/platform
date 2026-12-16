@@ -1,5 +1,13 @@
 package cc.ysocial.android.profile
 
+import cc.ysocial.android.ui.components.ActionMenuItem
+import cc.ysocial.android.ui.components.ActionMenuSheet
+import cc.ysocial.android.share.copyLink
+import cc.ysocial.shared.share.ShareLinks
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.remember
 import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -61,14 +69,12 @@ import com.composables.icons.lucide.R as LucideR
 import java.util.Calendar
 import java.util.Date
 import java.util.GregorianCalendar
-import androidx.compose.ui.semantics.contentDescription
 import cc.ysocial.android.ui.components.PaintedName
 import cc.ysocial.shared.contract.Paint
 import cc.ysocial.shared.contract.EveStar
 import androidx.compose.foundation.clickable
 import cc.ysocial.android.BuildConfig
 import cc.ysocial.android.post.ImageViewer
-import cc.ysocial.android.presence.OwnStatusChip
 import cc.ysocial.android.presence.StatusBadge
 import cc.ysocial.shared.contract.Profile
 import cc.ysocial.shared.network.MediaUrl
@@ -103,20 +109,12 @@ fun ProfileScreen(
     onFollowersClick: () -> Unit = {},
     onFollowingClick: () -> Unit = {},
     onEditProfileClick: () -> Unit = {},
-    onChangelogClick: () -> Unit = {},
-    onSettingsClick: () -> Unit = {},
-    onSavedPostsClick: () -> Unit = {},
     /** The tabs are still loading; the header shows what's already known. */
     loading: Boolean = false,
     /** Why the tabs couldn't be loaded, shown with a retry button instead of them. */
     errorMessage: String? = null,
     onRetry: () -> Unit = {},
-    /**
-     * Someone else's profile: a back button replaces the account's own edit, changelog and settings
-     * buttons.
-     */
     onBack: (() -> Unit)? = null,
-    /** Next to the share button on someone else's profile, e.g. a menu. */
     topAction: (@Composable () -> Unit)? = null,
     /** They follow the viewer: "Follows you" next to the handle. */
     followsYou: Boolean = false,
@@ -170,65 +168,10 @@ fun ProfileScreen(
         contentPadding = PaddingValues(bottom = LocalFloatingNavPadding.current),
     ) {
         item(key = "header") {
-            val share = LocalShare.current
-            val shareButton: @Composable () -> Unit = {
-                if (share != null) {
-                    IconButton(onClick = { share(ShareTarget.profile(handle)) }) {
-                        Icon(
-                            painter = painterResource(LucideR.drawable.lucide_ic_send_horizontal),
-                            contentDescription = stringResource(R.string.share),
-                        )
-                    }
-                }
-            }
             val cosmetics = LocalAdvent.current?.cosmetics(details?.id, details?.cosmetics.orEmpty()) ?: details?.cosmetics.orEmpty()
             Box {
             Column(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-                if (onBack != null) {
-                    // Lines the arrow's edge up with the banner's 16dp margin, like the actions below.
-                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                painter = painterResource(LucideR.drawable.lucide_ic_arrow_left),
-                                contentDescription = stringResource(R.string.back),
-                            )
-                        }
-                        Row {
-                            shareButton()
-                            topAction?.invoke()
-                        }
-                    }
-                } else {
-                    // IconButton insets its 24dp icon by 12dp; 4dp more puts the icon edge on the
-                    // banner's 16dp margin.
-                    Row(modifier = Modifier.align(Alignment.End).padding(end = 4.dp)) {
-                        shareButton()
-                        IconButton(onClick = onEditProfileClick) {
-                            Icon(
-                                painter = painterResource(LucideR.drawable.lucide_ic_pen),
-                                contentDescription = stringResource(R.string.edit_profile),
-                            )
-                        }
-                        IconButton(onClick = onSavedPostsClick) {
-                            Icon(
-                                painter = painterResource(LucideR.drawable.lucide_ic_bookmark),
-                                contentDescription = stringResource(R.string.saved_posts),
-                            )
-                        }
-                        IconButton(onClick = onChangelogClick) {
-                            Icon(
-                                painter = painterResource(LucideR.drawable.lucide_ic_megaphone),
-                                contentDescription = stringResource(R.string.changelog),
-                            )
-                        }
-                        IconButton(onClick = onSettingsClick) {
-                            Icon(
-                                painter = painterResource(LucideR.drawable.lucide_ic_settings),
-                                contentDescription = stringResource(R.string.settings),
-                            )
-                        }
-                    }
-                }
+                ProfileTopBar(handle = handle, onBack = onBack, onEdit = onEditProfileClick.takeIf { onBack == null }, menu = topAction)
                 Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                     // Same proportions as the web profile: 3:1 banner, 64dp avatar hanging 32dp below it
                     // with a 4dp ring in the page colour, and 48dp between the banner and the name.
@@ -251,13 +194,14 @@ fun ProfileScreen(
                             UserAvatar(
                                 url = avatarUrl,
                                 hat = true,
+                                name = displayName.ifBlank { handle },
                                 modifier = Modifier.fillMaxSize().then(
                                     if (picture == null) Modifier
                                     else Modifier.clickable(onClickLabel = stringResource(R.string.profile_picture_open)) { pictureOpen = true },
                                 ),
                             )
                         }
-                        if (details != null && onBack != null) {
+                        if (details != null) {
                             Box(Modifier.align(Alignment.BottomStart).offset(x = 16.dp, y = 32.dp).size(64.dp)) {
                                 StatusBadge(details.id, 64.dp)
                             }
@@ -299,21 +243,20 @@ fun ProfileScreen(
                             )
                         }
                     }
-                    if (pronouns.isNotBlank()) {
-                        Text(
-                            text = pronouns,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                     val badges = if (details != null) shownBadges(details, cosmetics) else emptyList()
-                    if (onBack == null || badges.isNotEmpty()) {
+                    if (pronouns.isNotBlank() || badges.isNotEmpty()) {
                         Row(
-                            modifier = Modifier.padding(top = 10.dp),
+                            modifier = Modifier.padding(top = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            if (onBack == null) OwnStatusChip()
+                            if (pronouns.isNotBlank()) {
+                                Text(
+                                    text = pronouns,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             BadgeTray(badges)
                         }
                     }
@@ -342,7 +285,7 @@ fun ProfileScreen(
                     }
                     if (details != null) ProfileLinks(details, Modifier.padding(top = 12.dp))
                     if (joined != null) {
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
                         JoinedLabel(joined = joined)
                     }
                 }
@@ -473,5 +416,65 @@ fun ProfileScreenPreview() {
             followingCount = 56,
             postCount = 1,
         )
+    }
+}
+
+@Composable
+private fun ProfileTopBar(handle: String, onBack: (() -> Unit)?, onEdit: (() -> Unit)?, menu: (@Composable () -> Unit)?) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = if (onBack != null) 4.dp else 16.dp, end = 10.dp, bottom = 16.dp).heightIn(min = 40.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (onBack != null) {
+            IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
+                Icon(painterResource(LucideR.drawable.lucide_ic_arrow_left), stringResource(R.string.back), Modifier.size(16.dp))
+            }
+        }
+        Text(
+            text = stringResource(R.string.profile_title),
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, lineHeight = 28.sp),
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (onEdit != null) {
+                IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
+                    Icon(
+                        painterResource(LucideR.drawable.lucide_ic_pen),
+                        stringResource(R.string.edit_profile),
+                        Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (menu != null) menu() else OwnProfileMenu(handle)
+        }
+    }
+}
+
+@Composable
+private fun OwnProfileMenu(handle: String) {
+    var open by remember { mutableStateOf(false) }
+    val share = LocalShare.current
+    val context = LocalContext.current
+    ProfileMenuButton { open = true }
+    if (open) {
+        ActionMenuSheet(
+            items = listOfNotNull(
+                share?.let { ActionMenuItem(stringResource(R.string.share_profile), LucideR.drawable.lucide_ic_send_horizontal) { it(ShareTarget.profile(handle)) } },
+                ActionMenuItem(stringResource(R.string.copy_profile_link), LucideR.drawable.lucide_ic_link) {
+                    context.copyLink(ShareLinks.profile(BuildConfig.API_URL, handle))
+                },
+            ),
+            onDismiss = { open = false },
+        )
+    }
+}
+
+@Composable
+fun ProfileMenuButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(36.dp)) {
+        Icon(painterResource(LucideR.drawable.lucide_ic_ellipsis), stringResource(R.string.more_options), Modifier.size(16.dp))
     }
 }

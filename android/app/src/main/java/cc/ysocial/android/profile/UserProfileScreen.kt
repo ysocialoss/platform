@@ -1,5 +1,7 @@
 package cc.ysocial.android.profile
 
+import cc.ysocial.android.share.LocalShare
+import cc.ysocial.android.share.ShareTarget
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,7 +12,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Surface
@@ -265,13 +266,22 @@ fun UserProfileScreen(
 private fun ProfileMenu(person: PostAuthor, blocking: Boolean, relations: RelationsController?, reports: PostMenuController?) {
     var open by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val share = LocalShare.current
     Box {
-        IconButton(onClick = { open = true }) {
-            Icon(painterResource(LucideR.drawable.lucide_ic_ellipsis), stringResource(R.string.more_options))
-        }
+        ProfileMenuButton { open = true }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (share != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.share_profile)) },
+                    leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_send_horizontal), null, Modifier.size(18.dp)) },
+                    onClick = {
+                        open = false
+                        share(ShareTarget.profile(person.handle))
+                    },
+                )
+            }
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.copy_link)) },
+                text = { Text(stringResource(R.string.copy_profile_link)) },
                 leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_link), null, Modifier.size(18.dp)) },
                 onClick = {
                     open = false
