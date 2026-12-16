@@ -88,6 +88,9 @@
         <item quantity="other">%d days ago</item>
     </plurals>
     <string name="menu">Menu</string>
+    <string name="notifications">Notifications</string>
+    <string name="account_menu">Account menu</string>
+    <string name="account_settings">Account settings</string>
     <string name="search">Search</string>
     <string name="sign_in">Sign in</string>
     <string name="sign_in_intro">Sign in to see your profile, post and reply.</string>
