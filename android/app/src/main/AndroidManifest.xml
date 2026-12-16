@@ -22,6 +22,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <!-- Sharing the screen in a voice chat. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- LiveKit's, for cameras, which voice chats don't have. -->
     <uses-permission android:name="android.permission.CAMERA" tools:node="remove" />
 
@@ -91,6 +92,8 @@
             android:foregroundServiceType="mediaProjection" />
 
         <receiver android:name=".push.CallDecline" android:exported="false" />
+
+        <receiver android:name=".update.UpdateInstallReceiver" android:exported="false" />
 
         <!-- Gets this phone's push notifications. -->
         <service

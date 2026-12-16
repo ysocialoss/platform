@@ -46,6 +46,7 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.gif.AnimatedImageDecoder
 import coil3.gif.GifDecoder
+import cc.ysocial.android.update.AppUpdater
 import kotlinx.coroutines.MainScope
 import cc.ysocial.android.account.AccountApis
 import cc.ysocial.android.push.PushController
@@ -81,6 +82,8 @@ class YsocialApp : Application(), SingletonImageLoader.Factory {
 
     /** Work that outlives a screen. */
     val scope = MainScope()
+
+    val updater by lazy { AppUpdater(this, BuildConfig.UPDATE_MANIFEST_URL, BuildConfig.VERSION_CODE, scope) }
 
     lateinit var httpClient: HttpClient
         private set

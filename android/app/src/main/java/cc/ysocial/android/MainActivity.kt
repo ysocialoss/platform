@@ -184,7 +184,7 @@ class MainActivity : ComponentActivity() {
             YsocialTheme(darkTheme = dark, oledBlack = appearance.oledDark) {
                 val app = application as YsocialApp
                 OfflineNotice {
-                UpdateGate {
+                UpdateGate(app.updater) {
                     CompositionLocalProvider(
                         LocalPostMedia provides app.postMedia,
                         LocalCelebrations provides app.celebrations,

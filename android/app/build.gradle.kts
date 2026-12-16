@@ -39,16 +39,11 @@ android {
     // through `adb reverse tcp:3100 tcp:3100`. Override with `ysocial.apiUrl=` in local.properties.
     val localApiUrl = localProps?.getProperty("ysocial.apiUrl")
 
-    // Forced update for test builds: release checks this manifest and blocks the app while a newer
-    // build is listed. For the public release, set the default to "" (or `ysocial.updateManifestUrl=`
-    // in local.properties) and the check disappears.
-    val updateManifestUrl = localProps?.getProperty("ysocial.updateManifestUrl")
-        ?: "https://raw.githubusercontent.com/ysocialoss/android-testing-releases/main/latest.json"
+    val releases = "https://github.com/ysocialoss/android/releases/latest/download"
 
-    // The app's own changelog ("What's new"), kept with the builds in the releases repo. Debug reads
-    // it too, so the popup can be tried; point it elsewhere with `ysocial.changelogUrl=`.
-    val changelogUrl = localProps?.getProperty("ysocial.changelogUrl")
-        ?: "https://raw.githubusercontent.com/ysocialoss/android-testing-releases/main/changelog.json"
+    val updateManifestUrl = localProps?.getProperty("ysocial.updateManifestUrl") ?: "$releases/latest.json"
+
+    val changelogUrl = localProps?.getProperty("ysocial.changelogUrl") ?: "$releases/changelog.json"
     defaultConfig.buildConfigField("String", "CHANGELOG_URL", "\"$changelogUrl\"")
 
     // Release signing from android/keystore.properties (gitignored). Without it, release is unsigned.
@@ -72,7 +67,8 @@ android {
             // build on a phone (and the other way round) without uninstalling it first.
             if (keystoreProps != null) signingConfig = signingConfigs.getByName("release")
             buildConfigField("String", "API_URL", "\"${localApiUrl ?: "http://localhost:3100"}\"")
-            buildConfigField("String", "UPDATE_MANIFEST_URL", "\"\"")
+            val debugUpdateManifestUrl = localProps?.getProperty("ysocial.debugUpdateManifestUrl").orEmpty()
+            buildConfigField("String", "UPDATE_MANIFEST_URL", "\"$debugUpdateManifestUrl\"")
         }
         release {
             buildConfigField("String", "API_URL", "\"https://ysocial.cc\"")
