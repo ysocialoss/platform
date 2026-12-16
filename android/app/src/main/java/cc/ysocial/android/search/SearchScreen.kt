@@ -1,5 +1,12 @@
 package cc.ysocial.android.search
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
 import cc.ysocial.android.ui.theme.Corners
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
@@ -22,7 +29,6 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import cc.ysocial.android.ui.components.TextButton
@@ -182,43 +188,88 @@ private fun SearchField(
     onFilters: (() -> Unit)?,
     modifier: Modifier,
 ) {
-    OutlinedTextField(
+    val interaction = remember { MutableInteractionSource() }
+    val colors = OutlinedTextFieldDefaults.colors(
+        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+        focusedBorderColor = MaterialTheme.colorScheme.outline,
+    )
+    BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        placeholder = { Text(stringResource(R.string.search_placeholder), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_search), null, Modifier.size(18.dp)) },
-        trailingIcon = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (value.text.isNotEmpty()) {
-                    IconButton(onClick = onClear, modifier = Modifier.size(40.dp)) {
-                        Icon(painterResource(LucideR.drawable.lucide_ic_x), stringResource(R.string.search_clear), Modifier.size(18.dp))
-                    }
-                }
-                if (onFilters != null) {
-                    IconButton(onClick = onFilters, modifier = Modifier.size(44.dp)) {
-                        BadgedBox(badge = { if (filterCount > 0) Badge { Text("$filterCount") } }) {
-                            Icon(
-                                painterResource(LucideR.drawable.lucide_ic_sliders_horizontal),
-                                stringResource(R.string.search_filters),
-                                Modifier.size(18.dp),
-                            )
-                        }
-                    }
-                }
-            }
-        },
         singleLine = true,
-        shape = Corners.xl,
-        textStyle = MaterialTheme.typography.bodyLarge,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.None,
             autoCorrectEnabled = false,
             imeAction = ImeAction.Search,
         ),
         keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-        modifier = modifier,
-    )
+        interactionSource = interaction,
+        modifier = modifier.height(SearchFieldHeight),
+    ) { inner ->
+        OutlinedTextFieldDefaults.DecorationBox(
+            value = value.text,
+            innerTextField = inner,
+            enabled = true,
+            singleLine = true,
+            visualTransformation = VisualTransformation.None,
+            interactionSource = interaction,
+            placeholder = {
+                Text(
+                    stringResource(R.string.search_placeholder),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    painterResource(LucideR.drawable.lucide_ic_search),
+                    null,
+                    Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            trailingIcon = {
+                Row(Modifier.padding(end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (value.text.isNotEmpty()) {
+                        IconButton(onClick = onClear, modifier = Modifier.size(36.dp)) {
+                            Icon(painterResource(LucideR.drawable.lucide_ic_x), stringResource(R.string.search_clear), Modifier.size(16.dp))
+                        }
+                    }
+                    if (onFilters != null) {
+                        IconButton(onClick = onFilters, modifier = Modifier.size(36.dp)) {
+                            BadgedBox(badge = { if (filterCount > 0) Badge { Text("$filterCount") } }) {
+                                Icon(
+                                    painterResource(LucideR.drawable.lucide_ic_list_filter),
+                                    stringResource(R.string.search_filters),
+                                    Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            colors = colors,
+            contentPadding = PaddingValues(0.dp),
+            container = {
+                OutlinedTextFieldDefaults.Container(
+                    enabled = true,
+                    isError = false,
+                    interactionSource = interaction,
+                    colors = colors,
+                    shape = Corners.xl,
+                    focusedBorderThickness = 1.dp,
+                    unfocusedBorderThickness = 1.dp,
+                )
+            },
+        )
+    }
 }
+
+private val SearchFieldHeight = 44.dp
 
 /** What can be searched for, and the last searches. */
 @Composable
