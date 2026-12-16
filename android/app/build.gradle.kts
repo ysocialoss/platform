@@ -35,8 +35,6 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // API base URL. Debug defaults to the API on this PC, reached from a USB or wireless-adb device
-    // through `adb reverse tcp:3100 tcp:3100`. Override with `ysocial.apiUrl=` in local.properties.
     val localApiUrl = localProps?.getProperty("ysocial.apiUrl")
 
     val releases = "https://github.com/ysocialoss/android/releases/latest/download"
@@ -66,7 +64,7 @@ android {
             // Same key as release when there is one, so a debug build installs over the release
             // build on a phone (and the other way round) without uninstalling it first.
             if (keystoreProps != null) signingConfig = signingConfigs.getByName("release")
-            buildConfigField("String", "API_URL", "\"${localApiUrl ?: "http://localhost:3100"}\"")
+            buildConfigField("String", "API_URL", "\"${localApiUrl ?: "https://ysocial.cc"}\"")
             val debugUpdateManifestUrl = localProps?.getProperty("ysocial.debugUpdateManifestUrl").orEmpty()
             buildConfigField("String", "UPDATE_MANIFEST_URL", "\"$debugUpdateManifestUrl\"")
         }
