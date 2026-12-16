@@ -24,8 +24,7 @@ enum class BottomNavTab(
     ;
 
     companion object {
-        /** Home has Following next to it and search at the top, so they don't need a place in the bar. */
-        val Default = listOf(Home, Messages, Activity, Profile)
+        val Default = listOf(Home, Following, Search, Messages, Activity, Profile)
 
         /** The shortcuts of [items], or the default ones without any choice. */
         fun of(items: List<NavigationItem>?): List<BottomNavTab> =
