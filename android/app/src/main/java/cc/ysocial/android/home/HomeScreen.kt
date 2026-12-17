@@ -212,6 +212,7 @@ fun FeedList(
             onRefresh = onRefresh,
             modifier = Modifier.fillMaxSize(),
             indicatorTop = top,
+            indicator = { WordmarkPull(it) },
         ) {
             LazyColumn(
                 state = listState,
