@@ -19,6 +19,7 @@
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="theme_black">OLED</string>
     <string name="oled_dark">OLED dark</string>
     <string name="oled_dark_description">Pure black background when dark mode is on. Saves battery on OLED screens.</string>
     <string name="running_build">Running ysocial %1$s %2$s build</string>

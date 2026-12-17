@@ -33,7 +33,9 @@ import cc.ysocial.android.R
 import cc.ysocial.android.presence.LocalPresence
 import cc.ysocial.android.presence.StatusIndicator
 import cc.ysocial.android.settings.AppearanceSettings
-import cc.ysocial.android.settings.ThemeMode
+import cc.ysocial.android.settings.ThemeChoice
+import cc.ysocial.android.settings.choose
+import cc.ysocial.android.settings.themeChoice
 import cc.ysocial.android.ui.components.UserAvatar
 import cc.ysocial.android.ui.theme.Corners
 import com.composables.icons.lucide.R as LucideR
@@ -54,7 +56,7 @@ fun ColumnScope.AccountMenu(
     if (account != null) {
         AccountRow(account, onClick = then(onProfile), onStatus = onStatus?.let(then))
     }
-    ThemeSwitch(appearance.themeMode, appearance::updateThemeMode, Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
+    ThemeSwitch(appearance.themeChoice, appearance::choose, Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
     if (account == null) {
         MenuDrawerItem(stringResource(R.string.sign_in), LucideR.drawable.lucide_ic_log_in, onClick = then(onSignIn))
     } else {
@@ -113,12 +115,7 @@ private fun AccountRow(account: SignedInAccount, onClick: () -> Unit, onStatus: 
 }
 
 @Composable
-fun ThemeSwitch(selected: ThemeMode, onSelect: (ThemeMode) -> Unit, modifier: Modifier = Modifier) {
-    val icons = mapOf(
-        ThemeMode.System to LucideR.drawable.lucide_ic_monitor,
-        ThemeMode.Light to LucideR.drawable.lucide_ic_sun,
-        ThemeMode.Dark to LucideR.drawable.lucide_ic_moon,
-    )
+fun ThemeSwitch(selected: ThemeChoice, onSelect: (ThemeChoice) -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -128,13 +125,13 @@ fun ThemeSwitch(selected: ThemeMode, onSelect: (ThemeMode) -> Unit, modifier: Mo
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        ThemeMode.entries.forEach { mode ->
+        ThemeChoice.entries.forEach { mode ->
             val active = mode == selected
             val color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-            Row(
+            Column(
                 modifier = Modifier
                     .weight(1f)
-                    .height(40.dp)
+                    .height(48.dp)
                     .then(
                         if (active) {
                             Modifier
@@ -147,11 +144,11 @@ fun ThemeSwitch(selected: ThemeMode, onSelect: (ThemeMode) -> Unit, modifier: Mo
                     )
                     .clip(Corners.md)
                     .selectable(selected = active, role = Role.RadioButton, onClick = { onSelect(mode) }),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
             ) {
-                Icon(painterResource(icons.getValue(mode)), contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
-                Text(stringResource(mode.label), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = color)
+                Icon(painterResource(mode.icon), contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+                Text(stringResource(mode.label), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium, color = color, maxLines = 1)
             }
         }
     }

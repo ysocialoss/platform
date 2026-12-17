@@ -26,21 +26,21 @@ internal fun AppearanceSettingsContent(appearance: AppearanceSettings) {
     Column {
         SettingsGroupTitle(stringResource(R.string.theme))
         Column(modifier = Modifier.selectableGroup()) {
-            ThemeMode.entries.forEach { mode ->
-                val selected = appearance.themeMode == mode
+            ThemeChoice.entries.forEach { choice ->
+                val selected = appearance.themeChoice == choice
                 ListItem(
-                    headlineContent = { Text(text = stringResource(mode.label)) },
+                    headlineContent = { Text(text = stringResource(choice.label)) },
                     leadingContent = { RadioButton(selected = selected, onClick = null) },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
                     modifier = Modifier.selectable(
                         selected = selected,
                         role = Role.RadioButton,
-                        onClick = { appearance.updateThemeMode(mode) },
+                        onClick = { appearance.choose(choice) },
                     ),
                 )
             }
         }
-        ListItem(
+        if (appearance.themeMode == ThemeMode.System) ListItem(
             headlineContent = { Text(text = stringResource(R.string.oled_dark)) },
             supportingContent = { Text(text = stringResource(R.string.oled_dark_description)) },
             trailingContent = { Switch(checked = appearance.oledDark, onCheckedChange = null) },
