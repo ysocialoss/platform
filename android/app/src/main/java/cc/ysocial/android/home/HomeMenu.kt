@@ -1,5 +1,6 @@
 package cc.ysocial.android.home
 
+import androidx.compose.material3.HorizontalDivider
 import cc.ysocial.android.ui.theme.Corners
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -63,6 +64,7 @@ enum class HomeMenuItem(@StringRes val label: Int, @DrawableRes val icon: Int, p
 fun HomeMenuDrawer(
     state: DrawerState,
     onMore: () -> Unit,
+    onSignOut: (() -> Unit)?,
     account: @Composable ColumnScope.(close: () -> Unit) -> Unit = {},
     enabled: Boolean = true,
     content: @Composable () -> Unit,
@@ -87,14 +89,23 @@ fun HomeMenuDrawer(
                 drawerContainerColor = MaterialTheme.colorScheme.surface,
                 modifier = Modifier.width(DrawerWidth),
             ) {
-                Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                    Wordmark(
-                        Modifier.padding(start = 16.dp, top = 16.dp, bottom = 16.dp),
-                    )
-                    account(close)
+                Column(Modifier.fillMaxHeight().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                        Wordmark(
+                            Modifier.padding(start = 16.dp, top = 16.dp, bottom = 16.dp),
+                        )
+                        account(close)
+                    }
+                    HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
                     MenuDrawerItem(stringResource(R.string.menu_more), LucideR.drawable.lucide_ic_circle_ellipsis) {
                         close()
                         onMore()
+                    }
+                    if (onSignOut != null) {
+                        MenuDrawerItem(stringResource(R.string.sign_out), LucideR.drawable.lucide_ic_log_out, destructive = true) {
+                            close()
+                            onSignOut()
+                        }
                     }
                 }
             }

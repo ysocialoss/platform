@@ -145,6 +145,7 @@ fun MainScreen(
     HomeMenuDrawer(
         state = menu,
         onMore = { moreOpen = true },
+        onSignOut = onSignOut,
         enabled = guestContent == null,
         account = { close ->
             AccountMenu(
@@ -157,7 +158,6 @@ fun MainScreen(
                 onAccountSettings = { settingsOpen = true },
                 onBlockedAccounts = onBlockedAccounts,
                 onSignIn = onSignIn,
-                onSignOut = onSignOut,
             )
         },
     ) {

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.material3.HorizontalDivider
 import cc.ysocial.android.home.MenuDrawerItem
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,7 +49,6 @@ fun ColumnScope.AccountMenu(
     onAccountSettings: () -> Unit,
     onBlockedAccounts: () -> Unit,
     onSignIn: () -> Unit,
-    onSignOut: (() -> Unit)?,
 ) {
     val then = { action: () -> Unit -> { close(); action() } }
     if (account != null) {
@@ -63,11 +61,7 @@ fun ColumnScope.AccountMenu(
         MenuDrawerItem(stringResource(R.string.saved_posts), LucideR.drawable.lucide_ic_bookmark, onClick = then(onSavedPosts))
         MenuDrawerItem(stringResource(R.string.account_settings), LucideR.drawable.lucide_ic_settings, onClick = then(onAccountSettings))
         MenuDrawerItem(stringResource(R.string.blocked_accounts), LucideR.drawable.lucide_ic_ban, onClick = then(onBlockedAccounts))
-        if (onSignOut != null) {
-            MenuDrawerItem(stringResource(R.string.sign_out), LucideR.drawable.lucide_ic_log_out, destructive = true, onClick = then(onSignOut))
-        }
     }
-    HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 @Composable
