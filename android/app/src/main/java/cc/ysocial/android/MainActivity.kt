@@ -233,6 +233,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        (application as YsocialApp).celebrations.leftByUser = true
+    }
+
     // singleTask: the sign-in redirect comes back to this activity and closes the Custom Tab.
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

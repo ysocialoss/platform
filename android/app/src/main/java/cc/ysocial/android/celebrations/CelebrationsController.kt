@@ -74,7 +74,10 @@ class CelebrationsController(
         }
     }
 
+    var leftByUser = false
+
     fun start() {
+        leftByUser = false
         refreshing?.cancel()
         refreshing = scope.launch {
             while (true) {
@@ -88,7 +91,7 @@ class CelebrationsController(
     fun stop(context: Context) {
         refreshing?.cancel()
         refreshing = null
-        if (clock != null) LauncherIcon.apply(context, branding?.icon ?: LauncherIcon.Default)
+        if (clock != null && leftByUser) LauncherIcon.apply(context, branding?.icon ?: LauncherIcon.Default)
     }
 
     suspend fun refresh() {
