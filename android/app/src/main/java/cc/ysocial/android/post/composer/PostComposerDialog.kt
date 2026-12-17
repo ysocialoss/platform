@@ -1,5 +1,7 @@
 package cc.ysocial.android.post.composer
 
+import cc.ysocial.android.ui.components.ActionMenuSheet
+import cc.ysocial.android.ui.components.ActionMenuItem
 import cc.ysocial.android.ui.theme.Corners
 import android.Manifest
 import android.content.pm.PackageManager
@@ -31,8 +33,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -378,36 +378,17 @@ internal fun ComposerActions(
             ) {
                 Icon(painterResource(LucideR.drawable.lucide_ic_plus), stringResource(R.string.composer_attach), tint = muted)
             }
-            DropdownMenu(expanded = attachMenu, onDismissRequest = { onAttachMenu(false) }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.composer_attach_images)) },
-                    leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_image), null, Modifier.size(18.dp)) },
-                    enabled = !controller.imagesFull && !controller.imagesBusy,
-                    onClick = {
-                        onAttachMenu(false)
-                        onPickImages()
+            if (attachMenu) {
+                ActionMenuSheet(
+                    items = buildList {
+                        add(ActionMenuItem(stringResource(R.string.composer_attach_images), LucideR.drawable.lucide_ic_image, enabled = !controller.imagesFull && !controller.imagesBusy, onClick = onPickImages))
+                        add(ActionMenuItem(stringResource(R.string.composer_attach_audio), LucideR.drawable.lucide_ic_music, enabled = voiceIdle, onClick = onPickAudio))
+                        if (controller.voiceChatsAvailable) {
+                            add(ActionMenuItem(stringResource(R.string.voice_chat_start), LucideR.drawable.lucide_ic_audio_lines, enabled = controller.canStartVoiceChat, onClick = controller::startVoiceChat))
+                        }
                     },
+                    onDismiss = { onAttachMenu(false) },
                 )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.composer_attach_audio)) },
-                    leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_music), null, Modifier.size(18.dp)) },
-                    enabled = voiceIdle,
-                    onClick = {
-                        onAttachMenu(false)
-                        onPickAudio()
-                    },
-                )
-                if (controller.voiceChatsAvailable) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.voice_chat_start)) },
-                        leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_audio_lines), null, Modifier.size(18.dp)) },
-                        enabled = controller.canStartVoiceChat,
-                        onClick = {
-                            onAttachMenu(false)
-                            controller.startVoiceChat()
-                        },
-                    )
-                }
             }
         }
         val gifLabel = stringResource(if (controller.gif != null) R.string.composer_change_gif else R.string.composer_add_gif)

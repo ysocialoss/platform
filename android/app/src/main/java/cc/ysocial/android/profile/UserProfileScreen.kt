@@ -1,5 +1,7 @@
 package cc.ysocial.android.profile
 
+import cc.ysocial.android.ui.components.ActionMenuSheet
+import cc.ysocial.android.ui.components.ActionMenuItem
 import cc.ysocial.android.post.LoginPromptKind
 import cc.ysocial.android.share.LocalShare
 import cc.ysocial.android.share.ShareTarget
@@ -10,8 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import cc.ysocial.android.ui.components.OutlinedButton
@@ -270,55 +270,35 @@ private fun ProfileMenu(person: PostAuthor, blocking: Boolean, relations: Relati
     val share = LocalShare.current
     Box {
         ProfileMenuButton { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            if (share != null) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.share_profile)) },
-                    leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_send_horizontal), null, Modifier.size(18.dp)) },
-                    onClick = {
-                        open = false
-                        share(ShareTarget.profile(person.handle))
-                    },
-                )
-            }
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.copy_profile_link)) },
-                leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_link), null, Modifier.size(18.dp)) },
-                onClick = {
-                    open = false
-                    context.copyLink(ShareLinks.profile(BuildConfig.API_URL, person.handle))
-                },
-            )
-            if (relations == null) return@DropdownMenu
-            if (reports != null) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.report_handle, person.handle), color = MaterialTheme.colorScheme.error) },
-                    leadingIcon = {
-                        Icon(painterResource(LucideR.drawable.lucide_ic_flag), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
-                    },
-                    onClick = {
-                        open = false
-                        reports.startReport(ReportSubject.Person(person.id, person.handle))
-                    },
-                )
-            }
-            val color = if (blocking) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error
-            DropdownMenuItem(
-                text = {
-                    Text(stringResource(if (blocking) R.string.unblock_handle else R.string.block_handle, person.handle), color = color)
-                },
-                leadingIcon = {
-                    Icon(
-                        painterResource(if (blocking) LucideR.drawable.lucide_ic_shield_check else LucideR.drawable.lucide_ic_ban),
-                        null,
-                        Modifier.size(18.dp),
-                        tint = color,
+        if (open) {
+            ActionMenuSheet(
+                items = buildList {
+                    if (share != null) {
+                        add(ActionMenuItem(stringResource(R.string.share_profile), LucideR.drawable.lucide_ic_send_horizontal) { share(ShareTarget.profile(person.handle)) })
+                    }
+                    add(
+                        ActionMenuItem(stringResource(R.string.copy_profile_link), LucideR.drawable.lucide_ic_link) {
+                            context.copyLink(ShareLinks.profile(BuildConfig.API_URL, person.handle))
+                        },
                     )
+                    if (relations != null) {
+                        if (reports != null) {
+                            add(
+                                ActionMenuItem(stringResource(R.string.report_handle, person.handle), LucideR.drawable.lucide_ic_flag, destructive = true) {
+                                    reports.startReport(ReportSubject.Person(person.id, person.handle))
+                                },
+                            )
+                        }
+                        add(
+                            ActionMenuItem(
+                                stringResource(if (blocking) R.string.unblock_handle else R.string.block_handle, person.handle),
+                                if (blocking) LucideR.drawable.lucide_ic_shield_check else LucideR.drawable.lucide_ic_ban,
+                                destructive = !blocking,
+                            ) { if (blocking) relations.unblock(person) else relations.askToBlock(person) },
+                        )
+                    }
                 },
-                onClick = {
-                    open = false
-                    if (blocking) relations.unblock(person) else relations.askToBlock(person)
-                },
+                onDismiss = { open = false },
             )
         }
     }

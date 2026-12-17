@@ -1,8 +1,8 @@
 package cc.ysocial.android.relations
 
+import cc.ysocial.android.ui.components.ActionMenuSheet
+import cc.ysocial.android.ui.components.ActionMenuItem
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -81,32 +81,22 @@ fun AuthorMenu(tap: AuthorTap) {
     val relations = tap.relations ?: return
     val close = { tap.menuOpen = false }
     if (tap.menuOpen) LaunchedEffect(tap) { relations.load(tap.author) }
-    DropdownMenu(expanded = tap.menuOpen, onDismissRequest = close) {
-        val relation = relations.relation(tap.author)
-        val following = relation?.following == true
-        DropdownMenuItem(
-            // Followed elsewhere in the meantime: then this undoes it.
-            text = { Text(stringResource(if (following) R.string.unfollow else R.string.follow)) },
-            leadingIcon = { MenuIcon(if (following) LucideR.drawable.lucide_ic_user_check else LucideR.drawable.lucide_ic_user_plus) },
-            enabled = relation != null && !relation.sending,
-            onClick = {
-                close()
-                relations.toggleFollow(tap.author)
-            },
-        )
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.open_profile)) },
-            leadingIcon = { MenuIcon(LucideR.drawable.lucide_ic_user_round) },
-            onClick = {
-                close()
-                tap.openProfile()
-            },
-        )
-    }
+    if (!tap.menuOpen) return
+    val relation = relations.relation(tap.author)
+    val following = relation?.following == true
+    ActionMenuSheet(
+        items = listOf(
+            ActionMenuItem(
+                stringResource(if (following) R.string.unfollow else R.string.follow),
+                if (following) LucideR.drawable.lucide_ic_user_check else LucideR.drawable.lucide_ic_user_plus,
+                enabled = relation != null && !relation.sending,
+            ) { relations.toggleFollow(tap.author) },
+            ActionMenuItem(stringResource(R.string.open_profile), LucideR.drawable.lucide_ic_user_round) { tap.openProfile() },
+        ),
+        onDismiss = close,
+        title = tap.author.displayName.ifBlank { "@" + tap.author.handle },
+    )
 }
-
-@Composable
-private fun MenuIcon(icon: Int) = Icon(painterResource(icon), null, Modifier.size(18.dp))
 
 /** The handle of the profile being shown, if any. */
 val LocalShownProfile = staticCompositionLocalOf<String?> { null }

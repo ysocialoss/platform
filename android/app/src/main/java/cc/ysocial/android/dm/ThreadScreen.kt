@@ -1,5 +1,7 @@
 package cc.ysocial.android.dm
 
+import cc.ysocial.android.ui.components.ActionMenuSheet
+import cc.ysocial.android.ui.components.ActionMenuItem
 import cc.ysocial.android.ui.theme.Corners
 import android.Manifest
 import android.content.pm.PackageManager
@@ -34,8 +36,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import cc.ysocial.android.ui.components.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -1197,38 +1197,18 @@ private fun Composer(thread: ThreadController, context: ConversationContext, dm:
                     IconButton(onClick = { menu = true }, modifier = Modifier.padding(bottom = 4.dp)) {
                         Icon(painterResource(LucideR.drawable.lucide_ic_plus), stringResource(R.string.dm_attach))
                     }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.dm_photo)) },
-                            leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_image), null) },
-                            onClick = {
-                                menu = false
-                                photoPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.dm_file)) },
-                            leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_paperclip), null) },
-                            onClick = {
-                                menu = false
-                                filePicker.launch("*/*")
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("GIF") },
-                            leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_sticker), null) },
-                            onClick = {
-                                menu = false
-                                gifs = true
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.dm_poll)) },
-                            leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_chart_no_axes_column), null) },
-                            onClick = {
-                                menu = false
-                                poll = true
-                            },
+                    if (menu) {
+                        ActionMenuSheet(
+                            items = listOf(
+                                ActionMenuItem(stringResource(R.string.dm_photo), LucideR.drawable.lucide_ic_image) {
+                                    photoPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                },
+                                ActionMenuItem(stringResource(R.string.dm_file), LucideR.drawable.lucide_ic_paperclip) { filePicker.launch("*/*") },
+                                ActionMenuItem("GIF", LucideR.drawable.lucide_ic_sticker) { gifs = true },
+                                ActionMenuItem(stringResource(R.string.dm_poll), LucideR.drawable.lucide_ic_chart_no_axes_column) { poll = true },
+                            ),
+                            onDismiss = { menu = false },
+                            mutedIcons = true,
                         )
                     }
                 }

@@ -1,5 +1,7 @@
 package cc.ysocial.android.dm
 
+import cc.ysocial.android.ui.components.ActionMenuSheet
+import cc.ysocial.android.ui.components.ActionMenuItem
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,8 +22,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import cc.ysocial.android.ui.components.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -255,17 +255,16 @@ fun DmSettingsScreen(dm: DmController, ready: DeviceState.Ready, onBack: () -> U
                                 IconButton(onClick = { menuFor = device.id }) {
                                     Icon(painterResource(LucideR.drawable.lucide_ic_ellipsis_vertical), stringResource(R.string.dm_device_options))
                                 }
-                                DropdownMenu(expanded = menuFor == device.id, onDismissRequest = { menuFor = null }) {
-                                    DropdownMenuItem(text = { Text(stringResource(R.string.dm_rename)) }, onClick = {
-                                        menuFor = null
-                                        renaming = device
-                                    })
-                                    if (!current) {
-                                        DropdownMenuItem(text = { Text(stringResource(R.string.dm_remove), color = MaterialTheme.colorScheme.error) }, onClick = {
-                                            menuFor = null
-                                            removing = device
-                                        })
-                                    }
+                                if (menuFor == device.id) {
+                                    ActionMenuSheet(
+                                        items = buildList {
+                                            add(ActionMenuItem(stringResource(R.string.dm_rename), LucideR.drawable.lucide_ic_pencil) { renaming = device })
+                                            if (!current) {
+                                                add(ActionMenuItem(stringResource(R.string.dm_remove), LucideR.drawable.lucide_ic_trash_2, destructive = true) { removing = device })
+                                            }
+                                        },
+                                        onDismiss = { menuFor = null },
+                                    )
                                 }
                             }
                         },

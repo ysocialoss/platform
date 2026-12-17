@@ -1,5 +1,7 @@
 package cc.ysocial.android.post
 
+import cc.ysocial.android.ui.components.ActionMenuSheet
+import cc.ysocial.android.ui.components.ActionMenuItem
 import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
@@ -11,8 +13,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -154,22 +154,13 @@ private fun PostActionRow(
                     onLongClickLabel = stringResource(if (reposted) R.string.undo_repost else R.string.repost),
                     onLongClick = onRepost,
                 )
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(if (reposted) R.string.undo_repost else R.string.repost)) },
-                        leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_repeat_2), null, Modifier.size(18.dp)) },
-                        onClick = {
-                            menu = false
-                            onRepost()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.quote)) },
-                        leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_quote), null, Modifier.size(18.dp)) },
-                        onClick = {
-                            menu = false
-                            onQuote()
-                        },
+                if (menu) {
+                    ActionMenuSheet(
+                        items = listOf(
+                            ActionMenuItem(stringResource(if (reposted) R.string.undo_repost else R.string.repost), LucideR.drawable.lucide_ic_repeat_2, onClick = onRepost),
+                            ActionMenuItem(stringResource(R.string.quote), LucideR.drawable.lucide_ic_quote, onClick = onQuote),
+                        ),
+                        onDismiss = { menu = false },
                     )
                 }
             }

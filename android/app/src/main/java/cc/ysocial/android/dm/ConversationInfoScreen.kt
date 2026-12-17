@@ -1,5 +1,7 @@
 package cc.ysocial.android.dm
 
+import cc.ysocial.android.ui.components.ActionMenuSheet
+import cc.ysocial.android.ui.components.ActionMenuItem
 import cc.ysocial.android.ui.theme.Corners
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -18,8 +20,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -233,16 +233,14 @@ private fun MemberRow(
             {
                 Box {
                     IconButton(onClick = { onMenu(true) }) { Icon(painterResource(LucideR.drawable.lucide_ic_ellipsis_vertical), stringResource(R.string.dm_member_options)) }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { onMenu(false) }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.dm_make_owner)) },
-                            leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_crown), null) },
-                            onClick = onMakeOwner,
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.dm_remove_from_group), color = MaterialTheme.colorScheme.error) },
-                            leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_user_minus), null, tint = MaterialTheme.colorScheme.error) },
-                            onClick = onRemove,
+                    if (menuOpen) {
+                        ActionMenuSheet(
+                            items = listOf(
+                                ActionMenuItem(stringResource(R.string.dm_make_owner), LucideR.drawable.lucide_ic_crown, onClick = onMakeOwner),
+                                ActionMenuItem(stringResource(R.string.dm_remove_from_group), LucideR.drawable.lucide_ic_user_minus, destructive = true, onClick = onRemove),
+                            ),
+                            onDismiss = { onMenu(false) },
+                            title = member.displayName.ifBlank { member.handle },
                         )
                     }
                 }
