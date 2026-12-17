@@ -1,5 +1,11 @@
 package cc.ysocial.android.navigation
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -142,6 +148,31 @@ fun MainScreen(
         }
     }
 
+    val swipeToMenu = with(LocalDensity.current) { MenuSwipe.toPx() }
+    val openMenuSwipe = remember(menu, pagerState, swipeToMenu) {
+        object : NestedScrollConnection {
+            var pulled = 0f
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.UserInput || available.x <= 0f || pagerState.currentPage != 0) {
+                    pulled = 0f
+                    return Offset.Zero
+                }
+                pulled += available.x
+                if (pulled > swipeToMenu && menu.isClosed) {
+                    pulled = 0f
+                    scope.launch { menu.open() }
+                }
+                return Offset(available.x, 0f)
+            }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                pulled = 0f
+                return Velocity.Zero
+            }
+        }
+    }
+
     HomeMenuDrawer(
         state = menu,
         onMore = { moreOpen = true },
@@ -176,6 +207,7 @@ fun MainScreen(
                         HorizontalPager(
                             state = pagerState,
                             modifier = Modifier
+                                .then(if (guestContent == null) Modifier.nestedScroll(openMenuSwipe) else Modifier)
                                 .weight(1f)
                                 .fillMaxWidth()
                                 .hazeSource(hazeState)
@@ -305,3 +337,5 @@ fun MainScreenSignedOutPreview() {
         MainScreen(account = null)
     }
 }
+
+private val MenuSwipe = 40.dp
