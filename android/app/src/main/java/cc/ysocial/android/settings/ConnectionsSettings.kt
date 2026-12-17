@@ -1,5 +1,6 @@
 package cc.ysocial.android.settings
 
+import cc.ysocial.android.ui.components.AppTextField
 import cc.ysocial.android.ui.theme.Corners
 import android.widget.Toast
 import androidx.annotation.DrawableRes
@@ -30,7 +31,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import cc.ysocial.android.ui.components.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import cc.ysocial.android.ui.components.TextButton
@@ -530,7 +530,7 @@ private fun TextDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(body)
-                OutlinedTextField(
+                AppTextField(
                     value = typed,
                     onValueChange = { typed = it.take(300) },
                     enabled = !busy,

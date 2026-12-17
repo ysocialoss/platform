@@ -1,5 +1,6 @@
 package cc.ysocial.android.dm
 
+import cc.ysocial.android.ui.components.AppTextField
 import cc.ysocial.android.ui.components.ActionMenuSheet
 import cc.ysocial.android.ui.components.ActionMenuItem
 import cc.ysocial.android.ui.theme.Corners
@@ -45,7 +46,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import cc.ysocial.android.ui.components.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import cc.ysocial.android.ui.components.TextButton
@@ -1213,7 +1213,7 @@ private fun Composer(thread: ThreadController, context: ConversationContext, dm:
                     }
                 }
             }
-            OutlinedTextField(
+            AppTextField(
                 value = field,
                 onValueChange = { value ->
                     val it = value.text

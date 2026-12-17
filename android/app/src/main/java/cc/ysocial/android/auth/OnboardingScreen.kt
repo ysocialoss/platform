@@ -1,5 +1,6 @@
 package cc.ysocial.android.auth
 
+import cc.ysocial.android.ui.components.caretBrush
 import android.content.pm.PackageManager
 import android.Manifest
 import android.os.Build
@@ -331,7 +332,7 @@ private fun InputBox(
         onValueChange = onValueChange,
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
-        cursorBrush = SolidColor(colors.primary),
+        cursorBrush = caretBrush(),
         keyboardOptions = keyboardOptions,
         modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
         decorationBox = { field ->

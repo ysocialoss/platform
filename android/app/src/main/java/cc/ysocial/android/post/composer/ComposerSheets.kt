@@ -1,5 +1,6 @@
 package cc.ysocial.android.post.composer
 
+import cc.ysocial.android.ui.components.AppTextField
 import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,7 +27,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -109,13 +109,12 @@ internal fun SongPickerSheet(controller: PostComposerController, onDismiss: () -
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-            OutlinedTextField(
+            AppTextField(
                 value = query,
                 onValueChange = { query = it.take(100) },
                 placeholder = { Text(stringResource(R.string.composer_search_songs)) },
                 leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_search), null, Modifier.size(18.dp)) },
                 singleLine = true,
-                shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
             error?.let { MessageText(it, Modifier.padding(8.dp)) }
@@ -214,13 +213,12 @@ internal fun DraftsSheet(controller: PostComposerController, onDismiss: () -> Un
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Text(stringResource(R.string.composer_drafts), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 12.dp))
             if (controller.drafts.size > 3) {
-                OutlinedTextField(
+                AppTextField(
                     value = query,
                     onValueChange = { query = it },
                     placeholder = { Text(stringResource(R.string.composer_drafts_search)) },
                     leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_search), null, Modifier.size(18.dp)) },
                     singleLine = true,
-                    shape = RoundedCornerShape(24.dp),
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 )
             }

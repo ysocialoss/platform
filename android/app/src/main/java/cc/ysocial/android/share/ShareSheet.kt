@@ -1,5 +1,6 @@
 package cc.ysocial.android.share
 
+import cc.ysocial.android.ui.components.AppTextField
 import cc.ysocial.android.ui.theme.Corners
 import android.content.Context
 import android.content.Intent
@@ -28,7 +29,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -316,13 +316,12 @@ fun ShareSheet(
             }
             error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             if (recent != null) {
-                OutlinedTextField(
+                AppTextField(
                     value = note,
                     onValueChange = { note = it.take(DmSession.SHARE_NOTE_MAX) },
                     placeholder = { Text(stringResource(R.string.share_note)) },
                     enabled = !sending,
                     maxLines = 3,
-                    shape = Corners.lg,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth(),
                 )

@@ -1,5 +1,6 @@
 package cc.ysocial.android.profile.edit
 
+import cc.ysocial.android.ui.components.AppTextField
 import cc.ysocial.android.ui.theme.Corners
 import androidx.annotation.StringRes
 import androidx.compose.foundation.horizontalScroll
@@ -13,7 +14,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -96,14 +96,13 @@ internal fun ProfileFields(
 ) {
     val nameProblem = if (draft.displayName.isEmpty()) null else displayNameProblem(draft.displayName)
     Field(stringResource(R.string.profile_name)) {
-        OutlinedTextField(
+        AppTextField(
             value = draft.displayName,
             onValueChange = { onChange(draft.copy(displayName = it.replace("\n", " "))) },
             enabled = enabled,
             singleLine = true,
             isError = nameProblem != null,
             supportingText = nameProblem?.let { { Text(stringResource(it)) } },
-            shape = FieldShape,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
             modifier = Modifier.fillMaxWidth(),
         )
@@ -115,7 +114,7 @@ internal fun ProfileFields(
             HandleStatus.Invalid -> R.string.profile_username_rules
             else -> null
         }
-        OutlinedTextField(
+        AppTextField(
             value = draft.handle,
             onValueChange = { onChange(draft.copy(handle = it.trim().lowercase().take(32))) },
             enabled = enabled,
@@ -131,7 +130,6 @@ internal fun ProfileFields(
             },
             isError = handleStatus == HandleStatus.Taken || handleStatus == HandleStatus.Invalid,
             supportingText = problem?.let { { Text(stringResource(it)) } },
-            shape = FieldShape,
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.None,
                 autoCorrectEnabled = false,
@@ -145,7 +143,7 @@ internal fun ProfileFields(
         PronounsField(draft.pronouns, { onChange(draft.copy(pronouns = it)) }, suggestions, enabled)
     }
     Field(stringResource(R.string.profile_bio)) {
-        OutlinedTextField(
+        AppTextField(
             value = draft.bio,
             onValueChange = { onChange(draft.copy(bio = PostComposer.limitBlankLines(it).text.take(AccountApi.MAX_BIO))) },
             enabled = enabled,
@@ -154,14 +152,12 @@ internal fun ProfileFields(
             supportingText = {
                 Text("${draft.bio.length}/${AccountApi.MAX_BIO}", textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
             },
-            shape = FieldShape,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth(),
         )
     }
 }
 
-private val FieldShape = Corners.xl
 
 @Composable
 private fun StatusIcon(icon: Int, label: Int?, tint: Color) =
@@ -180,13 +176,12 @@ private fun Field(label: String, content: @Composable () -> Unit) {
 private fun PronounsField(value: String, onChange: (String) -> Unit, suggestions: PronounSuggestions, enabled: Boolean) {
     var focused by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
-    OutlinedTextField(
+    AppTextField(
         value = value,
         onValueChange = { onChange(it.take(suggestions.maxLength)) },
         enabled = enabled,
         singleLine = true,
         placeholder = { Text(stringResource(R.string.profile_pronouns_placeholder)) },
-        shape = FieldShape,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Next),
         modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
     )

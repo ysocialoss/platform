@@ -1,5 +1,6 @@
 package cc.ysocial.android.dm
 
+import cc.ysocial.android.ui.components.AppTextField
 import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,7 +35,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -123,12 +123,11 @@ fun GifSearchSheet(gifs: GifsApi, baseUrl: String, onPick: (GifItem) -> Unit, on
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-            OutlinedTextField(
+            AppTextField(
                 value = query,
                 onValueChange = { query = it.take(100) },
                 placeholder = { Text(stringResource(R.string.dm_search_gifs)) },
                 singleLine = true,
-                shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(8.dp)) }
@@ -194,7 +193,7 @@ fun PollDialog(onCreate: (MessagePoll) -> Unit, onDismiss: () -> Unit) {
         title = { Text(stringResource(R.string.dm_new_poll)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+                AppTextField(
                     value = title,
                     onValueChange = { title = it.take(DmPayload.POLL_TITLE) },
                     label = { Text(stringResource(R.string.dm_poll_question)) },
@@ -202,7 +201,7 @@ fun PollDialog(onCreate: (MessagePoll) -> Unit, onDismiss: () -> Unit) {
                 )
                 options.forEachIndexed { index, option ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
+                        AppTextField(
                             value = option,
                             onValueChange = { options[index] = it.take(DmPayload.POLL_OPTION) },
                             label = { Text(stringResource(R.string.dm_poll_option, index + 1)) },

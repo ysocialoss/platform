@@ -1,5 +1,6 @@
 package cc.ysocial.android.auth
 
+import cc.ysocial.android.ui.components.AppTextField
 import cc.ysocial.android.ui.theme.Corners
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -19,7 +20,6 @@ import cc.ysocial.android.ui.components.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.runtime.Composable
@@ -174,13 +174,12 @@ fun EnterInviteDialog(onCode: (String) -> Unit, onDismiss: () -> Unit) {
         icon = { Icon(painterResource(LucideR.drawable.lucide_ic_ticket), null) },
         title = { Text(stringResource(R.string.invite_enter_title)) },
         text = {
-            OutlinedTextField(
+            AppTextField(
                 value = text,
                 onValueChange = { text = it },
                 placeholder = { Text(stringResource(R.string.invite_enter_hint)) },
                 singleLine = true,
                 isError = text.isNotBlank() && code == null && text.length > 16,
-                shape = Corners.lg,
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.None,
                     autoCorrectEnabled = false,

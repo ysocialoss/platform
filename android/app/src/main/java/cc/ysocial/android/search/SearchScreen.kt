@@ -1,5 +1,6 @@
 package cc.ysocial.android.search
 
+import cc.ysocial.android.ui.components.caretBrush
 import cc.ysocial.android.ui.components.PredictiveBackPage
 import cc.ysocial.android.navigation.LocalSearchFocus
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -211,7 +212,7 @@ private fun SearchField(
         onValueChange = onValueChange,
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-        cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
+        cursorBrush = caretBrush(),
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.None,
             autoCorrectEnabled = false,

@@ -1,5 +1,6 @@
 package cc.ysocial.android.post.composer
 
+import cc.ysocial.android.ui.components.AppTextField
 import cc.ysocial.android.ui.theme.Corners
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
@@ -30,7 +31,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import cc.ysocial.android.ui.components.TextButton
@@ -153,19 +153,18 @@ internal fun PollFields(poll: DraftPoll, onChange: (DraftPoll) -> Unit, onRemove
                 Icon(painterResource(LucideR.drawable.lucide_ic_x), stringResource(R.string.composer_remove_poll), Modifier.size(16.dp))
             }
         }
-        OutlinedTextField(
+        AppTextField(
             value = poll.title,
             onValueChange = { onChange(poll.copy(title = it.take(PostComposer.POLL_TITLE_MAX))) },
             placeholder = { Text(stringResource(R.string.composer_poll_title)) },
             singleLine = true,
             enabled = enabled,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            shape = Corners.lg,
             modifier = Modifier.fillMaxWidth(),
         )
         poll.options.forEachIndexed { index, option ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
+                AppTextField(
                     value = option,
                     onValueChange = { value ->
                         onChange(poll.copy(options = poll.options.toMutableList().also { it[index] = value.take(PostComposer.POLL_OPTION_MAX) }))
@@ -175,7 +174,6 @@ internal fun PollFields(poll: DraftPoll, onChange: (DraftPoll) -> Unit, onRemove
                     enabled = enabled,
                     isError = index in duplicates,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    shape = Corners.lg,
                     modifier = Modifier.weight(1f),
                 )
                 if (index >= PostComposer.POLL_MIN_OPTIONS && index == poll.options.lastIndex) {

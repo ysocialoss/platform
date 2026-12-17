@@ -1,5 +1,6 @@
 package cc.ysocial.android.post.menu
 
+import cc.ysocial.android.ui.components.AppTextField
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
@@ -28,7 +29,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import cc.ysocial.android.ui.components.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -108,7 +108,7 @@ internal fun ReportSheet(controller: PostMenuController, report: Report) {
                     stringResource(if (illegal) R.string.report_why_illegal else R.string.report_details),
                     optional = !illegal && report.reason != ReportReason.Other,
                 )
-                OutlinedTextField(
+                AppTextField(
                     value = report.details,
                     onValueChange = { report.details = it.take(ReportInput.DETAILS_MAX) },
                     enabled = !report.sending,
@@ -122,7 +122,6 @@ internal fun ReportSheet(controller: PostMenuController, report: Report) {
                     maxLines = 8,
                     textStyle = MaterialTheme.typography.bodyMedium,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    shape = Corners.xl,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }

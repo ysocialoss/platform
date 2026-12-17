@@ -1,5 +1,7 @@
 package cc.ysocial.android.post.composer
 
+import cc.ysocial.android.ui.components.caretBrush
+import cc.ysocial.android.ui.components.AppTextField
 import cc.ysocial.android.ui.theme.Corners
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
@@ -29,7 +31,6 @@ import cc.ysocial.android.ui.components.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -104,7 +105,7 @@ internal fun VoiceChatFields(
                     onTitleChange()
                 },
                 textStyle = titleStyle,
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                cursorBrush = caretBrush(),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                 modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = titleLabel },
             )
@@ -233,14 +234,13 @@ private fun Invitees(controller: PostComposerController, chat: ComposerVoiceChat
                 )
             }
         }
-        OutlinedTextField(
+        AppTextField(
             value = query,
             onValueChange = { query = it.take(40) },
             enabled = !full,
             placeholder = { Text(stringResource(if (full) R.string.voice_chat_invite_full else R.string.voice_chat_invite)) },
             leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_search), null, Modifier.size(18.dp)) },
             singleLine = true,
-            shape = Corners.lg,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Search),
             modifier = Modifier.fillMaxWidth(),
         )

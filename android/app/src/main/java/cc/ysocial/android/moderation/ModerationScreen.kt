@@ -1,5 +1,6 @@
 package cc.ysocial.android.moderation
 
+import cc.ysocial.android.ui.components.AppTextField
 import cc.ysocial.android.ui.theme.Corners
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -29,7 +30,6 @@ import cc.ysocial.android.ui.components.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import cc.ysocial.android.ui.components.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.runtime.Composable
@@ -228,12 +228,11 @@ private fun Appeal(decision: ModerationDecision, api: ModerationApi, onAppealed:
         }
         return
     }
-    OutlinedTextField(
+    AppTextField(
         value = text,
         onValueChange = { text = it.take(ModerationDecision.APPEAL_LENGTH.last) },
         label = { Text(stringResource(R.string.appeal_question)) },
         enabled = !busy,
-        shape = Corners.lg,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
     )

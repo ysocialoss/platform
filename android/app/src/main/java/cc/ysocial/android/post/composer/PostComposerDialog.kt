@@ -1,5 +1,6 @@
 package cc.ysocial.android.post.composer
 
+import cc.ysocial.android.ui.components.caretBrush
 import cc.ysocial.android.ui.components.ActionMenuSheet
 import cc.ysocial.android.ui.components.ActionMenuItem
 import cc.ysocial.android.ui.theme.Corners
@@ -279,7 +280,7 @@ internal fun ComposerTextField(
             },
             enabled = enabled,
             textStyle = style,
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            cursorBrush = caretBrush(),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth().focusRequester(focus),
         )

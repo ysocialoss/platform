@@ -1,5 +1,6 @@
 package cc.ysocial.android.dm
 
+import cc.ysocial.android.ui.components.AppTextField
 import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +23,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -103,24 +103,22 @@ internal fun NewChatSheet(
                     }
                 }
             }
-            OutlinedTextField(
+            AppTextField(
                 value = query,
                 onValueChange = { query = it.take(40) },
                 placeholder = { Text(stringResource(R.string.people_search_placeholder)) },
                 leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_search), null, Modifier.size(18.dp)) },
                 singleLine = true,
-                shape = Corners.lg,
                 keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Search),
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
             LaunchedEffect(Unit) { focus.requestFocus() }
             if (group) {
-                OutlinedTextField(
+                AppTextField(
                     value = name,
                     onValueChange = { name = it.take(64) },
                     label = { Text(stringResource(R.string.dm_group_name_optional)) },
                     singleLine = true,
-                    shape = Corners.lg,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }

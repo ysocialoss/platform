@@ -1,5 +1,6 @@
 package cc.ysocial.android.search
 
+import cc.ysocial.android.ui.components.AppTextField
 import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,7 +25,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.SegmentedButton
@@ -90,7 +90,7 @@ internal fun SearchFilterSheet(filters: SearchFilters, onChange: (SearchFilters)
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(stringResource(R.string.search_from_user), style = MaterialTheme.typography.labelLarge)
-                OutlinedTextField(
+                AppTextField(
                     value = user,
                     onValueChange = { user = it.take(40) },
                     placeholder = { Text(stringResource(R.string.search_user_placeholder)) },
@@ -99,7 +99,6 @@ internal fun SearchFilterSheet(filters: SearchFilters, onChange: (SearchFilters)
                         { Text(stringResource(R.string.search_user_invalid)) }
                     } else null,
                     singleLine = true,
-                    shape = Corners.lg,
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.None,
                         autoCorrectEnabled = false,

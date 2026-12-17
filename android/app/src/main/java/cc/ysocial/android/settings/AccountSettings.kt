@@ -1,5 +1,6 @@
 package cc.ysocial.android.settings
 
+import cc.ysocial.android.ui.components.AppTextField
 import android.content.Intent
 import androidx.compose.ui.text.style.TextOverflow
 import android.content.ClipboardManager
@@ -24,7 +25,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import cc.ysocial.android.ui.components.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.runtime.Composable
@@ -110,7 +110,7 @@ private fun DeleteAccountDialog(handle: String, delete: suspend () -> Unit, onDe
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.account_delete_body))
-                OutlinedTextField(
+                AppTextField(
                     value = typed,
                     onValueChange = { typed = it.trim() },
                     enabled = !busy,
