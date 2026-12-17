@@ -58,7 +58,7 @@ import cc.ysocial.android.navigation.LocalFloatingNavPadding
 /** The viewer's saved posts, sliding in over the app. */
 @Composable
 fun SavedPostsOverlay(visible: Boolean, api: PostsApi, onClose: () -> Unit) {
-    AnimatedVisibility(visible = visible, enter = slideInHorizontally { it }, exit = slideOutHorizontally { it }) {
+    AnimatedVisibility(visible = visible, enter = slideInHorizontally { -it }, exit = slideOutHorizontally { -it }) {
         SavedPostsScreen(api = api, onBack = onClose)
     }
 }

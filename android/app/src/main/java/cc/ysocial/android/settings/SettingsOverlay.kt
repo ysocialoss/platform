@@ -75,8 +75,8 @@ fun SettingsOverlay(
 
     AnimatedVisibility(
         visible = visible,
-        enter = slideInHorizontally { it },
-        exit = slideOutHorizontally { it },
+        enter = slideInHorizontally { -it },
+        exit = slideOutHorizontally { -it },
     ) {
         val openSection: (SettingsSection) -> Unit = {
             scope.launch { sectionBack.snapTo(0f) }

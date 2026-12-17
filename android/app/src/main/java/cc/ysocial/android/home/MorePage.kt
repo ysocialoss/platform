@@ -39,7 +39,7 @@ import cc.ysocial.android.ui.theme.Corners
 
 @Composable
 fun MoreOverlay(visible: Boolean, onSelect: (HomeMenuItem) -> Unit, onClose: () -> Unit) {
-    AnimatedVisibility(visible = visible, enter = slideInHorizontally { it }, exit = slideOutHorizontally { it }) {
+    AnimatedVisibility(visible = visible, enter = slideInHorizontally { -it }, exit = slideOutHorizontally { -it }) {
         BackHandler(onBack = onClose)
         SettingsPage(title = stringResource(R.string.menu_more), onBack = onClose) {
             MoreContent(onSelect)

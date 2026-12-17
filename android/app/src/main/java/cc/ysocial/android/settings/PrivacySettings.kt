@@ -218,7 +218,7 @@ private fun YourData(api: AccountApi, onModeration: () -> Unit) {
 /** [BlockedAccounts] as a page of its own. */
 @Composable
 fun BlockedAccountsOverlay(visible: Boolean, relations: RelationsController, onClose: () -> Unit) {
-    AnimatedVisibility(visible = visible, enter = slideInHorizontally { it }, exit = slideOutHorizontally { it }) {
+    AnimatedVisibility(visible = visible, enter = slideInHorizontally { -it }, exit = slideOutHorizontally { -it }) {
         BackHandler(onBack = onClose)
         SettingsPage(title = stringResource(R.string.blocked_accounts), onBack = onClose) { BlockedAccounts(relations) }
     }
