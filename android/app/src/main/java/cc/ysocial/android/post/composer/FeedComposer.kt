@@ -1,11 +1,13 @@
 package cc.ysocial.android.post.composer
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,6 +52,7 @@ import com.composables.icons.lucide.R as LucideR
 private val FeedComposerShape = RoundedCornerShape(28.dp)
 private val ToolButton = 36.dp
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FeedComposer(
     controller: PostComposerController,
@@ -78,7 +81,8 @@ fun FeedComposer(
             onFocusRequested()
         }
     }
-    BackHandler(enabled = focused) { focusManager.clearFocus() }
+    val keyboard = WindowInsets.isImeVisible
+    LaunchedEffect(keyboard) { if (!keyboard && focused) focusManager.clearFocus() }
 
     fun publish() {
         controller.takeOutgoing()?.let {
