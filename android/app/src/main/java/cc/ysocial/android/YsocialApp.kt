@@ -1,5 +1,6 @@
 package cc.ysocial.android
 
+import cc.ysocial.android.events.EventsApi
 import android.app.Application
 import android.os.Build
 import cc.ysocial.android.activity.NotificationsController
@@ -125,6 +126,7 @@ class YsocialApp : Application(), SingletonImageLoader.Factory {
 
     /** When to show "What's new" after an update. */
     lateinit var changelog: ChangelogController
+    lateinit var events: EventsApi
         private set
 
     /** The post composers, kept while the app runs. */
@@ -205,6 +207,7 @@ class YsocialApp : Application(), SingletonImageLoader.Factory {
         trending = TrendingTopics.create(this, feed, scope)
         profiles = ProfilesApi(httpClient)
         changelog = ChangelogController.create(this, BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME, scope)
+        events = EventsApi(httpClient, BuildConfig.API_URL)
         postMedia = PostMedia(BuildConfig.API_URL, httpClient, posts, SongsApi(httpClient), profiles, PostAudioPlayer(this, scope))
         homeFeeds = HomeFeeds(
             latest = HomeFeedController({ cursor, _ -> feed.latest(cursor) }, posts, scope),

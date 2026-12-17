@@ -1,5 +1,7 @@
 package cc.ysocial.android
 
+import cc.ysocial.android.events.EventsOverlay
+import cc.ysocial.android.events.EventsApi
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -213,6 +215,7 @@ class MainActivity : ComponentActivity() {
                             relations = app.relations,
                             appearance = appearance,
                             changelog = app.changelog,
+                            events = app.events,
                             translations = app.translations,
                             suggestions = app.suggestions,
                             search = app.search,
@@ -275,6 +278,7 @@ private fun AuthGate(
     relations: RelationsController,
     appearance: AppearanceSettings,
     changelog: ChangelogController,
+    events: EventsApi,
     translations: PostTranslations,
     suggestions: SuggestionsApi,
     search: SearchApi,
@@ -384,6 +388,7 @@ private fun AuthGate(
     var sharingImage by remember { mutableStateOf<Post?>(null) }
     // The full changelog, from the profile's megaphone button.
     var changelogOpen by rememberSaveable { mutableStateOf(false) }
+    var eventsOpen by rememberSaveable { mutableStateOf(false) }
     // Saved posts, from the profile's bookmark button.
     var savedOpen by rememberSaveable { mutableStateOf(false) }
     // Search, from the home header.
@@ -598,6 +603,7 @@ private fun AuthGate(
                     when {
                         url != null -> openInBrowser(context, url)
                         item == HomeMenuItem.Advent -> advent.openCalendar()
+                        item == HomeMenuItem.Events -> eventsOpen = true
                         else -> changelogOpen = true
                     }
                 },
@@ -789,6 +795,7 @@ private fun AuthGate(
             onClose = { moderationOpen = false },
         )
         AdventCalendarOverlay(advent = advent, viewer = active?.user, onStarEarned = session::reloadQuietly)
+        EventsOverlay(visible = eventsOpen, api = events, onClose = { eventsOpen = false })
         ChangelogOverlay(
             visible = changelogOpen,
             load = changelog::history,
