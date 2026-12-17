@@ -20,8 +20,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import cc.ysocial.android.R
 import cc.ysocial.android.ui.theme.YsocialTheme
 import androidx.compose.ui.semantics.role
-import cc.ysocial.android.celebrations.LocalCelebrations
-import cc.ysocial.android.celebrations.LogoPicker
 
 @Composable
 internal fun AppearanceSettingsContent(appearance: AppearanceSettings) {
@@ -53,7 +51,6 @@ internal fun AppearanceSettingsContent(appearance: AppearanceSettings) {
                 onValueChange = appearance::updateOledDark,
             ),
         )
-        LocalCelebrations.current?.let { LogoPicker(it) }
     }
 }
 

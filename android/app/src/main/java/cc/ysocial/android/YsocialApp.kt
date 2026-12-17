@@ -275,7 +275,7 @@ class YsocialApp : Application(), SingletonImageLoader.Factory {
         )
         notifications = NotificationsController(NotificationsApi(httpClient), scope)
         presence = PresenceController(PresenceApi(httpClient), scope)
-        celebrations = CelebrationsController(CelebrationsApi(httpClient), getSharedPreferences("celebrations", MODE_PRIVATE), scope)
+        celebrations = CelebrationsController(CelebrationsApi(httpClient), scope)
         advent = AdventController(AdventApi(httpClient), celebrations, getSharedPreferences("celebrations", MODE_PRIVATE), scope)
         realtime = RealtimeController(
             liveFeed = LiveFeed(httpClient),
@@ -299,7 +299,7 @@ class YsocialApp : Application(), SingletonImageLoader.Factory {
 
             override fun onStop(owner: LifecycleOwner) {
                 realtime.stop()
-                celebrations.stop(this@YsocialApp)
+                celebrations.stop()
                 feedTracker.flush()
                 // Nothing shows what's playing once the app is gone, so it doesn't keep playing.
                 postMedia.audio.pause()

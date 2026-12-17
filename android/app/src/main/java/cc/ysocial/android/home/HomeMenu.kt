@@ -37,7 +37,6 @@ import cc.ysocial.android.R
 import cc.ysocial.android.changelog.WhatsNew
 import com.composables.icons.lucide.R as LucideR
 import kotlinx.coroutines.launch
-import cc.ysocial.android.celebrations.LocalCelebrations
 import cc.ysocial.android.celebrations.Wordmark
 
 /** The web's header menu: the same entries in the same order. Pages the app doesn't have open in the browser. */
@@ -90,7 +89,6 @@ fun HomeMenuDrawer(
             ) {
                 Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp)) {
                     Wordmark(
-                        LocalCelebrations.current?.branding,
                         Modifier.padding(start = 16.dp, top = 16.dp, bottom = 16.dp),
                     )
                     account(close)
