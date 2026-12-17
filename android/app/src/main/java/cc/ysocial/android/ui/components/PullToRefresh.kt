@@ -9,6 +9,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -51,7 +53,8 @@ import kotlinx.coroutines.launch
 
 val RefreshDistance = 64.dp
 private val MaxPull = 96.dp
-private const val MinRefreshMillis = 450L
+private const val MinRefreshMillis = 650L
+private val SettleSpring = spring<Float>(dampingRatio = 0.62f, stiffness = 260f)
 
 @Stable
 class PullState internal constructor(
@@ -99,7 +102,7 @@ class PullState internal constructor(
     internal fun start() {
         refreshing = true
         startedAt = System.currentTimeMillis()
-        scope.launch { distance.animateTo(refreshPx, tween(200)) }
+        scope.launch { distance.animateTo(refreshPx, SettleSpring) }
         onRefresh()
     }
 
@@ -107,7 +110,7 @@ class PullState internal constructor(
         val left = MinRefreshMillis - (System.currentTimeMillis() - startedAt)
         if (left > 0) delay(left)
         refreshing = false
-        distance.animateTo(0f, tween(200))
+        distance.animateTo(0f, tween(420, easing = FastOutSlowInEasing))
     }
 }
 
@@ -134,7 +137,7 @@ fun PullToRefresh(
         if (isRefreshing && !state.refreshing) {
             state.refreshing = true
             state.startedAt = System.currentTimeMillis()
-            state.distance.animateTo(state.refreshPx, tween(200))
+            state.distance.animateTo(state.refreshPx, SettleSpring)
         } else if (!isRefreshing && state.refreshing) {
             state.finish()
         }

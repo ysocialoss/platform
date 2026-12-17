@@ -1,5 +1,12 @@
 package cc.ysocial.android.home
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.unit.Dp
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.mutableStateListOf
 import android.graphics.Paint as NativePaint
 import android.graphics.PathMeasure
 import androidx.compose.animation.core.LinearEasing
@@ -20,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asAndroidPath
@@ -42,7 +50,7 @@ private const val ViewportWidth = 427f
 private const val ViewportHeight = 161f
 private val MarkWidth = 132.dp
 
-private class Letter(val path: Path, val bounds: Rect) {
+private class Letter(val path: Path, val bounds: Rect, val fill: Brush?) {
     val native: android.graphics.Path = path.asAndroidPath()
 }
 
@@ -57,7 +65,7 @@ private fun rememberLetters(): List<Letter> {
                     is VectorPath -> {
                         val path = node.pathData.toPath()
                         path.fillType = node.pathFillType
-                        letters += Letter(path, path.getBounds())
+                        letters += Letter(path, path.getBounds(), node.fill)
                     }
                     is VectorGroup -> walk(node)
                 }
@@ -116,6 +124,69 @@ fun WordmarkPull(state: PullState) {
                                 measure.getSegment(0f, measure.length * reveal, segment, true)
                             } while (measure.nextContour())
                             drawContext.canvas.nativeCanvas.drawPath(segment, stroke)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+class HeaderPull {
+    internal val states = mutableStateListOf<PullState>()
+
+    val active: PullState? get() = states.firstOrNull { it.isRefreshing || it.pulled > 0f }
+}
+
+val LocalHeaderPull = compositionLocalOf<HeaderPull?> { null }
+
+@Composable
+fun HeaderWordmark(pull: HeaderPull?, modifier: Modifier = Modifier, width: Dp = 112.dp, busy: Boolean = false) {
+    val letters = rememberLetters()
+    val name = stringResource(R.string.app_name)
+    val state = pull?.active
+    val ready = busy || state != null && (state.ready || state.isRefreshing)
+    val pop by animateFloatAsState(
+        if (ready) 1f else 0f,
+        spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMediumLow),
+        label = "wordmarkPop",
+    )
+    val refreshing = busy || state?.isRefreshing == true
+    val wave = if (refreshing) {
+        rememberInfiniteTransition(label = "headerWave").animateFloat(
+            0f,
+            1f,
+            infiniteRepeatable(tween(1000, easing = LinearEasing), RepeatMode.Restart),
+            label = "headerWavePhase",
+        )
+    } else {
+        null
+    }
+    val green = Color(0xFF16DB65)
+    Canvas(
+        modifier
+            .size(width, width * (ViewportHeight / ViewportWidth))
+            .semantics { contentDescription = name },
+    ) {
+        val progress = (state?.progress ?: 0f).coerceIn(0f, 1f)
+        val phaseNow = wave?.value ?: 0f
+        val unit = size.width / ViewportWidth
+        val lift = 7.dp.toPx() / unit
+        val count = letters.size
+        val grow = 1f + 0.1f * progress + 0.06f * pop
+        scale(grow, grow, pivot = Offset(size.width / 2f, size.height / 2f)) {
+            scale(unit, unit, pivot = Offset.Zero) {
+                letters.forEachIndexed { index, letter ->
+                    val stagger = index / count.toFloat()
+                    val reach = ((progress * 1.6f) - stagger * 0.6f).coerceIn(0f, 1f)
+                    val eased = 1f - (1f - reach) * (1f - reach)
+                    val phase = (phaseNow - stagger * 0.7f).let { it - kotlin.math.floor(it) }
+                    val swell = if (refreshing) sin(phase * 2 * PI).toFloat().coerceAtLeast(0f) else 0f
+                    val dy = -(eased * (1f - pop) * 0.6f + swell) * lift
+                    val stretch = 1f + 0.12f * eased * (1f - pop) + 0.08f * swell
+                    translate(0f, dy) {
+                        scale(1f / stretch.coerceAtLeast(1f).let { kotlin.math.sqrt(it) }, stretch, pivot = Offset(letter.bounds.center.x, letter.bounds.bottom)) {
+                            drawPath(letter.path, letter.fill ?: SolidColor(green))
                         }
                     }
                 }

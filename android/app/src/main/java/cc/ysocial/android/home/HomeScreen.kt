@@ -1,6 +1,8 @@
 package cc.ysocial.android.home
 
-import cc.ysocial.android.ui.components.DelayedProgress
+import cc.ysocial.android.ui.components.SkeletonPost
+import cc.ysocial.android.ui.components.rememberPullState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.expandVertically
 import cc.ysocial.android.ui.components.PullToRefresh
@@ -80,7 +82,6 @@ import com.composables.icons.lucide.R as LucideR
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import cc.ysocial.android.celebrations.Wordmark
 
 // The web's mobile header is 4rem tall (min-h-16); compact, it shrinks like the nav (80%).
 private val HeaderHeight = 64.dp
@@ -104,6 +105,8 @@ fun HomeScreen(
     /** A feed: page 0 is the latest posts, 1 is Following. [top] is how much of it the header covers. */
     feed: @Composable (page: Int, top: Dp) -> Unit = { _, top -> FeedList(top = top) },
 ) {
+    val headerPull = remember { HeaderPull() }
+    CompositionLocalProvider(LocalHeaderPull provides headerPull) {
     Box(modifier = modifier.fillMaxSize()) {
         val top = if (following) HeaderHeight + TabsHeight else HeaderHeight
         if (following) {
@@ -112,7 +115,7 @@ fun HomeScreen(
             feed(0, top)
         }
         Column(Modifier.align(Alignment.TopCenter).background(MaterialTheme.colorScheme.background)) {
-            HomeHeader(compact = compact, onMenuClick = onMenuClick, onSearchClick = onSearchClick)
+            HomeHeader(compact = compact, pull = headerPull, onMenuClick = onMenuClick, onSearchClick = onSearchClick)
             if (following) {
                 val scope = rememberCoroutineScope()
                 AnimatedVisibility(
@@ -130,6 +133,7 @@ fun HomeScreen(
             }
         }
     }
+}
 }
 
 /**
@@ -181,6 +185,12 @@ fun FeedList(
         DisposableEffect(Unit) { onDispose { report(false) } }
     }
     val scope = rememberCoroutineScope()
+    val pullState = rememberPullState()
+    val headerPull = LocalHeaderPull.current
+    DisposableEffect(headerPull, pullState) {
+        headerPull?.states?.add(pullState)
+        onDispose { headerPull?.states?.remove(pullState) }
+    }
     val topPx = with(LocalDensity.current) { top.roundToPx() }
     LaunchedEffect(scrollToTopKey) { if (scrollToTopKey != null) listState.animateScrollToItem(0) }
     val currentFeed by rememberUpdatedState(feed)
@@ -217,11 +227,12 @@ fun FeedList(
     }
     Box(Modifier.fillMaxSize()) {
         PullToRefresh(
-            isRefreshing = refreshing,
+            isRefreshing = refreshing || loading && feed.isEmpty(),
             onRefresh = onRefresh,
             modifier = Modifier.fillMaxSize(),
+            state = pullState,
             indicatorTop = top,
-            indicator = { WordmarkPull(it) },
+            indicator = { if (headerPull == null) WordmarkPull(it) },
         ) {
             LazyColumn(
                 state = listState,
@@ -250,7 +261,7 @@ fun FeedList(
                     between?.invoke(index)
                 }
                 when {
-                    loading -> item(key = "loading") { FeedStatus { DelayedProgress() } }
+                    loading -> items(4, key = { "skeleton$it" }, contentType = { "skeleton" }) { SkeletonPost() }
                     errorMessage != null -> item(key = "error") { FeedError(errorMessage, onRetry) }
                     feed.isEmpty() -> item(key = "empty") {
                         FeedStatus {
@@ -349,6 +360,7 @@ private fun FeedError(message: String, onRetry: () -> Unit) {
 @Composable
 private fun HomeHeader(
     compact: Boolean,
+    pull: HeaderPull,
     onMenuClick: () -> Unit,
     onSearchClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -375,7 +387,7 @@ private fun HomeHeader(
                 contentDescription = stringResource(R.string.menu),
             )
         }
-        Wordmark(contentScale)
+        HeaderWordmark(pull, contentScale)
         IconButton(onClick = onSearchClick, modifier = Modifier.align(Alignment.CenterEnd).then(contentScale)) {
             Icon(
                 painter = painterResource(LucideR.drawable.lucide_ic_search),
