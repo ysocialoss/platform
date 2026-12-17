@@ -1,20 +1,18 @@
 package cc.ysocial.android.navigation
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import cc.ysocial.android.home.MenuDrawerItem
+import cc.ysocial.android.home.SidebarRow
+import cc.ysocial.android.home.SidebarTile
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -32,10 +29,6 @@ import androidx.compose.ui.unit.dp
 import cc.ysocial.android.R
 import cc.ysocial.android.presence.LocalPresence
 import cc.ysocial.android.presence.StatusIndicator
-import cc.ysocial.android.settings.AppearanceSettings
-import cc.ysocial.android.settings.ThemeChoice
-import cc.ysocial.android.settings.choose
-import cc.ysocial.android.settings.themeChoice
 import cc.ysocial.android.ui.components.UserAvatar
 import cc.ysocial.android.ui.theme.Corners
 import com.composables.icons.lucide.R as LucideR
@@ -43,26 +36,36 @@ import com.composables.icons.lucide.R as LucideR
 @Composable
 fun ColumnScope.AccountMenu(
     account: SignedInAccount?,
-    appearance: AppearanceSettings,
     close: () -> Unit,
     onProfile: () -> Unit,
     onStatus: (() -> Unit)?,
     onSavedPosts: () -> Unit,
     onAccountSettings: () -> Unit,
     onBlockedAccounts: () -> Unit,
+    onMore: () -> Unit,
     onSignIn: () -> Unit,
+    onSignOut: (() -> Unit)?,
 ) {
-    val then = { action: () -> Unit -> { close(); action() } }
-    if (account != null) {
-        AccountRow(account, onClick = then(onProfile), onStatus = onStatus?.let(then))
+    Column(
+        Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (account != null) {
+            AccountRow(account, onClick = { close(); onProfile() }, onStatus = onStatus)
+            Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SidebarTile(stringResource(R.string.saved_posts), LucideR.drawable.lucide_ic_bookmark, Modifier.weight(1f), onSavedPosts)
+                SidebarTile(stringResource(R.string.account_settings), LucideR.drawable.lucide_ic_settings, Modifier.weight(1f), onAccountSettings)
+            }
+            SidebarRow(stringResource(R.string.blocked_accounts), LucideR.drawable.lucide_ic_ban, onClick = onBlockedAccounts)
+        } else {
+            SidebarRow(stringResource(R.string.sign_in), LucideR.drawable.lucide_ic_log_in) { close(); onSignIn() }
+        }
+        SidebarRow(stringResource(R.string.menu_more), LucideR.drawable.lucide_ic_circle_ellipsis, onClick = onMore)
     }
-    ThemeSwitch(appearance.themeChoice, appearance::choose, Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
-    if (account == null) {
-        MenuDrawerItem(stringResource(R.string.sign_in), LucideR.drawable.lucide_ic_log_in, onClick = then(onSignIn))
-    } else {
-        MenuDrawerItem(stringResource(R.string.saved_posts), LucideR.drawable.lucide_ic_bookmark, onClick = then(onSavedPosts))
-        MenuDrawerItem(stringResource(R.string.account_settings), LucideR.drawable.lucide_ic_settings, onClick = then(onAccountSettings))
-        MenuDrawerItem(stringResource(R.string.blocked_accounts), LucideR.drawable.lucide_ic_ban, onClick = then(onBlockedAccounts))
+    if (onSignOut != null) {
+        Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            SidebarRow(stringResource(R.string.sign_out), LucideR.drawable.lucide_ic_log_out, destructive = true) { close(); onSignOut() }
+        }
     }
 }
 
@@ -110,46 +113,6 @@ private fun AccountRow(account: SignedInAccount, onClick: () -> Unit, onStatus: 
                     .clickable(role = Role.Button, onClickLabel = stringResource(R.string.status), onClick = onStatus),
                 contentAlignment = Alignment.Center,
             ) { StatusIndicator(presence.chosen, Modifier.size(14.dp)) }
-        }
-    }
-}
-
-@Composable
-fun ThemeSwitch(selected: ThemeChoice, onSelect: (ThemeChoice) -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(Corners.lg)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(4.dp)
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        ThemeChoice.entries.forEach { mode ->
-            val active = mode == selected
-            val color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp)
-                    .then(
-                        if (active) {
-                            Modifier
-                                .shadow(1.dp, Corners.md)
-                                .background(MaterialTheme.colorScheme.background, Corners.md)
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, Corners.md)
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .clip(Corners.md)
-                    .selectable(selected = active, role = Role.RadioButton, onClick = { onSelect(mode) }),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
-            ) {
-                Icon(painterResource(mode.icon), contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
-                Text(stringResource(mode.label), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium, color = color, maxLines = 1)
-            }
         }
     }
 }

@@ -17,10 +17,8 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -40,7 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.tooling.preview.Preview
 import com.composables.icons.lucide.R as LucideR
-import cc.ysocial.android.home.HomeMenuDrawer
+import cc.ysocial.android.home.Sidebar
+import cc.ysocial.android.home.rememberSidebarState
 import cc.ysocial.android.home.MoreOverlay
 import cc.ysocial.android.home.HomeMenuItem
 import cc.ysocial.android.home.HomeScreen
@@ -120,7 +119,7 @@ fun MainScreen(
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var moreOpen by rememberSaveable { mutableStateOf(false) }
     val newPostShown = remember { mutableStateMapOf<BottomNavTab, Boolean>() }
-    val menu = rememberDrawerState(DrawerValue.Closed)
+    val menu = rememberSidebarState()
     val navScroll = rememberFloatingNavScrollState()
     // The screens are the haze source; the nav's glass and the bottom blur sample them.
     val hazeState = rememberHazeState()
@@ -143,56 +142,53 @@ fun MainScreen(
     LaunchedEffect(showTab) {
         if (showTab != null) {
             settingsOpen = false
-            menu.close()
+            if (menu.isVisible) menu.close()
             goTo(showTab.tab)
         }
     }
 
-    val swipeToMenu = with(LocalDensity.current) { MenuSwipe.toPx() }
-    val openMenuSwipe = remember(menu, pagerState, swipeToMenu) {
+    val openMenuSwipe = remember(menu, pagerState) {
         object : NestedScrollConnection {
-            var pulled = 0f
-
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (source != NestedScrollSource.UserInput || available.x <= 0f || pagerState.currentPage != 0) {
-                    pulled = 0f
-                    return Offset.Zero
-                }
-                pulled += available.x
-                if (pulled > swipeToMenu && menu.isClosed) {
-                    pulled = 0f
-                    scope.launch { menu.open() }
-                }
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.UserInput || !menu.isVisible || available.x >= 0f) return Offset.Zero
+                menu.dragBy(available.x)
                 return Offset(available.x, 0f)
             }
 
-            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                pulled = 0f
-                return Velocity.Zero
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.UserInput || available.x <= 0f || pagerState.currentPage != 0) return Offset.Zero
+                menu.dragBy(available.x)
+                return Offset(available.x, 0f)
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (!menu.isVisible) return Velocity.Zero
+                menu.settle(available.x)
+                return available
             }
         }
     }
 
-    HomeMenuDrawer(
+    Box(modifier.fillMaxSize()) {
+    Sidebar(
         state = menu,
-        onMore = { moreOpen = true },
-        onSignOut = onSignOut,
         enabled = guestContent == null,
-        account = { close ->
+        sidebar = {
             AccountMenu(
                 account = account,
-                appearance = appearance,
-                close = close,
+                close = menu::close,
                 onProfile = { scope.launch { goTo(BottomNavTab.Profile) } },
                 onStatus = onStatusClick,
                 onSavedPosts = onSavedPosts,
                 onAccountSettings = { settingsOpen = true },
                 onBlockedAccounts = onBlockedAccounts,
+                onMore = { moreOpen = true },
                 onSignIn = onSignIn,
+                onSignOut = onSignOut,
             )
         },
     ) {
-        Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Box(modifier = Modifier.fillMaxSize()) {
                 if (guestContent != null) {
                     guestContent()
@@ -233,7 +229,7 @@ fun MainScreen(
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 CompositionLocalProvider(LocalNewPostTarget provides reportNewPost) {
                                 when (tab) {
-                                    BottomNavTab.Home -> homeContent(navScroll.compact, pagerState.settledPage == page && !settingsOpen) { scope.launch { menu.open() } }
+                                    BottomNavTab.Home -> homeContent(navScroll.compact, pagerState.settledPage == page && !settingsOpen) { menu.open() }
                                     BottomNavTab.Following -> followingContent(pagerState.settledPage == page && !settingsOpen)
                                     BottomNavTab.Search -> CompositionLocalProvider(LocalSearchFocus provides searchFocus) { searchContent() }
                                     BottomNavTab.Saved -> savedContent(pagerState.settledPage == page && !settingsOpen)
@@ -290,17 +286,17 @@ fun MainScreen(
                     )
                 }
                 }
-                MoreOverlay(visible = moreOpen && guestContent == null, onSelect = onMenuItem, onClose = { moreOpen = false })
-                // Settings covers the whole app, nav bar included.
-                SettingsOverlay(
-                    visible = settingsOpen,
-                    onClose = { settingsOpen = false },
-                    appearance = appearance,
-                    onSignOut = onSignOut?.let { signOut -> { settingsOpen = false; signOut() } },
-                    sectionContent = settingsContent,
-                )
             }
         }
+    }
+    MoreOverlay(visible = moreOpen && guestContent == null, onSelect = onMenuItem, onClose = { moreOpen = false })
+    SettingsOverlay(
+        visible = settingsOpen,
+        onClose = { settingsOpen = false },
+        appearance = appearance,
+        onSignOut = onSignOut?.let { signOut -> { settingsOpen = false; menu.close(); signOut() } },
+        sectionContent = settingsContent,
+    )
     }
 }
 
@@ -338,4 +334,3 @@ fun MainScreenSignedOutPreview() {
     }
 }
 
-private val MenuSwipe = 40.dp
