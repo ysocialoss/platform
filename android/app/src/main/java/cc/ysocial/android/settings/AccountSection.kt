@@ -1,5 +1,7 @@
 package cc.ysocial.android.settings
 
+import cc.ysocial.android.profile.edit.PaintSettings
+import cc.ysocial.android.profile.edit.ProfileSettings
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -45,6 +47,8 @@ fun AccountSection(
             if (approved) StatusSetting()
             AccountSettings(apis, account, approved, onDeleted)
         }
+        section == SettingsSection.Profile -> ProfileSettings(apis, account.handle, cached, onProfileChanged)
+        section == SettingsSection.Paint -> PaintSettings(apis, account.handle, cached, onProfileChanged)
         section == SettingsSection.Connections -> ConnectionsSettings(apis, Modifier.padding(horizontal = 16.dp), onProfileChanged)
         section == SettingsSection.Notifications -> NotificationSettings(apis.notifications, push)
         section == SettingsSection.Privacy -> PrivacySettings(apis, dm, approved, onBlockedAccounts, onModeration)

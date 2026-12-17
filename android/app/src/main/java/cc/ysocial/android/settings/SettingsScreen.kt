@@ -1,5 +1,12 @@
 package cc.ysocial.android.settings
 
+import cc.ysocial.android.ui.components.LocalNamePaintsDisabled
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.ColumnScope
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
@@ -34,22 +41,29 @@ fun SettingsScreen(
 }
 
 @Composable
-fun ColumnScope.SettingsList(onSectionClick: (SettingsSection) -> Unit, onSignOut: (() -> Unit)?) {
-    Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-        SettingsSection.entries.forEach { section ->
-            SettingsRow(
-                title = stringResource(section.title),
-                icon = painterResource(section.icon),
-                onClick = { onSectionClick(section) },
-            )
+private fun ColumnScope.SettingsList(onSectionClick: (SettingsSection) -> Unit, onSignOut: (() -> Unit)?) {
+    Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        val paintsOff = LocalNamePaintsDisabled.current
+        SettingsGroup.entries.forEach { group ->
+            SettingsCard(stringResource(group.title)) {
+                SettingsSection.entries.filter { it.group == group && (it != SettingsSection.Paint || !paintsOff) }.forEach { section ->
+                    SettingsRow(
+                        title = stringResource(section.title),
+                        icon = painterResource(section.icon),
+                        onClick = { onSectionClick(section) },
+                    )
+                }
+            }
         }
-        SiteLinksSetting()
-        if (onSignOut != null) {
-            SettingsRow(
-                title = stringResource(R.string.sign_out),
-                icon = painterResource(LucideR.drawable.lucide_ic_log_out),
-                onClick = onSignOut,
-            )
+        SettingsCard(stringResource(R.string.settings_app)) {
+            SiteLinksSetting()
+            if (onSignOut != null) {
+                SettingsRow(
+                    title = stringResource(R.string.sign_out),
+                    icon = painterResource(LucideR.drawable.lucide_ic_log_out),
+                    onClick = onSignOut,
+                )
+            }
         }
     }
     Column(
@@ -60,6 +74,25 @@ fun ColumnScope.SettingsList(onSectionClick: (SettingsSection) -> Unit, onSignOu
         BuildLabel()
         SourceCodeLabel()
     }
+}
+
+@Composable
+private fun SettingsCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Text(
+        title,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Medium,
+        color = colors.onSurfaceVariant,
+        modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 8.dp),
+    )
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .border(1.dp, colors.outlineVariant, RoundedCornerShape(16.dp)),
+        content = content,
+    )
 }
 
 @Preview(name = "Settings", showBackground = true)

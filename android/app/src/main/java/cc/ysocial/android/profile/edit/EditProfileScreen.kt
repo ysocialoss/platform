@@ -1,34 +1,23 @@
 package cc.ysocial.android.profile.edit
 
-import androidx.annotation.StringRes
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import cc.ysocial.android.ui.components.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import cc.ysocial.android.ui.components.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -50,61 +39,58 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cc.ysocial.android.account.AccountApis
 import cc.ysocial.android.profile.ProfileBanner
-import cc.ysocial.android.profile.ProfileTabs
-import cc.ysocial.android.profile.TabSlide
 import cc.ysocial.android.R
-import cc.ysocial.android.ui.components.LocalNamePaintsDisabled
 import cc.ysocial.android.ui.components.UserAvatar
 import cc.ysocial.android.ui.errorMessage
 import cc.ysocial.shared.api.ProfileDetails
 import cc.ysocial.shared.api.PronounSuggestions
-import cc.ysocial.shared.contract.Paint
 import cc.ysocial.shared.contract.Profile
 import cc.ysocial.shared.network.ApiError
 import com.composables.icons.lucide.R as LucideR
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
-enum class EditTab(@StringRes val label: Int) {
-    Profile(R.string.edit_tab_profile),
-    Paint(R.string.edit_tab_paint),
-    Settings(R.string.settings),
+@Composable
+private fun rememberEditedProfile(apis: AccountApis, handle: String, cached: Profile?): EditedProfile {
+    val edited = remember(handle) { EditedProfile(cached) }
+    LaunchedEffect(handle, edited.attempt) {
+        if (edited.profile != null) return@LaunchedEffect
+        edited.loadError = null
+        try {
+            edited.profile = apis.profiles.card(handle).profile
+        } catch (failure: ApiError) {
+            edited.loadError = failure
+        }
+    }
+    return edited
+}
+
+private class EditedProfile(cached: Profile?) {
+    var profile by mutableStateOf(cached)
+    var loadError by mutableStateOf<ApiError?>(null)
+    var attempt by mutableIntStateOf(0)
 }
 
 @Composable
-fun AccountSettingsHome(
-    apis: AccountApis,
-    handle: String,
-    cached: Profile?,
-    tab: EditTab,
-    onTab: (EditTab) -> Unit,
-    settings: @Composable ColumnScope.() -> Unit,
-    onChanged: () -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun ProfileLoading(edited: EditedProfile) {
+    val failure = edited.loadError
+    if (failure != null) {
+        ErrorText("${stringResource(R.string.profile_load_failed)} (${failure.traceCode})")
+        OutlinedButton(onClick = { edited.attempt++ }) { Text(stringResource(R.string.try_again)) }
+    } else {
+        Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    }
+}
+
+@Composable
+fun ProfileSettings(apis: AccountApis, handle: String, cached: Profile?, onChanged: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    // As last saved. What was cached may be older, but then only what's typed here is sent.
-    var profile by remember { mutableStateOf(cached) }
-    var loadError by remember { mutableStateOf<ApiError?>(null) }
-    var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(attempt) {
-        if (profile != null) return@LaunchedEffect
-        loadError = null
-        try {
-            profile = apis.profiles.card(handle).profile
-        } catch (failure: ApiError) {
-            loadError = failure
-        }
-    }
-    val saved = profile
+    val edited = rememberEditedProfile(apis, handle, cached)
+    val saved = edited.profile
     val details = remember(saved) { saved?.let { ProfileDetails(it.handle, it.displayName, it.bio, it.pronouns) } }
     var draft by rememberSaveable(stateSaver = DetailsSaver) { mutableStateOf<ProfileDetails?>(null) }
     LaunchedEffect(details) { if (draft == null) draft = details }
@@ -113,7 +99,6 @@ fun AccountSettingsHome(
         try {
             suggestions = apis.account.pronounSuggestions()
         } catch (_: ApiError) {
-            // Typing them still works.
         }
     }
     var saving by remember { mutableStateOf(false) }
@@ -129,14 +114,13 @@ fun AccountSettingsHome(
     fun save() {
         val before = details ?: return
         val after = editing?.let { it.copy(pronouns = it.pronouns.trim()) } ?: return
-        if (saving || !valid) return
-        if (after == before) return
+        if (saving || !valid || after == before) return
         saving = true
         error = null
         scope.launch {
             try {
                 apis.account.updateProfile(before, after)
-                profile = profile?.copy(handle = after.handle, displayName = after.displayName, bio = after.bio, pronouns = after.pronouns)
+                edited.profile = edited.profile?.copy(handle = after.handle, displayName = after.displayName, bio = after.bio, pronouns = after.pronouns)
                 draft = null
                 onChanged()
             } catch (failure: ApiError) {
@@ -147,74 +131,15 @@ fun AccountSettingsHome(
         }
     }
 
-    Surface(color = MaterialTheme.colorScheme.background, modifier = modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            Row(
-                Modifier.fillMaxWidth().height(64.dp).padding(start = 4.dp, end = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onClose, enabled = !saving) {
-                    Icon(painterResource(LucideR.drawable.lucide_ic_arrow_left), stringResource(R.string.back))
-                }
-                Text(
-                    stringResource(R.string.settings),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f).padding(start = 4.dp),
-                )
-                if (tab == EditTab.Profile && editing != null) {
-                    Button(onClick = ::save, enabled = valid && !saving && editing != details) {
-                        Text(stringResource(if (saving) R.string.picture_saving else R.string.edit_save))
-                    }
-                }
-            }
-            val paintsOff = LocalNamePaintsDisabled.current
-            val tabs = EditTab.entries.filter {
-                when (it) {
-                    EditTab.Paint -> !paintsOff
-                    else -> true
-                }
-            }
-            val shown = if (tab in tabs) tab else EditTab.Profile
-            if (tabs.size > 1) {
-                val position by animateFloatAsState(tabs.indexOf(shown).toFloat(), TabSlide, label = "tab")
-                ProfileTabs(
-                    labels = tabs.map { stringResource(it.label) },
-                    selected = tabs.indexOf(shown),
-                    position = { position },
-                    onSelect = { if (!saving) onTab(tabs[it]) },
-                )
-            }
-            if (shown == EditTab.Settings) {
-                Column(Modifier.weight(1f).fillMaxWidth().navigationBarsPadding()) { settings() }
-            } else Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .imePadding()
-                    .navigationBarsPadding()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                val failure = loadError
-                when {
-                    saved == null || editing == null -> if (failure != null) {
-                        ErrorText("${stringResource(R.string.profile_load_failed)} (${failure.traceCode})")
-                        OutlinedButton(onClick = { attempt++ }) { Text(stringResource(R.string.try_again)) }
-                    } else {
-                        Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                    }
-                    shown == EditTab.Paint -> PaintPicker(apis.paints, saved.displayName.ifBlank { saved.handle }, saved.paint) {
-                        profile = saved.copy(paint = it)
-                        onChanged()
-                    }
-                    else -> {
-                        ProfilePictures(saved, enabled = !saving, onPicture = { picture = true }, onBanner = { banner = true })
-                        error?.let { ErrorText(it) }
-                        ProfileFields(editing, { draft = it }, status, suggestions, enabled = !saving)
-                    }
-                }
+    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (saved == null || editing == null) {
+            ProfileLoading(edited)
+        } else {
+            ProfilePictures(saved, enabled = !saving, onPicture = { picture = true }, onBanner = { banner = true })
+            error?.let { ErrorText(it) }
+            ProfileFields(editing, { draft = it }, status, suggestions, enabled = !saving)
+            Button(onClick = ::save, enabled = valid && !saving && editing != details, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(if (saving) R.string.picture_saving else R.string.edit_save))
             }
         }
     }
@@ -222,7 +147,7 @@ fun AccountSettingsHome(
         AvatarEditor(
             api = apis.account,
             onChanged = {
-                profile = saved.copy(avatarUrl = it)
+                edited.profile = saved.copy(avatarUrl = it)
                 picture = false
                 onChanged()
             },
@@ -235,12 +160,28 @@ fun AccountSettingsHome(
             gifs = apis.gifs,
             current = saved.bannerUrl,
             onChanged = { url, crop ->
-                profile = saved.copy(bannerUrl = url, bannerCrop = crop)
+                edited.profile = saved.copy(bannerUrl = url, bannerCrop = crop)
                 banner = false
                 onChanged()
             },
             onDismiss = { banner = false },
         )
+    }
+}
+
+@Composable
+fun PaintSettings(apis: AccountApis, handle: String, cached: Profile?, onChanged: () -> Unit) {
+    val edited = rememberEditedProfile(apis, handle, cached)
+    val saved = edited.profile
+    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (saved == null) {
+            ProfileLoading(edited)
+        } else {
+            PaintPicker(apis.paints, saved.displayName.ifBlank { saved.handle }, saved.paint) {
+                edited.profile = saved.copy(paint = it)
+                onChanged()
+            }
+        }
     }
 }
 

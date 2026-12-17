@@ -98,8 +98,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.res.stringResource
 import cc.ysocial.android.account.AccountApis
-import cc.ysocial.android.profile.edit.AccountSettingsHome
-import cc.ysocial.android.profile.edit.EditTab
 import cc.ysocial.android.push.OpenTarget
 import cc.ysocial.android.push.PushController
 import cc.ysocial.android.push.PushNotification
@@ -391,7 +389,6 @@ private fun AuthGate(
     // Search, from the home header.
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     // Editing the own profile, from the profile and the settings.
-    var settingsTab by rememberSaveable { mutableStateOf(EditTab.Settings) }
     var blockedOpen by rememberSaveable { mutableStateOf(false) }
     var moderationOpen by rememberSaveable { mutableStateOf(false) }
     var navigationOpen by rememberSaveable { mutableStateOf(false) }
@@ -650,24 +647,6 @@ private fun AuthGate(
                 unreadMessages = dm.unreadCount,
                 unreadActivity = notifications.unreadCount,
                 onSignOut = if (active != null) session::signOut else null,
-                settingsHome = if (account != null) {
-                    { list, modifier, onClose ->
-                        DisposableEffect(Unit) { onDispose { settingsTab = EditTab.Settings } }
-                        AccountSettingsHome(
-                            apis = accountApis,
-                            handle = account.handle,
-                            cached = profileCache[account.handle]?.profile,
-                            tab = settingsTab,
-                            onTab = { settingsTab = it },
-                            settings = list,
-                            onChanged = profileChanged,
-                            onClose = onClose,
-                            modifier = modifier,
-                        )
-                    }
-                } else {
-                    null
-                },
                 settingsContent = { section ->
                     AccountSection(
                         section = section,
@@ -695,10 +674,7 @@ private fun AuthGate(
                         AccountProfileScreen(
                             account = account,
                             api = profiles,
-                            onEditProfileClick = {
-                                settingsTab = EditTab.Profile
-                                openSettings()
-                            },
+                            onEditProfileClick = openSettings,
                             edits = profileEdits,
                             cache = profileCache,
                         )

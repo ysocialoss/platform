@@ -7,6 +7,10 @@
     <string name="back">Back</string>
     <string name="settings_account">Account</string>
     <string name="settings_appearance">Appearance</string>
+    <string name="settings_preferences">Preferences</string>
+    <string name="settings_app">App</string>
+    <string name="settings_paint">Name paint</string>
+    <string name="settings_manage_account">Manage account</string>
     <string name="settings_connections">Connections</string>
     <string name="settings_notifications">Notifications</string>
     <string name="settings_privacy">Privacy and safety</string>
