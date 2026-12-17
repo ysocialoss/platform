@@ -179,7 +179,7 @@
     <string name="new_message">New message</string>
     <string name="messages_signed_out">Sign in to message people. Messages are end-to-end encrypted.</string>
     <string name="messages_waitlist">Messages open once your account is approved.</string>
-    <string name="messages_empty">No conversations yet. Start one with the pen above.</string>
+    <string name="messages_empty">No conversations yet.</string>
     <string name="messages_pending_title">Approve this phone</string>
     <string name="messages_pending_body">Your account already uses Messages on another device. Open Messages there, check that it shows this code, and approve this phone.</string>
     <string name="messages_confirm_title">Confirm your chat identity</string>
@@ -1184,6 +1184,11 @@
     <string name="dm_filter_all">All</string>
     <string name="dm_filter_requests">Requests</string>
     <string name="dm_filter_unread">Unread</string>
+    <string name="dm_request_progress">Request · %1$d/%2$d sent</string>
+    <plurals name="dm_people">
+        <item quantity="one">%d person</item>
+        <item quantity="other">%d people</item>
+    </plurals>
     <string name="dm_no_requests">No message requests.</string>
     <string name="dm_no_unread">You\'re all caught up.</string>
     <string name="dm_read_all">Mark all as read</string>
