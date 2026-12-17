@@ -543,7 +543,7 @@ private fun MessageList(
         val outgoingHeader = newest == null || newest.system != null || newest.senderId != thread.selfId ||
             System.currentTimeMillis() - newest.createdAtMillis > RUN_GAP_MS
         itemsIndexed(outgoing, key = { _, message -> "out:" + message.id }, contentType = { _, _ -> "outgoing" }) { index, message ->
-            OutgoingRow(message, thread, context, header = outgoingHeader && index == outgoing.lastIndex)
+            OutgoingRow(message, thread, context, header = outgoingHeader && index == outgoing.lastIndex || message.preview.replyTo != null, quoted = message.preview.replyTo?.let { byId[it] })
         }
         itemsIndexed(items, key = { _, message -> message.id }, contentType = { _, message -> if (message.system == null) "message" else "event" }) { index, message ->
             val older = items.getOrNull(index + 1)
@@ -590,7 +590,7 @@ private fun MessageList(
 }
 
 @Composable
-private fun OutgoingRow(message: OutgoingMessage, thread: ThreadController, context: ConversationContext, header: Boolean) {
+private fun OutgoingRow(message: OutgoingMessage, thread: ThreadController, context: ConversationContext, header: Boolean, quoted: DmMessage?) {
     val preview = message.preview
     val failed = message.failed
     MessageFrame(
@@ -601,6 +601,9 @@ private fun OutgoingRow(message: OutgoingMessage, thread: ThreadController, cont
         star = context.self.eveStar,
         time = messageClock(System.currentTimeMillis()),
     ) {
+        if (preview.replyTo != null) {
+            ReplyLine(name = quoted?.let { context.nameOf(it.senderId) }, summary = quoted?.payload?.summary(), onClick = {})
+        }
         Column(Modifier.graphicsLayer { alpha = if (failed == null) 0.65f else 1f }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val label = when {
                 preview.file != null -> (if (preview.file!!.isImage) stringResource(R.string.dm_photo) else preview.file!!.name)
