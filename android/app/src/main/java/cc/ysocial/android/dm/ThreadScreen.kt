@@ -1,6 +1,27 @@
 package cc.ysocial.android.dm
 
+import cc.ysocial.android.ui.components.ringColor
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawBehind
 import cc.ysocial.android.ui.components.AppTextField
+import cc.ysocial.shared.contract.EveStar
+import cc.ysocial.shared.contract.Paint
+import java.time.ZoneId
+import java.time.Instant
+import cc.ysocial.android.ui.components.Bone
+import cc.ysocial.android.ui.components.Skeleton
+import cc.ysocial.shared.dm.Receipt
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Animatable
 import cc.ysocial.android.ui.components.ActionMenuSheet
 import cc.ysocial.android.ui.components.ActionMenuItem
 import cc.ysocial.android.ui.theme.Corners
@@ -214,7 +235,7 @@ fun ThreadScreen(
             if (context != null) CallBanner(conversationId, threadTitle(context))
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 when {
-                    thread.loading && context == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                    thread.loading && context == null -> ThreadSkeleton()
                     thread.error != null && context == null -> Column(
                         modifier = Modifier.align(Alignment.Center).padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -326,6 +347,36 @@ private fun ThreadHeader(context: ConversationContext?, onBack: () -> Unit, onSe
             IconButton(onClick = onInfo) {
                 Icon(painterResource(LucideR.drawable.lucide_ic_info), stringResource(R.string.dm_conversation_info))
             }
+        } else {
+            Skeleton(Modifier.weight(1f).padding(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Bone(36.dp, 36.dp, shape = RoundedCornerShape(30))
+                    Spacer(Modifier.size(10.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Bone(112.dp, 12.dp)
+                        Bone(72.dp, 10.dp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThreadSkeleton(modifier: Modifier = Modifier) {
+    val rows = listOf(listOf(148, 212), listOf(96), listOf(184, 120), listOf(240))
+    Column(modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 12.dp), verticalArrangement = Arrangement.Bottom) {
+        rows.forEach { lines ->
+            Skeleton(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) {
+                Row {
+                    Bone(AvatarSize, AvatarSize, shape = RoundedCornerShape(30))
+                    Spacer(Modifier.width(10.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Bone(88.dp, 11.dp)
+                        lines.forEach { Bone(it.dp, 13.dp) }
+                    }
+                }
+            }
         }
     }
 }
@@ -382,12 +433,36 @@ internal fun messageTime(millis: Long): String {
 }
 
 /** Messages closer than this from the same sender share one avatar, name and time. */
-private const val RUN_GAP_MS = 10 * 60 * 1000L
+private const val RUN_GAP_MS = 5 * 60 * 1000L
 
-/** Whether [newer] directly continues [older]'s run: same sender, no event between, no long pause. */
-private fun sameRun(older: DmMessage?, newer: DmMessage?): Boolean =
-    older != null && newer != null && older.system == null && newer.system == null &&
-        older.senderId == newer.senderId && newer.createdAtMillis - older.createdAtMillis <= RUN_GAP_MS
+private fun sameDay(a: Long, b: Long): Boolean {
+    val zone = ZoneId.systemDefault()
+    return Instant.ofEpochMilli(a).atZone(zone).toLocalDate() == Instant.ofEpochMilli(b).atZone(zone).toLocalDate()
+}
+
+private fun startsGroup(older: DmMessage?, newer: DmMessage): Boolean =
+    newer.system == null && (
+        older == null || older.system != null || older.senderId != newer.senderId ||
+            newer.createdAtMillis - older.createdAtMillis > RUN_GAP_MS ||
+            !sameDay(older.createdAtMillis, newer.createdAtMillis) ||
+            newer.payload?.replyTo != null
+        )
+
+private fun seenMarkers(messages: List<DmMessage>, selfId: String): Map<String, List<Receipt>> {
+    val latest = LinkedHashMap<String, Pair<Int, Receipt>>()
+    messages.forEachIndexed { index, message ->
+        message.readBy.forEach { receipt ->
+            if (receipt.userId != selfId) latest[receipt.userId] = index to receipt
+        }
+        if (message.senderId != selfId && message.system == null) latest[message.senderId] = index to Receipt(message.senderId, "")
+    }
+    val markers = HashMap<String, MutableList<Receipt>>()
+    latest.values.forEach { (index, receipt) ->
+        val message = messages[index]
+        if (message.senderId != receipt.userId) markers.getOrPut(message.id) { mutableListOf() } += receipt
+    }
+    return markers
+}
 
 fun threadTitle(context: ConversationContext): String =
     context.name ?: if (context.isGroup) context.others.joinToString(", ") { it.displayName } else context.peer.displayName
@@ -408,12 +483,10 @@ private fun MessageList(
     val newestId = thread.messages.lastOrNull()?.id
     val pendingCount = thread.outgoing.size
     val byId = remember(thread.messages) { thread.messages.associateBy { it.id } }
-    // Read receipts go under the viewer's newest message someone has read.
     val seen = remember(thread.messages, readReceipts) {
-        if (!readReceipts) null else thread.messages.lastOrNull { message ->
-            message.senderId == thread.selfId && message.readBy.any { it.userId != thread.selfId }
-        }
+        if (!readReceipts) emptyMap() else seenMarkers(thread.messages, thread.selfId)
     }
+    val canWrite = context.inviteStatus == InviteStatus.Accepted || context.isGroup
     LaunchedEffect(newestId, pendingCount) {
         if (listState.firstVisibleItemIndex <= 2) listState.animateScrollToItem(0)
     }
@@ -446,8 +519,7 @@ private fun MessageList(
         state = listState,
         reverseLayout = true,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
     ) {
         if (typing.isNotEmpty()) {
             item(key = "typing") {
@@ -466,50 +538,41 @@ private fun MessageList(
                 }
             }
         }
-        items(thread.outgoing.asReversed(), key = { "out:" + it.id }) { message ->
-            OutgoingRow(message, thread)
+        val outgoing = thread.outgoing.asReversed()
+        val newest = items.firstOrNull()
+        val outgoingHeader = newest == null || newest.system != null || newest.senderId != thread.selfId ||
+            System.currentTimeMillis() - newest.createdAtMillis > RUN_GAP_MS
+        itemsIndexed(outgoing, key = { _, message -> "out:" + message.id }, contentType = { _, _ -> "outgoing" }) { index, message ->
+            OutgoingRow(message, thread, context, header = outgoingHeader && index == outgoing.lastIndex)
         }
-        itemsIndexed(items, key = { _, message -> message.id }) { index, message ->
-            // Reversed: the next item is the older message. A new sender, or a long pause, starts a
-            // run that gets the avatar (and, in groups, the name), like the web's message headers;
-            // only its last message shows the time.
-            val runStart = !sameRun(items.getOrNull(index + 1), message)
-            val runEnd = !sameRun(message, items.getOrNull(index - 1))
-            val row = @Composable {
+        itemsIndexed(items, key = { _, message -> message.id }, contentType = { _, message -> if (message.system == null) "message" else "event" }) { index, message ->
+            val older = items.getOrNull(index + 1)
+            Column {
+                if (older == null || !sameDay(older.createdAtMillis, message.createdAtMillis)) DayDivider(message.createdAtMillis)
+                if (message.id == thread.firstUnread) UnreadSeparator()
                 MessageRow(
                     message = message,
                     context = context,
                     own = message.senderId == thread.selfId,
-                    showName = context.isGroup && runStart,
-                    showAvatar = runStart,
-                    showTime = runEnd,
+                    header = startsGroup(older, message),
                     quoted = message.payload?.replyTo?.let { byId[it] },
                     media = media,
                     mentions = mentions,
                     pointedOut = message.id == pointedOut,
                     selfId = thread.selfId,
-                    readers = if (message.id == seen?.id) seen.readBy.map { it.userId }.filter { it != thread.selfId }.distinct() else emptyList(),
+                    seen = seen[message.id].orEmpty(),
+                    canWrite = canWrite,
                     onActions = { onActions(message) },
                     onInfo = onInfo,
+                    onReply = { thread.replyingTo = message },
+                    onHeart = {
+                        if (message.reactions.none { it.userId == thread.selfId && it.emoji == HEART }) thread.react(message, HEART)
+                    },
                 )
-            }
-            if (message.id == thread.firstUnread) {
-                // Reversed only among items: inside one, this comes first.
-                Column {
-                    UnreadSeparator()
-                    Spacer(Modifier.height(4.dp))
-                    row()
-                }
-            } else {
-                row()
             }
         }
         if (thread.loadingOlder) {
-            item(key = "older") {
-                Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(Modifier.size(24.dp))
-                }
-            }
+            items(2, key = { "older$it" }, contentType = { "older" }) { EarlierSkeleton(it) }
         }
         if (items.isEmpty() && thread.outgoing.isEmpty()) {
             item(key = "empty") { Caption(stringResource(R.string.no_messages_yet), own = false, center = true) }
@@ -527,32 +590,88 @@ private fun MessageList(
 }
 
 @Composable
-private fun OutgoingRow(message: OutgoingMessage, thread: ThreadController) {
-    Column(horizontalAlignment = Alignment.End, modifier = Modifier.fillMaxWidth()) {
-        val preview = message.preview
-        val label = when {
-            preview.file != null -> (if (preview.file!!.isImage) stringResource(R.string.dm_photo) else preview.file!!.name)
-            preview.voice != null -> stringResource(R.string.dm_voice_message)
-            preview.gif != null -> "GIF"
-            preview.poll != null -> stringResource(R.string.dm_poll_label, preview.poll!!.title)
-            else -> null
+private fun OutgoingRow(message: OutgoingMessage, thread: ThreadController, context: ConversationContext, header: Boolean) {
+    val preview = message.preview
+    val failed = message.failed
+    MessageFrame(
+        header = header,
+        avatar = { UserAvatar(context.self.avatarUrl, Modifier.size(AvatarSize), userId = context.self.id, name = context.self.displayName) },
+        name = context.self.displayName,
+        paint = context.self.paint,
+        star = context.self.eveStar,
+        time = messageClock(System.currentTimeMillis()),
+    ) {
+        Column(Modifier.graphicsLayer { alpha = if (failed == null) 0.65f else 1f }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val label = when {
+                preview.file != null -> (if (preview.file!!.isImage) stringResource(R.string.dm_photo) else preview.file!!.name)
+                preview.voice != null -> stringResource(R.string.dm_voice_message)
+                preview.gif != null -> "GIF"
+                preview.poll != null -> stringResource(R.string.dm_poll_label, preview.poll!!.title)
+                else -> null
+            }
+            label?.let { Text(it, style = BodyStyle, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (preview.text.isNotBlank()) Text(preview.text, style = BodyStyle, color = MaterialTheme.colorScheme.onSurface)
+            message.progress?.let {
+                LinearProgressIndicator(progress = { it }, modifier = Modifier.widthIn(max = 160.dp).padding(vertical = 4.dp))
+            }
         }
-        label?.let { Bubble(AnnotatedString(it), own = true, faded = true, italic = true) }
-        if (preview.text.isNotBlank()) Bubble(AnnotatedString(preview.text), own = true, faded = true)
-        val failed = message.failed
-        when {
-            failed != null -> {
-                Text(stringResource(R.string.message_failed, failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                Row {
-                    TextButton(onClick = { thread.discard(message) }) { Text(stringResource(R.string.discard)) }
-                    TextButton(onClick = { thread.retry(message) }) { Text(stringResource(R.string.retry)) }
+        if (failed != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.message_failed, failed),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                TextButton(onClick = { thread.retry(message) }) { Text(stringResource(R.string.retry)) }
+                TextButton(onClick = { thread.discard(message) }) { Text(stringResource(R.string.discard)) }
+            }
+        }
+    }
+}
+
+private val BodyStyle = TextStyle(fontSize = 14.sp, lineHeight = 22.sp)
+private const val HEART = "\u2764\uFE0F"
+
+@Composable
+private fun messageClock(millis: Long): String = DateUtils.formatDateTime(LocalContext.current, millis, DateUtils.FORMAT_SHOW_TIME)
+
+@Composable
+private fun MessageFrame(
+    header: Boolean,
+    avatar: @Composable () -> Unit,
+    name: String,
+    paint: Paint?,
+    star: EveStar?,
+    time: String,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .padding(top = if (header) 8.dp else 0.dp)
+            .padding(horizontal = 8.dp, vertical = if (header) 6.dp else 2.dp),
+    ) {
+        Box(Modifier.width(AvatarSize)) { if (header) avatar() }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            if (header) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 1.dp)) {
+                    PaintedName(
+                        name,
+                        paint?.definition,
+                        star = star,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(time, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
             }
-            message.progress != null -> LinearProgressIndicator(
-                progress = { message.progress },
-                modifier = Modifier.widthIn(max = 160.dp).padding(vertical = 4.dp),
-            )
-            else -> Caption(stringResource(R.string.message_sending), own = true)
+            content()
         }
     }
 }
@@ -562,22 +681,18 @@ private fun MessageRow(
     message: DmMessage,
     context: ConversationContext,
     own: Boolean,
-    showName: Boolean,
-    /** Others' messages: the first of a run shows the sender's avatar, the rest leave its space. */
-    showAvatar: Boolean,
-    /** The last message of a run shows when it was sent; the others only "edited" or receipts. */
-    showTime: Boolean,
+    header: Boolean,
     quoted: DmMessage?,
     media: MessageMedia,
     mentions: List<PostMention>,
-    /** Just jumped to. */
     pointedOut: Boolean,
     selfId: String,
-    /** Who has read this message (the viewer's newest read one); empty everywhere else. */
-    readers: List<String>,
+    seen: List<Receipt>,
+    canWrite: Boolean,
     onActions: () -> Unit,
-    /** Opens the conversation info with everyone's security code. */
     onInfo: () -> Unit,
+    onReply: () -> Unit,
+    onHeart: () -> Unit,
 ) {
     val system = message.system
     if (system?.type == SystemEvent.IDENTITY_CHANGED) {
@@ -589,112 +704,256 @@ private fun MessageRow(
         else Caption(systemText(system, context), own = false, center = true)
         return
     }
+    val colors = MaterialTheme.colorScheme
+    val haptics = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val payload = message.payload
+    val sender = context.userOf(message.senderId)
+    val mentionsMe = !own && payload?.text?.contains("@" + context.self.handle, ignoreCase = true) == true
     val glow by animateColorAsState(
-        if (pointedOut) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else Color.Transparent,
+        when {
+            pointedOut -> colors.primary.copy(alpha = 0.22f)
+            mentionsMe -> MentionTint
+            else -> Color.Transparent
+        },
         tween(if (pointedOut) 150 else 700),
         label = "pointed out",
     )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = if (showAvatar && !own) 6.dp else 0.dp)
-            .background(glow, Corners.xl)
-            .then(if (message.payload != null) Modifier.holdAnywhere(stringResource(R.string.dm_message_actions), onActions) else Modifier),
-    ) {
-        if (!own) {
-            if (showAvatar) UserAvatar(context.avatarOf(message.senderId), Modifier.size(AvatarSize))
-            else Spacer(Modifier.width(AvatarSize))
-            Spacer(Modifier.width(8.dp))
+    val drag = remember { Animatable(0f) }
+    val maxPx = with(density) { 44.dp.toPx() }
+    var armed by remember { mutableStateOf(false) }
+    val swipe = rememberDraggableState { delta ->
+        scope.launch {
+            val next = (drag.value + delta * 0.65f).coerceIn(0f, maxPx)
+            drag.snapTo(next)
         }
-        Column(
-            horizontalAlignment = if (own) Alignment.End else Alignment.Start,
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-            modifier = Modifier.weight(1f),
-        ) {
-            if (showName && !own) {
-                val sender = context.userOf(message.senderId)
-                PaintedName(
-                    sender?.displayName ?: stringResource(R.string.someone),
-                    sender?.paint?.definition,
-                    star = sender?.eveStar,
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 12.dp, top = 4.dp),
+    }
+    Box(Modifier.fillMaxWidth()) {
+        val progress = (drag.value / maxPx).coerceIn(0f, 1f)
+        if (progress > 0f) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 4.dp)
+                    .size(28.dp)
+                    .graphicsLayer { alpha = progress }
+                    .clip(CircleShape)
+                    .background(if (armed) colors.primary else colors.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(LucideR.drawable.lucide_ic_corner_up_left),
+                    null,
+                    Modifier.size(16.dp),
+                    tint = if (armed) colors.onPrimary else colors.onSurfaceVariant,
                 )
             }
-            val payload = message.payload
+        }
+        MessageFrame(
+            header = header,
+            avatar = { UserAvatar(context.avatarOf(message.senderId), Modifier.size(AvatarSize), userId = message.senderId, name = sender?.displayName) },
+            name = sender?.displayName ?: stringResource(R.string.someone),
+            paint = sender?.paint,
+            star = sender?.eveStar,
+            time = messageClock(message.createdAtMillis),
+            modifier = Modifier
+                .graphicsLayer { translationX = drag.value }
+                .clip(RoundedCornerShape(6.dp))
+                .background(glow)
+                .drawBehind { if (mentionsMe) drawRect(MentionBar, size = Size(2.dp.toPx(), size.height)) }
+                .then(
+                    if (payload != null && canWrite) {
+                        Modifier
+                            .draggable(
+                                state = swipe,
+                                orientation = Orientation.Horizontal,
+                                onDragStopped = {
+                                    if (armed) onReply()
+                                    armed = false
+                                    drag.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 500f))
+                                },
+                            )
+                            .pointerInput(message.id) {
+                                detectTapGestures(onDoubleTap = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                    onHeart()
+                                })
+                            }
+                    } else {
+                        Modifier
+                    },
+                )
+                .then(if (payload != null) Modifier.holdAnywhere(stringResource(R.string.dm_message_actions), onActions) else Modifier),
+        ) {
+            LaunchedEffect(drag.value >= maxPx * 0.98f) {
+                val ready = drag.value >= maxPx * 0.98f
+                if (ready && !armed) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                armed = ready
+            }
             if (payload == null) {
-                Bubble(AnnotatedString(stringResource(R.string.message_unreadable)), own = own, italic = true)
+                Text(stringResource(R.string.message_unreadable), style = BodyStyle, fontStyle = FontStyle.Italic, color = colors.onSurfaceVariant)
             } else {
                 if (payload.replyTo != null) {
-                    ReplyQuote(
-                        name = quoted?.let { context.nameOf(it.senderId) } ?: stringResource(R.string.someone),
-                        author = quoted?.let { context.userOf(it.senderId) },
-                        summary = quoted?.payload?.summary().orEmpty(),
-                        modifier = Modifier.widthIn(max = 260.dp).clickable { media.thread.jump(payload.replyTo!!) },
+                    ReplyLine(
+                        name = quoted?.let { context.nameOf(it.senderId) },
+                        summary = quoted?.payload?.summary(),
+                        onClick = { media.thread.jump(payload.replyTo!!) },
                     )
                 }
-                MessageAttachments(message, payload, own, media, selfId)
-                if (payload.text.isNotBlank() && !isOnlyCard(payload.text)) {
-                    if (isEmojiOnly(payload.text)) {
-                        Bubble(AnnotatedString(payload.text), own = own, emojiOnly = true)
-                    } else {
-                        TextBubble(own) { tint -> MessageTextView(message.id, payload.text, mentions, MaterialTheme.typography.bodyLarge, tint) }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (payload.text.isNotBlank() && !isOnlyCard(payload.text)) {
+                        MessageTextView(message.id, payload.text, mentions, BodyStyle, colors.onSurface)
+                    }
+                    MessageAttachments(message, payload, false, media, selfId)
+                    if (payload.text.isNotBlank()) MessageEmbedCards(payload.text, media.thread)
+                    if (message.edited) {
+                        Text(stringResource(R.string.dm_edited_mark), fontSize = 10.5.sp, color = colors.onSurfaceVariant)
                     }
                 }
-                // Like on the web: cards for the text's links, under it.
-                if (payload.text.isNotBlank()) MessageEmbedCards(payload.text, media.thread)
             }
-            val reactions = message.reactions.groupingBy { it.emoji }.eachCount()
-            if (reactions.isNotEmpty()) {
-                Surface(shape = Corners.xl, color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.clickable(onClick = onActions)) {
-                    Text(
-                        reactions.entries.joinToString(" ") { (emoji, count) -> if (count > 1) "$emoji $count" else emoji },
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            if (message.reactions.isNotEmpty()) {
+                Reactions(message, selfId, canWrite, onReact = { media.thread.react(message, it) }, onMore = onActions)
+            }
+            if (seen.isNotEmpty()) SeenBy(seen, context)
+        }
+    }
+}
+
+private val MentionTint = Color(0x26FACC15)
+private val MentionBar = Color(0xFFFACC15)
+
+@Composable
+private fun ReplyLine(name: String?, summary: String?, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .padding(bottom = 2.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .clickable(enabled = summary != null, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(painterResource(LucideR.drawable.lucide_ic_corner_up_left), null, Modifier.size(14.dp), tint = colors.onSurfaceVariant)
+        if (summary != null) {
+            Text(name ?: stringResource(R.string.someone), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = colors.onSurface.copy(alpha = 0.8f), maxLines = 1)
+            Text(
+                summary.replace(Regex("\\s+"), " ").trim().take(140),
+                fontSize = 12.sp,
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        } else {
+            Text(stringResource(R.string.dm_original_unavailable), fontSize = 12.sp, fontStyle = FontStyle.Italic, color = colors.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun Reactions(message: DmMessage, selfId: String, canWrite: Boolean, onReact: (String) -> Unit, onMore: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val haptics = LocalHapticFeedback.current
+    val groups = message.reactions.groupBy { it.emoji }
+    FlowRow(
+        Modifier.padding(top = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        groups.forEach { (emoji, people) ->
+            val mine = people.any { it.userId == selfId }
+            Row(
+                Modifier
+                    .height(28.dp)
+                    .clip(CircleShape)
+                    .background(colors.background)
+                    .border(1.dp, if (mine) ringColor() else colors.outlineVariant, CircleShape)
+                    .clickable(enabled = canWrite) {
+                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                        onReact(emoji)
+                    }
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(emoji, fontSize = 14.sp)
+                Text("${people.size}", fontSize = 12.sp, color = if (mine) colors.onSurface else colors.onSurfaceVariant)
+            }
+        }
+        if (canWrite) {
+            Box(
+                Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .border(1.dp, colors.outlineVariant, CircleShape)
+                    .clickable(onClick = onMore),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(painterResource(LucideR.drawable.lucide_ic_smile_plus), stringResource(R.string.dm_add_reaction), Modifier.size(14.dp), tint = colors.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeenBy(receipts: List<Receipt>, context: ConversationContext) {
+    val colors = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxWidth().padding(top = 2.dp), contentAlignment = Alignment.CenterEnd) {
+        if (!context.isGroup) {
+            val at = receipts.first().readAt.takeIf { it.isNotEmpty() }?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
+            Text(
+                if (at != null) stringResource(R.string.dm_seen_at, messageClock(at)) else stringResource(R.string.dm_seen),
+                fontSize = 11.sp,
+                color = colors.onSurfaceVariant,
+            )
+        } else {
+            val label = stringResource(R.string.dm_seen_by, receipts.joinToString(", ") { context.nameOf(it.userId) ?: "?" })
+            Row(
+                horizontalArrangement = Arrangement.spacedBy((-4).dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.clearAndSetSemantics { contentDescription = label },
+            ) {
+                receipts.take(MAX_READER_AVATARS).forEach { receipt ->
+                    UserAvatar(
+                        context.avatarOf(receipt.userId),
+                        Modifier.size(16.dp).border(1.dp, colors.background, RoundedCornerShape(30)),
                     )
                 }
-            }
-            val time = listOfNotNull(
-                messageTime(message.createdAtMillis).takeIf { showTime },
-                stringResource(R.string.dm_edited).takeIf { message.edited },
-            ).joinToString(" · ")
-            if (context.isGroup && readers.isNotEmpty()) {
-                // Groups show who read it as small stacked avatars, like the web.
-                val label = stringResource(R.string.dm_seen_by, readers.joinToString(", ") { context.nameOf(it) ?: "?" })
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)) {
-                    if (time.isNotEmpty()) {
-                        Text(time, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.width(6.dp))
-                    }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy((-4).dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.clearAndSetSemantics { contentDescription = label },
-                    ) {
-                        readers.take(MAX_READER_AVATARS).forEach { id ->
-                            UserAvatar(
-                                context.avatarOf(id),
-                                Modifier
-                                    .size(16.dp)
-                                    .border(1.dp, MaterialTheme.colorScheme.background, RoundedCornerShape(30)),
-                            )
-                        }
-                        if (readers.size > MAX_READER_AVATARS) {
-                            Text(
-                                "+${readers.size - MAX_READER_AVATARS}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(start = 8.dp),
-                            )
-                        }
-                    }
+                if (receipts.size > MAX_READER_AVATARS) {
+                    Text("+${receipts.size - MAX_READER_AVATARS}", fontSize = 10.sp, color = colors.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
                 }
-            } else {
-                val receipt = if (readers.isNotEmpty()) stringResource(R.string.dm_seen) else null
-                val caption = listOfNotNull(time.ifEmpty { null }, receipt).joinToString(" · ")
-                if (caption.isNotEmpty()) Caption(caption, own = own)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayDivider(millis: Long) {
+    val label = DateUtils.formatDateTime(
+        LocalContext.current,
+        millis,
+        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_ABBREV_WEEKDAY,
+    )
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
+        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
+@Composable
+private fun EarlierSkeleton(index: Int) {
+    Skeleton(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Bone(36.dp, 36.dp, shape = CircleShape)
+            Spacer(Modifier.width(10.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Bone(if (index == 0) 64.dp else 96.dp, 10.dp)
+                Bone(if (index == 0) 192.dp else 144.dp, 12.dp)
             }
         }
     }
@@ -739,14 +998,8 @@ private fun Modifier.holdAnywhere(label: String, onHold: () -> Unit): Modifier {
         }
 }
 
-private val AvatarSize = 32.dp
+private val AvatarSize = 36.dp
 private const val MAX_READER_AVATARS = 6
-
-private fun isEmojiOnly(text: String): Boolean {
-    val trimmed = text.trim()
-    if (trimmed.isEmpty() || trimmed.length > 16) return false
-    return trimmed.codePoints().allMatch { Character.getType(it) == Character.OTHER_SYMBOL.toInt() || it == 0x200D || it == 0xFE0F || Character.isSurrogate(it.toChar()) || (it in 0x1F3FB..0x1F3FF) || Character.isWhitespace(it) }
-}
 
 @Composable
 private fun systemText(event: SystemEvent, context: ConversationContext): String {
@@ -811,55 +1064,18 @@ private fun CallNote(event: SystemEvent, text: String, selfId: String) {
     }
 }
 
-@Composable
-private fun Bubble(text: AnnotatedString, own: Boolean, faded: Boolean = false, italic: Boolean = false, emojiOnly: Boolean = false) {
-    if (emojiOnly) {
-        Text(text, fontSize = 40.sp, lineHeight = 46.sp, modifier = Modifier.padding(horizontal = 4.dp))
-        return
-    }
-    val background = if (own) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
-    val foreground = if (own) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = if (faded) background.copy(alpha = 0.6f) else background,
-        modifier = Modifier.widthIn(max = 300.dp),
-    ) {
-        Text(
-            text = text,
-            color = foreground,
-            style = MaterialTheme.typography.bodyLarge,
-            fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-        )
-    }
-}
-
-/** A bubble around a message's formatted text, in the colour it gets. */
-@Composable
-private fun TextBubble(own: Boolean, content: @Composable (Color) -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = if (own) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.widthIn(max = 300.dp),
-    ) {
-        Box(Modifier.padding(horizontal = 14.dp, vertical = 9.dp)) {
-            content(if (own) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
-        }
-    }
-}
-
 /** Above the first message that was unread when the chat was opened. */
 @Composable
 private fun UnreadSeparator() {
     val color = MaterialTheme.colorScheme.primary
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        HorizontalDivider(Modifier.weight(1f), color = color.copy(alpha = 0.5f))
-        Text(stringResource(R.string.dm_new_messages), style = MaterialTheme.typography.labelMedium, color = color)
-        HorizontalDivider(Modifier.weight(1f), color = color.copy(alpha = 0.5f))
+        HorizontalDivider(Modifier.weight(1f), color = color.copy(alpha = 0.4f))
+        Text(stringResource(R.string.dm_new_messages), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = color)
+        HorizontalDivider(Modifier.weight(1f), color = color.copy(alpha = 0.4f))
     }
 }
 
@@ -1226,10 +1442,16 @@ private fun Composer(thread: ThreadController, context: ConversationContext, dm:
                         onTyping()
                     }
                 },
-                placeholder = { Text(stringResource(R.string.message_placeholder)) },
+                placeholder = {
+                    Text(
+                        if (context.isGroup) stringResource(R.string.message_placeholder) else stringResource(R.string.dm_message_to, context.peer.handle),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
                 isError = tooLong,
                 maxLines = 6,
-                shape = RoundedCornerShape(24.dp),
+                shape = Corners.xl,
                 modifier = Modifier.weight(1f),
             )
             if (text.isBlank() && editing == null && attached == null) {
