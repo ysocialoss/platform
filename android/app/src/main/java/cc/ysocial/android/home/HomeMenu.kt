@@ -61,7 +61,7 @@ import kotlinx.coroutines.launch
 /** The web's header menu: the same entries in the same order. Pages the app doesn't have open in the browser. */
 enum class HomeMenuItem(@StringRes val label: Int, @DrawableRes val icon: Int, private val path: String?) {
     WhatsNew(R.string.menu_whats_new, LucideR.drawable.lucide_ic_megaphone, null),
-    Events(R.string.menu_events, LucideR.drawable.lucide_ic_trophy, null),
+    Events(R.string.menu_events, LucideR.drawable.lucide_ic_trophy, "/events"),
     /** Only in December. */
     Advent(R.string.advent_calendar, LucideR.drawable.lucide_ic_gift, null),
     Report(R.string.menu_report, LucideR.drawable.lucide_ic_flag, "/report"),
