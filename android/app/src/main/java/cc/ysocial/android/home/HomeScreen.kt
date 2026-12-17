@@ -232,7 +232,7 @@ fun FeedList(
                 item(key = "header") {
                     Column(Modifier.fillMaxWidth().heightIn(min = 1.dp)) {
                         if (composer != null) {
-                            Box(Modifier.padding(horizontal = 16.dp).onSizeChanged { composerHeight = it.height }) { composer() }
+                            Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp).onSizeChanged { composerHeight = it.height }) { composer() }
                             Spacer(Modifier.height(24.dp))
                         }
                         header()
