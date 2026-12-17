@@ -758,7 +758,6 @@ private fun AuthGate(
                             api = posts,
                             focusReply = entry.startsWith("r:"),
                             composers = composers,
-                            avatarUrl = account?.avatarUrl,
                             onBack = {
                                 // Its unsent replies go with it, unless the same post is still open further down.
                                 val threadId = entry.removePrefix("r:")

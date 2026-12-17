@@ -58,6 +58,9 @@ fun FeedComposer(
     onClearPostError: () -> Unit,
     onPublish: (OutgoingPost) -> Unit,
     modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    requestFocus: Boolean = false,
+    onFocusRequested: () -> Unit = {},
 ) {
     val tools = rememberComposerTools(controller)
     val focus = remember { FocusRequester() }
@@ -68,6 +71,12 @@ fun FeedComposer(
     LaunchedEffect(controller) {
         controller.loadDrafts()
         controller.loadVoiceChats()
+    }
+    LaunchedEffect(requestFocus) {
+        if (requestFocus) {
+            focus.requestFocus()
+            onFocusRequested()
+        }
     }
     BackHandler(enabled = focused) { focusManager.clearFocus() }
 
@@ -106,7 +115,7 @@ fun FeedComposer(
             ComposerTextField(
                 controller = controller,
                 enabled = controller.voice !is ComposerVoice.Recording,
-                placeholder = null,
+                placeholder = placeholder,
                 onChange = { if (postError != null) onClearPostError() },
                 focus = focus,
                 modifier = Modifier
