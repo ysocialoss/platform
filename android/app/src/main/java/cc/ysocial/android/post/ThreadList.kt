@@ -1,5 +1,6 @@
 package cc.ysocial.android.post
 
+import java.text.NumberFormat
 import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -122,13 +123,27 @@ internal fun ThreadList(
             FocusedPost(post, connectFromPrev = ancestors.isNotEmpty())
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
+        item(key = "replies") {
+            Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.Bottom) {
+                Text(stringResource(R.string.post_replies_heading), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                if (replies.isNotEmpty()) {
+                    Text(
+                        NumberFormat.getIntegerInstance().format(replies.size) + if (truncated) "+" else "",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+            }
+        }
         if (replies.isEmpty()) {
             item(key = "none") {
+                val canReply = LocalPostInteractions.current?.canReply == true
                 Text(
-                    stringResource(R.string.post_no_replies),
+                    stringResource(if (canReply) R.string.post_no_replies_start else R.string.post_no_replies),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(32.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
                 )
             }
         }

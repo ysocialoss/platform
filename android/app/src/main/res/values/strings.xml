@@ -230,6 +230,8 @@
     <string name="post_load_failed">Couldn\'t load this post (%1$s).</string>
     <string name="post_thread_truncated">Some replies aren\'t shown. Open a reply to see more.</string>
     <string name="post_no_replies">No replies yet.</string>
+    <string name="post_no_replies_start">No replies yet. Start the conversation.</string>
+    <string name="post_replies_heading">Replies</string>
     <plurals name="post_continue_thread">
         <item quantity="one">Continue thread (%1$d reply)</item>
         <item quantity="other">Continue thread (%1$d replies)</item>
