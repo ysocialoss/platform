@@ -85,7 +85,13 @@ internal const val GITHUB_URL = "https://github.com/ysocialoss"
 internal fun waveHeights(count: Int, seed: Float = 0.9f) = List(count) { 30 + (abs(sin(it * seed)) * 70).roundToInt() }
 
 @Composable
-fun FlipChoice(modifier: Modifier = Modifier, track: Color = Color.Black.copy(alpha = 0.1f), on: Color = Color.White, onText: Color = Color.Unspecified) {
+fun FlipChoice(
+    modifier: Modifier = Modifier,
+    track: Color = Color.Black.copy(alpha = 0.1f),
+    on: Color = Color.White,
+    onText: Color = Color.Unspecified,
+    offText: Color = Color.Unspecified,
+) {
     var selected by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -103,7 +109,7 @@ fun FlipChoice(modifier: Modifier = Modifier, track: Color = Color.Black.copy(al
                 stringResource(label),
                 modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(background).padding(9.dp),
                 style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 15.sp),
-                color = if (index == selected && onText != Color.Unspecified) onText else Color.Unspecified,
+                color = if (index == selected) onText else offText,
                 textAlign = TextAlign.Center,
             )
         }
@@ -158,7 +164,7 @@ fun Stepper(modifier: Modifier = Modifier) {
     val steps = remember {
         listOf(
             Step(R.string.landing_step_yours, R.string.landing_step_yours_text) {
-                FlipChoice(Modifier.padding(top = 16.dp), track = Color(0xFFEEF0EE), on = Sticker.Brand, onText = Sticker.Forest)
+                FlipChoice(Modifier.padding(top = 16.dp), track = Color(0xFFEEF0EE), on = Sticker.Brand, onText = Sticker.Forest, offText = Sticker.Ink)
             },
             Step(R.string.landing_step_talk, R.string.landing_step_talk_text) {
                 Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
