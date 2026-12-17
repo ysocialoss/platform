@@ -1,5 +1,6 @@
 package cc.ysocial.android.profile.edit
 
+import cc.ysocial.android.ui.components.DelayedProgress
 import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import cc.ysocial.android.ui.components.OutlinedButton
@@ -115,7 +115,7 @@ internal fun PaintPicker(api: PaintsApi, name: String, selected: Paint?, onSaved
                 ErrorText(errorMessage(failure))
                 OutlinedButton(onClick = { attempt++ }) { Text(stringResource(R.string.try_again)) }
             }
-            else -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            else -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { DelayedProgress() }
         }
     }
 }

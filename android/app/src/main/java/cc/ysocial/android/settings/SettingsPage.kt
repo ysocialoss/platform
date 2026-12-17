@@ -1,5 +1,6 @@
 package cc.ysocial.android.settings
 
+import cc.ysocial.android.ui.components.DelayedProgress
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -33,7 +34,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Switch
 import cc.ysocial.android.ui.components.TextButton
@@ -148,7 +148,7 @@ internal fun SettingsError(message: String, onRetry: (() -> Unit)? = null) {
 
 @Composable
 internal fun SettingsLoading() {
-    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { DelayedProgress() }
 }
 
 /** Asks before something that can't be undone, or not easily. */

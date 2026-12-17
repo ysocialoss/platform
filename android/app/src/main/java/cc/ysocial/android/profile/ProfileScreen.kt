@@ -1,5 +1,6 @@
 package cc.ysocial.android.profile
 
+import cc.ysocial.android.ui.components.DelayedProgress
 import cc.ysocial.android.ui.components.ActionMenuItem
 import cc.ysocial.android.ui.components.ActionMenuSheet
 import cc.ysocial.android.share.copyLink
@@ -304,7 +305,7 @@ fun ProfileScreen(
         when {
             loading -> item(key = "loading") {
                 Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+                    DelayedProgress()
                 }
             }
             errorMessage != null -> item(key = "error") {

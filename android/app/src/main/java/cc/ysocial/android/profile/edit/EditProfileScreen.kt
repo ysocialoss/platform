@@ -1,5 +1,6 @@
 package cc.ysocial.android.profile.edit
 
+import cc.ysocial.android.ui.components.DelayedProgress
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import cc.ysocial.android.ui.components.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import cc.ysocial.android.ui.components.OutlinedButton
@@ -81,7 +81,7 @@ private fun ProfileLoading(edited: EditedProfile) {
         ErrorText("${stringResource(R.string.profile_load_failed)} (${failure.traceCode})")
         OutlinedButton(onClick = { edited.attempt++ }) { Text(stringResource(R.string.try_again)) }
     } else {
-        Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { DelayedProgress() }
     }
 }
 

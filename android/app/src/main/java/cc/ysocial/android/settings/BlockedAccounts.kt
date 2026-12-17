@@ -1,5 +1,6 @@
 package cc.ysocial.android.settings
 
+import cc.ysocial.android.ui.components.DelayedProgress
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import cc.ysocial.android.ui.components.OutlinedButton
@@ -76,7 +76,7 @@ internal fun BlockedAccounts(relations: RelationsController) {
         )
         when {
             loaded == null && failure == null -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+                DelayedProgress()
             }
             loaded == null -> Column(
                 Modifier.fillMaxWidth().padding(16.dp),

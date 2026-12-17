@@ -1,5 +1,6 @@
 package cc.ysocial.android.activity
 
+import cc.ysocial.android.ui.components.DelayedProgress
 import cc.ysocial.android.ui.components.PullToRefresh
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -22,7 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import cc.ysocial.android.ui.components.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -301,7 +301,7 @@ private fun KindBadge(kind: NotificationKind, modifier: Modifier = Modifier) {
 
 @Composable
 private fun Loading() {
-    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { DelayedProgress() }
 }
 
 @Composable

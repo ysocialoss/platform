@@ -1,5 +1,6 @@
 package cc.ysocial.android.home
 
+import cc.ysocial.android.ui.components.DelayedProgress
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.expandVertically
 import cc.ysocial.android.ui.components.PullToRefresh
@@ -249,7 +250,7 @@ fun FeedList(
                     between?.invoke(index)
                 }
                 when {
-                    loading -> item(key = "loading") { FeedStatus { CircularProgressIndicator() } }
+                    loading -> item(key = "loading") { FeedStatus { DelayedProgress() } }
                     errorMessage != null -> item(key = "error") { FeedError(errorMessage, onRetry) }
                     feed.isEmpty() -> item(key = "empty") {
                         FeedStatus {

@@ -1,5 +1,6 @@
 package cc.ysocial.android.changelog
 
+import cc.ysocial.android.ui.components.DelayedProgress
 import cc.ysocial.android.ui.components.predictiveBack
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -97,7 +97,7 @@ private fun ChangelogScreen(load: suspend () -> ChangelogPage, onBack: () -> Uni
             val loaded = page
             when {
                 loaded == null && error != null -> Failed(error!!, onRetry = { attempt++ })
-                loaded == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                loaded == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { DelayedProgress() }
                 loaded.releases.isEmpty() -> Message(stringResource(R.string.changelog_empty))
                 else -> LazyColumn(
                     state = list,
