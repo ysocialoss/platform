@@ -84,19 +84,3 @@ fun SkeletonRow(modifier: Modifier = Modifier, avatar: Dp = 48.dp, circle: Boole
         }
     }
 }
-
-@Composable
-fun SkeletonBubbles(modifier: Modifier = Modifier) {
-    val widths = listOf(180.dp to false, 120.dp to false, 220.dp to true, 90.dp to true, 160.dp to false, 200.dp to true, 140.dp to false)
-    Skeleton(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-        widths.forEach { (width, mine) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
-                if (!mine) {
-                    Box(Modifier.size(28.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape))
-                    Spacer(Modifier.width(8.dp))
-                }
-                Bone(width, 36.dp, shape = RoundedCornerShape(18.dp))
-            }
-        }
-    }
-}

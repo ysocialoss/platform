@@ -1,6 +1,7 @@
 package cc.ysocial.android.dm
 
 import cc.ysocial.android.ui.components.AppTextField
+import cc.ysocial.android.ui.components.SkeletonRow
 import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import cc.ysocial.android.ui.components.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
@@ -125,7 +125,7 @@ internal fun NewChatSheet(
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (result) {
                     PeopleResult.Idle -> Hint(stringResource(if (adding) R.string.dm_add_hint else R.string.dm_new_hint))
-                    PeopleResult.Loading -> CircularProgressIndicator(Modifier.align(Alignment.TopCenter).padding(top = 32.dp).size(24.dp), strokeWidth = 2.dp)
+                    PeopleResult.Loading -> Column { repeat(4) { SkeletonRow(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), avatar = 40.dp) } }
                     is PeopleResult.Failed -> Hint(errorMessage(result.error), failed = true)
                     is PeopleResult.Found -> {
                         val people = result.people.filter { it.id !in excluded }

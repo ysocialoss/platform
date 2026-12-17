@@ -1,5 +1,7 @@
 package cc.ysocial.android.dm
 
+import cc.ysocial.android.ui.components.Bone
+import cc.ysocial.android.ui.components.Skeleton
 import cc.ysocial.android.ui.theme.Corners
 import android.media.MediaPlayer
 import android.text.format.Formatter
@@ -107,7 +109,7 @@ private fun PhotoView(file: MessageFile, media: MessageMedia) {
     ) {
         val loaded = bytes
         when {
-            loaded == null -> CircularProgressIndicator(Modifier.size(24.dp))
+            loaded == null -> Skeleton(Modifier.fillMaxSize()) { Bone(height = 0.dp, modifier = Modifier.fillMaxSize(), shape = RoundedCornerShape(0.dp)) }
             loaded.isEmpty() -> Text(stringResource(R.string.dm_file_unavailable), style = MaterialTheme.typography.bodySmall)
             else -> AsyncImage(
                 model = loaded,

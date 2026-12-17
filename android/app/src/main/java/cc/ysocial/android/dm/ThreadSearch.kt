@@ -1,6 +1,7 @@
 package cc.ysocial.android.dm
 
 import cc.ysocial.android.ui.components.caretBrush
+import cc.ysocial.android.ui.components.SkeletonRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -21,7 +22,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -198,12 +198,17 @@ internal fun ThreadSearchResults(search: ThreadSearch, context: ConversationCont
     val hits = search.hits
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        if (hits.isEmpty() && search.loading && search.error == null) {
+            Column(Modifier.padding(vertical = 8.dp)) {
+                repeat(4) { SkeletonRow(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), avatar = 36.dp) }
+            }
+            return@Box
+        }
         if (hits.isEmpty()) {
             Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
                 val error = search.error
                 when {
                     error != null -> Text(error, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.error)
-                    search.loading -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     else -> Text(stringResource(R.string.dm_search_empty), textAlign = TextAlign.Center, color = muted)
                 }
             }
