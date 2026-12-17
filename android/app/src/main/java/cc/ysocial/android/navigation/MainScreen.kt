@@ -98,7 +98,7 @@ fun MainScreen(
     onStatusClick: (() -> Unit)? = null,
     onSavedPosts: () -> Unit = {},
     onBlockedAccounts: () -> Unit = {},
-    guestContent: (@Composable (onMenuClick: () -> Unit) -> Unit)? = null,
+    guestContent: (@Composable () -> Unit)? = null,
 ) {
     // A hidden tab that was opened comes after the others, where the button for them is.
     var opened by rememberSaveable { mutableStateOf<BottomNavTab?>(null) }
@@ -141,6 +141,7 @@ fun MainScreen(
     HomeMenuDrawer(
         state = menu,
         onSelect = onMenuItem,
+        enabled = guestContent == null,
         account = { close ->
             AccountMenu(
                 account = account,
@@ -159,7 +160,7 @@ fun MainScreen(
         Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Box(modifier = Modifier.fillMaxSize()) {
                 if (guestContent != null) {
-                    guestContent { scope.launch { menu.open() } }
+                    guestContent()
                 } else {
                 // Content runs to the bottom of the screen behind the floating bar; scrolling screens add
                 // LocalFloatingNavPadding at their end so nothing stays hidden under it.

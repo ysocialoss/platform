@@ -66,8 +66,13 @@ fun HomeMenuDrawer(
     state: DrawerState,
     onSelect: (HomeMenuItem) -> Unit,
     account: @Composable ColumnScope.(close: () -> Unit) -> Unit = {},
+    enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
+    if (!enabled) {
+        content()
+        return
+    }
     val scope = rememberCoroutineScope()
     val close: () -> Unit = { scope.launch { state.close() } }
     val density = LocalDensity.current

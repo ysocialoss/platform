@@ -38,7 +38,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -109,8 +108,6 @@ fun GuestLanding(
     active: Boolean,
     onJoin: () -> Unit,
     onLogIn: () -> Unit,
-    onMenuClick: () -> Unit,
-    onSearchClick: () -> Unit,
 ) {
     val listState = rememberLazyListState()
     val density = LocalDensity.current
@@ -159,7 +156,7 @@ fun GuestLanding(
                 },
             )
         }
-        LandingHeader(scrolled, onMenuClick, onSearchClick, onLogIn, Modifier.align(Alignment.TopCenter))
+        LandingHeader(scrolled, onLogIn, Modifier.align(Alignment.TopCenter))
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
@@ -177,7 +174,7 @@ fun GuestLanding(
 }
 
 @Composable
-private fun LandingHeader(scrolled: Boolean, onMenu: () -> Unit, onSearch: () -> Unit, onLogIn: () -> Unit, modifier: Modifier = Modifier) {
+private fun LandingHeader(scrolled: Boolean, onLogIn: () -> Unit, modifier: Modifier = Modifier) {
     val background by animateColorAsState(
         if (scrolled) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.background.copy(alpha = 0f),
         tween(300),
@@ -190,12 +187,9 @@ private fun LandingHeader(scrolled: Boolean, onMenu: () -> Unit, onSearch: () ->
             .background(background)
             .statusBarsPadding()
             .height(height)
-            .padding(start = 4.dp, end = 16.dp),
+            .padding(start = 20.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onMenu) {
-            Icon(painterResource(LucideR.drawable.lucide_ic_menu), stringResource(R.string.menu), Modifier.size(22.dp))
-        }
         Image(
             painterResource(R.drawable.wordmark),
             contentDescription = stringResource(R.string.app_name),
@@ -203,9 +197,6 @@ private fun LandingHeader(scrolled: Boolean, onMenu: () -> Unit, onSearch: () ->
             modifier = Modifier.height(30.dp),
         )
         Spacer(Modifier.weight(1f))
-        IconButton(onClick = onSearch) {
-            Icon(painterResource(LucideR.drawable.lucide_ic_search), stringResource(R.string.search), Modifier.size(22.dp))
-        }
         StickerButton(stringResource(R.string.landing_log_in), onLogIn, compact = true, rotation = 0f)
     }
 }

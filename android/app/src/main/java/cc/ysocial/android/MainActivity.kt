@@ -590,15 +590,13 @@ private fun AuthGate(
                 onSavedPosts = { if (interactions.canReply) savedOpen = true else interactions.promptForAccess() },
                 onBlockedAccounts = { blockedOpen = true },
                 guestContent = if (state is AuthState.SignedOut) {
-                    { onMenuClick ->
+                    {
                         GuestLanding(
                             feeds = homeFeeds,
                             trending = trending,
                             active = tabsVisible,
                             onJoin = { session.signIn(context) },
                             onLogIn = { session.signIn(context) },
-                            onMenuClick = onMenuClick,
-                            onSearchClick = { searchOpen = true },
                         )
                     }
                 } else {
@@ -710,7 +708,7 @@ private fun AuthGate(
                 )
             }
             CompositionLocalProvider(LocalFeedPlace provides FeedPlace(FeedSurface.Search, active = postStack.isEmpty())) {
-                SearchOverlay(visible = searchOpen, api = search, recent = recentSearches, onClose = { searchOpen = false })
+                SearchOverlay(visible = searchOpen && active != null, api = search, recent = recentSearches, onClose = { searchOpen = false })
             }
             // Keyed by position, so each stacked view keeps its own scroll and loaded thread.
             postStack.forEachIndexed { index, entry ->
