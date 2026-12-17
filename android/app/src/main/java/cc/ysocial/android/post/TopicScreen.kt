@@ -1,7 +1,7 @@
 package cc.ysocial.android.post
 
+import cc.ysocial.android.ui.components.predictiveBack
 import cc.ysocial.android.ui.components.PullToRefresh
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,7 +54,6 @@ import com.composables.icons.lucide.R as LucideR
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TopicScreen(topic: String, feed: FeedApi, onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
     val menu = LocalPostMenu.current
     var loaded by remember { mutableStateOf<List<Post>>(emptyList()) }
     var nextCursor by remember { mutableStateOf<String?>(null) }
@@ -105,7 +104,7 @@ fun TopicScreen(topic: String, feed: FeedApi, onBack: () -> Unit) {
         if (nearEnd && request == null) nextCursor?.let { request = it }
     }
 
-    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.predictiveBack(onBack = onBack).fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {

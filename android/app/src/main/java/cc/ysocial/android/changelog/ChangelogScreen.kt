@@ -1,6 +1,6 @@
 package cc.ysocial.android.changelog
 
-import androidx.activity.compose.BackHandler
+import cc.ysocial.android.ui.components.predictiveBack
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -62,7 +62,6 @@ fun ChangelogOverlay(visible: Boolean, load: suspend () -> ChangelogPage, onClos
 
 @Composable
 private fun ChangelogScreen(load: suspend () -> ChangelogPage, onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
     var attempt by remember { mutableIntStateOf(0) }
     var page by remember { mutableStateOf<ChangelogPage?>(null) }
     var error by remember { mutableStateOf<ApiError?>(null) }
@@ -75,7 +74,7 @@ private fun ChangelogScreen(load: suspend () -> ChangelogPage, onBack: () -> Uni
         }
     }
     val list = rememberLazyListState()
-    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.predictiveBack(onBack = onBack).fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,

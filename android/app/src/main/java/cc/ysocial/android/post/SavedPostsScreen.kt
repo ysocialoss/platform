@@ -1,6 +1,6 @@
 package cc.ysocial.android.post
 
-import androidx.activity.compose.BackHandler
+import cc.ysocial.android.ui.components.PredictiveBackPage
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -59,14 +59,13 @@ import cc.ysocial.android.navigation.LocalFloatingNavPadding
 @Composable
 fun SavedPostsOverlay(visible: Boolean, api: PostsApi, onClose: () -> Unit) {
     AnimatedVisibility(visible = visible, enter = slideInHorizontally { -it }, exit = slideOutHorizontally { -it }) {
-        SavedPostsScreen(api = api, onBack = onClose)
+        PredictiveBackPage(onBack = onClose) { SavedPostsScreen(api = api, onBack = onClose) }
     }
 }
 
 /** Last saved first. Without [onBack] it's a tab of its own. A post leaves the list as soon as it's unsaved or deleted, or its author blocked. */
 @Composable
 internal fun SavedPostsScreen(api: PostsApi, onBack: (() -> Unit)?) {
-    if (onBack != null) BackHandler(onBack = onBack)
     val menu = LocalPostMenu.current
     val loaded = remember { mutableStateListOf<Post>() }
     var nextCursor by remember { mutableStateOf<String?>(null) }

@@ -1,5 +1,6 @@
 package cc.ysocial.android.search
 
+import cc.ysocial.android.ui.components.PredictiveBackPage
 import cc.ysocial.android.navigation.LocalSearchFocus
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.text.BasicTextField
@@ -9,7 +10,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
 import cc.ysocial.android.ui.theme.Corners
-import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -87,7 +87,7 @@ enum class SearchTab(@StringRes val label: Int) {
 @Composable
 fun SearchOverlay(visible: Boolean, api: SearchApi, recent: RecentSearches, onClose: () -> Unit) {
     AnimatedVisibility(visible = visible, enter = slideInHorizontally { it }, exit = slideOutHorizontally { it }) {
-        SearchScreen(api = api, recent = recent, onBack = onClose)
+        PredictiveBackPage(onBack = onClose) { SearchScreen(api = api, recent = recent, onBack = onClose) }
     }
 }
 
@@ -97,7 +97,6 @@ fun SearchOverlay(visible: Boolean, api: SearchApi, recent: RecentSearches, onCl
  */
 @Composable
 internal fun SearchScreen(api: SearchApi, recent: RecentSearches, onBack: (() -> Unit)?) {
-    if (onBack != null) BackHandler(onBack = onBack)
     var field by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
     var query by rememberSaveable { mutableStateOf("") }
     var chosenTab by rememberSaveable { mutableStateOf(SearchTab.All) }

@@ -1,11 +1,11 @@
 package cc.ysocial.android.profile
 
+import cc.ysocial.android.ui.components.predictiveBack
 import cc.ysocial.android.ui.components.ActionMenuSheet
 import cc.ysocial.android.ui.components.ActionMenuItem
 import cc.ysocial.android.post.LoginPromptKind
 import cc.ysocial.android.share.LocalShare
 import cc.ysocial.android.share.ShareTarget
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -73,7 +73,6 @@ fun UserProfileScreen(
     /** Opens the chat with them; null when the viewer has no Messages. */
     onMessage: ((String) -> Unit)? = null,
 ) {
-    BackHandler(onBack = onBack)
     val key = handle.lowercase()
     var attempt by remember { mutableIntStateOf(0) }
     var page by remember(key) { mutableStateOf(cache[key]) }
@@ -177,7 +176,7 @@ fun UserProfileScreen(
     val person = profile?.let { PostAuthor(it.displayName, it.handle, it.avatarUrl, it.id, it.paint, it.eveStar) }
     val canBlock = person != null && relations?.canRelateTo(person) == true
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(modifier = Modifier.predictiveBack(onBack = onBack).fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         CompositionLocalProvider(LocalShownProfile provides (profile?.handle ?: handle)) {
             ProfileScreen(
                 modifier = Modifier.statusBarsPadding().navigationBarsPadding(),

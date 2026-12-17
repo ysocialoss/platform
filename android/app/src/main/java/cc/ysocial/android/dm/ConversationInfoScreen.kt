@@ -1,9 +1,9 @@
 package cc.ysocial.android.dm
 
+import cc.ysocial.android.ui.components.predictiveBack
 import cc.ysocial.android.ui.components.ActionMenuSheet
 import cc.ysocial.android.ui.components.ActionMenuItem
 import cc.ysocial.android.ui.theme.Corners
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -59,14 +59,13 @@ private const val GROUP_LIMIT = 10
 /** Who's in the conversation, their security codes, and what the viewer can change. */
 @Composable
 fun ConversationInfoScreen(thread: ThreadController, context: ConversationContext, dm: DmController, onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
     val owner = context.isGroup && context.self.role == "owner" && context.self.status == "accepted"
     var renaming by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     var memberMenu by remember { mutableStateOf<String?>(null) }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(modifier = Modifier.predictiveBack(onBack = onBack).fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(painterResource(LucideR.drawable.lucide_ic_arrow_left), stringResource(R.string.back)) }

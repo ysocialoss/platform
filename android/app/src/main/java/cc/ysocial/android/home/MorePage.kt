@@ -1,6 +1,6 @@
 package cc.ysocial.android.home
 
-import androidx.activity.compose.BackHandler
+import cc.ysocial.android.ui.components.PredictiveBackPage
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
@@ -40,9 +40,10 @@ import cc.ysocial.android.ui.theme.Corners
 @Composable
 fun MoreOverlay(visible: Boolean, onSelect: (HomeMenuItem) -> Unit, onClose: () -> Unit) {
     AnimatedVisibility(visible = visible, enter = slideInHorizontally { -it }, exit = slideOutHorizontally { -it }) {
-        BackHandler(onBack = onClose)
-        SettingsPage(title = stringResource(R.string.menu_more), onBack = onClose) {
-            MoreContent(onSelect)
+        PredictiveBackPage(onBack = onClose) {
+            SettingsPage(title = stringResource(R.string.menu_more), onBack = onClose) {
+                MoreContent(onSelect)
+            }
         }
     }
 }

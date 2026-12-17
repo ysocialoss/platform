@@ -1,8 +1,8 @@
 package cc.ysocial.android.dm
 
+import cc.ysocial.android.ui.components.predictiveBack
 import cc.ysocial.android.ui.components.ActionMenuSheet
 import cc.ysocial.android.ui.components.ActionMenuItem
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -181,7 +181,6 @@ fun ResetIdentitySection(dm: DmController) {
 /** Messages settings: preferences, this account's chat devices, the recovery key, the security code. */
 @Composable
 fun DmSettingsScreen(dm: DmController, ready: DeviceState.Ready, onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
     val saveRecovery = rememberRecoverySaver(dm)
     val preferences = dm.preferences
     var renaming by remember { mutableStateOf<DirectoryDevice?>(null) }
@@ -189,7 +188,7 @@ fun DmSettingsScreen(dm: DmController, ready: DeviceState.Ready, onBack: () -> U
     var menuFor by remember { mutableStateOf<String?>(null) }
     var approving by remember { mutableStateOf<cc.ysocial.shared.dm.ApprovalRequest?>(null) }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(modifier = Modifier.predictiveBack(onBack = onBack).fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(painterResource(LucideR.drawable.lucide_ic_arrow_left), stringResource(R.string.back)) }
