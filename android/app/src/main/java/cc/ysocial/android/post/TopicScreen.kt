@@ -1,5 +1,6 @@
 package cc.ysocial.android.post
 
+import cc.ysocial.android.ui.components.PullToRefresh
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,7 +27,6 @@ import androidx.compose.material3.MaterialTheme
 import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -112,7 +112,7 @@ fun TopicScreen(topic: String, feed: FeedApi, onBack: () -> Unit) {
                     Icon(painterResource(LucideR.drawable.lucide_ic_arrow_left), stringResource(R.string.back))
                 }
             }
-            PullToRefreshBox(
+            PullToRefresh(
                 isRefreshing = refreshing,
                 onRefresh = {
                     refreshing = true

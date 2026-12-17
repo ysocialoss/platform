@@ -1,5 +1,6 @@
 package cc.ysocial.android.post
 
+import cc.ysocial.android.ui.components.PullToRefresh
 import androidx.compose.foundation.layout.offset
 import cc.ysocial.android.relations.FollowBadge
 import cc.ysocial.android.post.composer.PostComposers
@@ -33,7 +34,6 @@ import androidx.compose.material3.MaterialTheme
 import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -220,7 +220,7 @@ fun PostScreen(
                             composing = true
                         },
                     ) {
-                PullToRefreshBox(
+                PullToRefresh(
                     isRefreshing = refreshing,
                     onRefresh = {
                         refreshing = true

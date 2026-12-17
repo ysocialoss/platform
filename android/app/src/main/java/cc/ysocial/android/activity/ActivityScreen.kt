@@ -1,5 +1,6 @@
 package cc.ysocial.android.activity
 
+import cc.ysocial.android.ui.components.PullToRefresh
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,7 +29,6 @@ import androidx.compose.material3.MaterialTheme
 import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Text
 import cc.ysocial.android.ui.components.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -125,7 +125,7 @@ fun ActivityScreen(
         controller.actionError?.let { ErrorText(it, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) }
         val list = rememberLazyListState()
         if (active) MarkVisibleAsRead(controller, list)
-        PullToRefreshBox(
+        PullToRefresh(
             isRefreshing = controller.refreshing,
             onRefresh = { controller.refresh(pulled = true) },
             modifier = Modifier.fillMaxSize(),

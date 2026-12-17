@@ -1,5 +1,6 @@
 package cc.ysocial.android.home
 
+import cc.ysocial.android.ui.components.PullToRefresh
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.Spacer
@@ -40,9 +41,6 @@ import androidx.compose.material3.MaterialTheme
 import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -208,20 +206,12 @@ fun FeedList(
     LaunchedEffect(nearEnd, canLoadMore, feed.size) {
         if (nearEnd && canLoadMore && loadMoreError == null) onLoadMore()
     }
-    val pullState = rememberPullToRefreshState()
     Box(Modifier.fillMaxSize()) {
-        PullToRefreshBox(
+        PullToRefresh(
             isRefreshing = refreshing,
             onRefresh = onRefresh,
-            state = pullState,
             modifier = Modifier.fillMaxSize(),
-            indicator = {
-                PullToRefreshDefaults.Indicator(
-                    state = pullState,
-                    isRefreshing = refreshing,
-                    modifier = Modifier.align(Alignment.TopCenter).padding(top = top),
-                )
-            },
+            indicatorTop = top,
         ) {
             LazyColumn(
                 state = listState,
