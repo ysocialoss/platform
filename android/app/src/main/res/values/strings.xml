@@ -769,6 +769,10 @@
     </plurals>
 
     <!-- Home menu -->
+    <string name="menu_more">More</string>
+    <string name="menu_help">Help</string>
+    <string name="menu_legal">Legal</string>
+    <string name="menu_version">ysocial for Android %1$s</string>
     <string name="menu_whats_new">What\'s new</string>
     <string name="menu_events">Events</string>
     <string name="menu_report">Report</string>

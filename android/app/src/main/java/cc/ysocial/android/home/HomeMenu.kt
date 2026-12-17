@@ -39,7 +39,6 @@ import com.composables.icons.lucide.R as LucideR
 import kotlinx.coroutines.launch
 import cc.ysocial.android.celebrations.LocalCelebrations
 import cc.ysocial.android.celebrations.Wordmark
-import cc.ysocial.android.advent.LocalAdvent
 
 /** The web's header menu: the same entries in the same order. Pages the app doesn't have open in the browser. */
 enum class HomeMenuItem(@StringRes val label: Int, @DrawableRes val icon: Int, private val path: String?) {
@@ -64,7 +63,7 @@ enum class HomeMenuItem(@StringRes val label: Int, @DrawableRes val icon: Int, p
 @Composable
 fun HomeMenuDrawer(
     state: DrawerState,
-    onSelect: (HomeMenuItem) -> Unit,
+    onMore: () -> Unit,
     account: @Composable ColumnScope.(close: () -> Unit) -> Unit = {},
     enabled: Boolean = true,
     content: @Composable () -> Unit,
@@ -95,12 +94,9 @@ fun HomeMenuDrawer(
                         Modifier.padding(start = 16.dp, top = 16.dp, bottom = 16.dp),
                     )
                     account(close)
-                    val advent = LocalAdvent.current?.available == true
-                    HomeMenuItem.entries.filter { it != HomeMenuItem.Advent || advent }.forEach { item ->
-                        MenuDrawerItem(stringResource(item.label), item.icon) {
-                            close()
-                            onSelect(item)
-                        }
+                    MenuDrawerItem(stringResource(R.string.menu_more), LucideR.drawable.lucide_ic_circle_ellipsis) {
+                        close()
+                        onMore()
                     }
                 }
             }

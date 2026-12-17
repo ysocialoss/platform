@@ -34,6 +34,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.tooling.preview.Preview
 import com.composables.icons.lucide.R as LucideR
 import cc.ysocial.android.home.HomeMenuDrawer
+import cc.ysocial.android.home.MoreOverlay
 import cc.ysocial.android.home.HomeMenuItem
 import cc.ysocial.android.home.HomeScreen
 import cc.ysocial.android.profile.ProfileScreen
@@ -109,6 +110,7 @@ fun MainScreen(
     var hiddenOpen by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var moreOpen by rememberSaveable { mutableStateOf(false) }
     val newPostShown = remember { mutableStateMapOf<BottomNavTab, Boolean>() }
     val menu = rememberDrawerState(DrawerValue.Closed)
     val navScroll = rememberFloatingNavScrollState()
@@ -140,7 +142,7 @@ fun MainScreen(
 
     HomeMenuDrawer(
         state = menu,
-        onSelect = onMenuItem,
+        onMore = { moreOpen = true },
         enabled = guestContent == null,
         account = { close ->
             AccountMenu(
@@ -251,6 +253,7 @@ fun MainScreen(
                     )
                 }
                 }
+                MoreOverlay(visible = moreOpen && guestContent == null, onSelect = onMenuItem, onClose = { moreOpen = false })
                 // Settings covers the whole app, nav bar included.
                 SettingsOverlay(
                     visible = settingsOpen,
