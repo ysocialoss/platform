@@ -741,13 +741,13 @@ private fun AuthGate(
                         TopicScreen(
                             topic = entry.removePrefix("t:"),
                             feed = feed,
-                            onBack = { postStack.removeAt(postStack.lastIndex) },
+                            onBack = { if (postStack.size == index + 1) postStack.removeAt(index) },
                         )
                     } else if (index == postStack.lastIndex && entry.startsWith("u:")) {
                         UserProfileScreen(
                             handle = entry.removePrefix("u:"),
                             api = profiles,
-                            onBack = { postStack.removeAt(postStack.lastIndex) },
+                            onBack = { if (postStack.size == index + 1) postStack.removeAt(index) },
                             viewerHandle = account?.handle,
                             cache = profileCache,
                             onMessage = if (dmAllowed) messagePerson else null,
@@ -758,7 +758,8 @@ private fun AuthGate(
                             api = posts,
                             focusReply = entry.startsWith("r:"),
                             composers = composers,
-                            onBack = {
+                            onBack = back@{
+                                if (postStack.size != index + 1) return@back
                                 // Its unsent replies go with it, unless the same post is still open further down.
                                 val threadId = entry.removePrefix("r:")
                                 postStack.removeAt(postStack.lastIndex)
