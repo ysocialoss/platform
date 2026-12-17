@@ -1,5 +1,9 @@
 package cc.ysocial.android.post.menu
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.rotate
 import cc.ysocial.android.ui.theme.Corners
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -19,7 +23,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import cc.ysocial.android.ui.components.OutlinedButton
@@ -224,7 +227,13 @@ private fun LegalGroundField(value: LegalCategory?, enabled: Boolean, onChange: 
                 enabled = enabled,
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyMedium,
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = open) },
+                trailingIcon = {
+                    Icon(
+                        painterResource(LucideR.drawable.lucide_ic_chevron_down),
+                        null,
+                        Modifier.size(18.dp).rotate(if (open) 180f else 0f),
+                    )
+                },
                 shape = Corners.lg,
                 modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled),
             )

@@ -116,6 +116,7 @@ internal fun SearchFilterSheet(filters: SearchFilters, onChange: (SearchFilters)
                             selected = filters.oldestFirst == oldest,
                             onClick = { onChange(filters.copy(oldestFirst = oldest)) },
                             shape = SegmentedButtonDefaults.itemShape(index, 2),
+                            icon = {},
                         ) { Text(stringResource(label)) }
                     }
                 }
@@ -155,7 +156,7 @@ internal fun SearchFilterSheet(filters: SearchFilters, onChange: (SearchFilters)
                 ) { Text(stringResource(R.string.ok)) }
             },
             dismissButton = { TextButton(onClick = { picking = null }) { Text(stringResource(R.string.cancel)) } },
-        ) { DatePicker(state) }
+        ) { DatePicker(state, showModeToggle = false) }
     }
 }
 
