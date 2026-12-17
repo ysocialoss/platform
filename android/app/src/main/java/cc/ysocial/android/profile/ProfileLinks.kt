@@ -1,5 +1,7 @@
 package cc.ysocial.android.profile
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -59,7 +61,7 @@ internal fun ProfileLinks(profile: Profile, modifier: Modifier = Modifier) {
     if (github == null && profile.connections.isEmpty() && profile.domains.isEmpty()) return
     val context = LocalContext.current
     val text = MaterialTheme.colorScheme.onSurface
-    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(modifier.offset(x = (-6).dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         if (github != null) {
             LinkChip(github.login, stringResource(R.string.provider_github), { openInBrowser(context, "https://github.com/${github.login}") }) {
                 Icon(painterResource(LucideR.drawable.lucide_ic_github), null, Modifier.size(16.dp), tint = text)
@@ -88,26 +90,14 @@ internal fun ProfileLinks(profile: Profile, modifier: Modifier = Modifier) {
 
 @Composable
 private fun LinkChip(name: String, place: String, onClick: () -> Unit, icon: @Composable () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Row(
+    Box(
         Modifier
+            .size(32.dp)
             .clip(CircleShape)
-            .border(1.dp, colors.outlineVariant, CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = place }
-            .padding(horizontal = 10.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        icon()
-        Text(
-            name,
-            style = MaterialTheme.typography.labelMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 180.dp),
-        )
-    }
+            .semantics(mergeDescendants = true) { contentDescription = "$name, $place" },
+        contentAlignment = Alignment.Center,
+    ) { icon() }
 }
 
 /** The Twitch login of [profile] while they're live there; asked again every minute. */

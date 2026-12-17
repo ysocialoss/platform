@@ -283,7 +283,7 @@ fun ProfileScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(text = bio, style = MaterialTheme.typography.bodyMedium)
                     }
-                    if (details != null) ProfileLinks(details, Modifier.padding(top = 12.dp))
+                    if (details != null) ProfileLinks(details, Modifier.padding(top = 8.dp))
                     if (joined != null) {
                         Spacer(modifier = Modifier.height(16.dp))
                         JoinedLabel(joined = joined)
