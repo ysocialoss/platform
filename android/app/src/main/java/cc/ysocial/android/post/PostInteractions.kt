@@ -54,7 +54,7 @@ class PostInteractions(
     private val repostJobs = HashMap<String, Job>()
 
     /** Set when a signed-out viewer tried to act; the UI asks them to sign in. */
-    var signInPrompt by mutableStateOf(false)
+    var signInPrompt by mutableStateOf<LoginPrompt?>(null)
         private set
 
     /** Set when a waitlisted viewer tried to act; the UI explains they have to wait for approval. */
@@ -71,7 +71,7 @@ class PostInteractions(
         return if (base == loaded) current else loaded
     }
 
-    fun toggleLike(post: Post) = whenSignedIn {
+    fun toggleLike(post: Post) = whenSignedIn(LoginPromptKind.Like) {
         val before = state(post)
         val like = !before.liked
         update(post) { it.copy(liked = like, likes = (it.likes + if (like) 1 else -1).coerceAtLeast(0)) }
@@ -88,7 +88,7 @@ class PostInteractions(
         }
     }
 
-    fun toggleRepost(post: Post) = whenSignedIn {
+    fun toggleRepost(post: Post) = whenSignedIn(LoginPromptKind.Repost) {
         val before = state(post)
         val repost = !before.reposted
         update(post) { it.copy(reposted = repost, reposts = (it.reposts + if (repost) 1 else -1).coerceAtLeast(0)) }
@@ -116,7 +116,7 @@ class PostInteractions(
     }
 
     /** Votes for an option of the post's poll, or moves the vote there. A vote can't be taken back. */
-    fun vote(post: Post, option: Int) = whenSignedIn {
+    fun vote(post: Post, option: Int) = whenSignedIn(LoginPromptKind.Vote) {
         val loaded = post.attachments.poll ?: return@whenSignedIn
         val before = poll(post) ?: return@whenSignedIn
         if (before.selectedOption == option || !voting.add(post.id)) return@whenSignedIn
@@ -143,8 +143,8 @@ class PostInteractions(
     val signedOut: Boolean get() = !signedIn()
 
     /** Asks a signed-out viewer to sign in, or tells a waitlisted one to wait for approval. */
-    fun promptForAccess() {
-        if (signedIn()) approvalPrompt = true else signInPrompt = true
+    fun promptForAccess(kind: LoginPromptKind = LoginPromptKind.Post, name: String? = null) {
+        if (signedIn()) approvalPrompt = true else signInPrompt = LoginPrompt(kind, name)
     }
 
     fun clearReplyError() {
@@ -181,7 +181,7 @@ class PostInteractions(
      */
     fun sendReply(post: Post, outgoing: OutgoingPost, onFailed: (OutgoingPost) -> Boolean = { false }): String? {
         if (!canReply) {
-            promptForAccess()
+            promptForAccess(LoginPromptKind.Reply)
             return null
         }
         if (post.pending) return null
@@ -228,7 +228,7 @@ class PostInteractions(
      * it can take its place without a gap. If it fails, [postError] says why and [onFailed] gets it
      * back. Sending the same post again reuses the client id, so it's only posted once.
      */
-    fun sendPost(outgoing: OutgoingPost, onSent: (Post) -> Unit = {}, onFailed: (OutgoingPost) -> Unit = {}) = whenSignedIn {
+    fun sendPost(outgoing: OutgoingPost, onSent: (Post) -> Unit = {}, onFailed: (OutgoingPost) -> Unit = {}) = whenSignedIn(LoginPromptKind.Post) {
         val key = outgoing.input.copy(clientId = null).toString()
         val clientId = retryIds.getOrPut(key) { UUID.randomUUID().toString() }
         val pending = pendingPost(outgoing.input.content, clientId, parentId = null)
@@ -257,15 +257,15 @@ class PostInteractions(
     val replies: SharedFlow<Post> = _replies
 
     fun dismissSignInPrompt() {
-        signInPrompt = false
+        signInPrompt = null
     }
 
     fun dismissApprovalPrompt() {
         approvalPrompt = false
     }
 
-    private inline fun whenSignedIn(action: () -> Unit) {
-        if (canReply) action() else promptForAccess()
+    private inline fun whenSignedIn(kind: LoginPromptKind, action: () -> Unit) {
+        if (canReply) action() else promptForAccess(kind)
     }
 
     private fun update(post: Post, change: (PostState) -> PostState) {

@@ -1,5 +1,6 @@
 package cc.ysocial.android.profile
 
+import cc.ysocial.android.post.LoginPromptKind
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -167,7 +168,7 @@ private fun ConnectionPage(
     val busy = remember(handle, list) { mutableStateListOf<String>() }
     fun toggleFollow(user: ConnectionUser) {
         if (interactions?.signedOut == true) {
-            interactions.promptForAccess()
+            interactions.promptForAccess(LoginPromptKind.Follow, user.displayName.ifBlank { user.handle })
             return
         }
         val next = !user.isFollowing

@@ -35,18 +35,6 @@ import com.composables.icons.lucide.R as LucideR
 /** The server's limit for a post's text, counted in code points like the web. */
 internal const val MAX_REPLY_LENGTH = 2000
 
-/** Shown when a signed-out viewer taps like, reply or repost. */
-@Composable
-fun SignInPromptDialog(onSignIn: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.sign_in_to_interact_title)) },
-        text = { Text(stringResource(R.string.sign_in_to_interact)) },
-        confirmButton = { TextButton(onClick = onSignIn) { Text(stringResource(R.string.sign_in)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
-}
-
 /** Shown when a waitlisted viewer taps post, like, reply or repost. */
 @Composable
 fun ApprovalPromptDialog(onDismiss: () -> Unit) {

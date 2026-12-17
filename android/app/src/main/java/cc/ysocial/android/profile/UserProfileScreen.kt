@@ -1,5 +1,6 @@
 package cc.ysocial.android.profile
 
+import cc.ysocial.android.post.LoginPromptKind
 import cc.ysocial.android.share.LocalShare
 import cc.ysocial.android.share.ShareTarget
 import androidx.activity.compose.BackHandler
@@ -101,7 +102,7 @@ fun UserProfileScreen(
     fun toggleFollow() {
         val current = page ?: return
         if (interactions?.signedOut == true) {
-            interactions.promptForAccess()
+            interactions.promptForAccess(LoginPromptKind.Follow, current.profile.displayName.ifBlank { current.profile.handle })
             return
         }
         val next = !current.isFollowing

@@ -361,7 +361,7 @@ private fun ReplyBar(
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         if (!interactions.canReply) {
             OutlinedButton(
-                onClick = interactions::promptForAccess,
+                onClick = { interactions.promptForAccess(LoginPromptKind.Reply) },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
             ) {
                 Text(stringResource(if (interactions.signedOut) R.string.sign_in_to_reply else R.string.awaiting_approval))

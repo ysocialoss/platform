@@ -72,7 +72,8 @@ import cc.ysocial.shared.api.SuggestionsApi
 import cc.ysocial.android.post.composer.PostComposerDialog
 import cc.ysocial.android.post.composer.PostComposers
 import cc.ysocial.android.post.ApprovalPromptDialog
-import cc.ysocial.android.post.SignInPromptDialog
+import cc.ysocial.android.post.LoginPromptDialog
+import cc.ysocial.android.post.LoginPromptKind
 import cc.ysocial.android.post.interactionErrorMessage
 import cc.ysocial.shared.network.ApiError
 import cc.ysocial.android.navigation.SignedInAccount
@@ -359,7 +360,7 @@ private fun AuthGate(
     val openTopic: (String) -> Unit = { topic -> if (postStack.lastOrNull() != "t:$topic") postStack.add("t:$topic") }
     // Outside a post view, the reply button opens the post's view ready to reply.
     val replyTo: (Post) -> Unit = { post ->
-        if (!interactions.canReply) interactions.promptForAccess() else postStack.add("r:" + post.id)
+        if (!interactions.canReply) interactions.promptForAccess(LoginPromptKind.Reply) else postStack.add("r:" + post.id)
     }
     // The plus button's composer. What's in it outlives closing it, until it's posted or discarded.
     var newPostOpen by rememberSaveable { mutableStateOf(false) }
@@ -373,7 +374,7 @@ private fun AuthGate(
     }
     // The repost menu's "Quote" opens a composer for a quote of that post.
     val quotePost: (Post) -> Unit = { post ->
-        if (!interactions.canReply) interactions.promptForAccess() else composers.startQuote(post)
+        if (!interactions.canReply) interactions.promptForAccess(LoginPromptKind.Quote) else composers.startQuote(post)
     }
     // The share sheet of a post or profile, while it's open.
     var sharing by remember { mutableStateOf<ShareTarget?>(null) }
@@ -587,7 +588,7 @@ private fun AuthGate(
                 },
                 onSignIn = { session.signIn(context) },
                 onStatusClick = if (dmAllowed) ({ statusOpen = true }) else null,
-                onSavedPosts = { if (interactions.canReply) savedOpen = true else interactions.promptForAccess() },
+                onSavedPosts = { if (interactions.canReply) savedOpen = true else interactions.promptForAccess(LoginPromptKind.Login) },
                 onBlockedAccounts = { blockedOpen = true },
                 guestContent = if (state is AuthState.SignedOut) {
                     {
@@ -854,8 +855,9 @@ private fun AuthGate(
         if (interactions.approvalPrompt) {
             ApprovalPromptDialog(onDismiss = interactions::dismissApprovalPrompt)
         }
-        if (interactions.signInPrompt) {
-            SignInPromptDialog(
+        interactions.signInPrompt?.let { prompt ->
+            LoginPromptDialog(
+                prompt = prompt,
                 onSignIn = {
                     interactions.dismissSignInPrompt()
                     session.signIn(context)

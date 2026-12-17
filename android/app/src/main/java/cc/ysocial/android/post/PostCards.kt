@@ -326,7 +326,7 @@ internal fun VoiceChatCard(chat: PostVoiceChat, modifier: Modifier = Modifier, t
                     .clickable(role = Role.Button) {
                         when {
                             joined -> voiceChat.leave()
-                            interactions?.canReply == false -> interactions.promptForAccess()
+                            interactions?.canReply == false -> interactions.promptForAccess(LoginPromptKind.Voice)
                             else -> voiceChat.request(target)
                         }
                     }
