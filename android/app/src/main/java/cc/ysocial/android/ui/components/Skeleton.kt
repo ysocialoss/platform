@@ -84,3 +84,38 @@ fun SkeletonRow(modifier: Modifier = Modifier, avatar: Dp = 48.dp, circle: Boole
         }
     }
 }
+
+@Composable
+fun SkeletonSettings(modifier: Modifier = Modifier, rows: Int = 5) {
+    Skeleton(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Bone(96.dp, 10.dp, Modifier.padding(start = 4.dp, bottom = 12.dp))
+        Column(
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f), RoundedCornerShape(14.dp)),
+        ) {
+            repeat(rows) { index ->
+                Row(
+                    Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Bone(22.dp, 22.dp, shape = RoundedCornerShape(6.dp))
+                    Bone(if (index % 2 == 0) 140.dp else 104.dp, 12.dp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SkeletonArticle(modifier: Modifier = Modifier, sections: Int = 3) {
+    Skeleton(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp)) {
+        repeat(sections) {
+            Bone(140.dp, 16.dp)
+            Spacer(Modifier.height(8.dp))
+            Bone(88.dp, 10.dp)
+            Spacer(Modifier.height(16.dp))
+            repeat(3) { line -> Bone(height = 11.dp, modifier = Modifier.padding(end = if (line == 2) 96.dp else 0.dp, bottom = 10.dp)) }
+            Spacer(Modifier.height(20.dp))
+        }
+    }
+}

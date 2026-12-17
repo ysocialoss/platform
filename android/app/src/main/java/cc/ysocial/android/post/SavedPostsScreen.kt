@@ -1,13 +1,12 @@
 package cc.ysocial.android.post
 
-import cc.ysocial.android.ui.components.DelayedProgress
+import cc.ysocial.android.ui.components.SkeletonPost
 import cc.ysocial.android.ui.components.PredictiveBackPage
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -154,9 +153,7 @@ internal fun SavedPostsScreen(api: PostsApi, onBack: (() -> Unit)?) {
                             OutlinedButton(onClick = { attempt++ }) { Text(stringResource(R.string.try_again)) }
                         }
                     }
-                    loading -> item(key = "loading") {
-                        Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { DelayedProgress() }
-                    }
+                    loading -> items(if (posts.isEmpty()) 5 else 1, key = { "loading-$it" }) { SkeletonPost() }
                     posts.isEmpty() && nextCursor == null -> item(key = "empty") { NoSavedPosts() }
                 }
             }

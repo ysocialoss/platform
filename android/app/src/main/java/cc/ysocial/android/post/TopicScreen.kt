@@ -1,10 +1,9 @@
 package cc.ysocial.android.post
 
-import cc.ysocial.android.ui.components.DelayedProgress
+import cc.ysocial.android.ui.components.SkeletonPost
 import cc.ysocial.android.ui.components.predictiveBack
 import cc.ysocial.android.ui.components.PullToRefresh
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -159,9 +158,7 @@ fun TopicScreen(topic: String, feed: FeedApi, onBack: () -> Unit) {
                                 OutlinedButton(onClick = { attempt++ }) { Text(stringResource(R.string.try_again)) }
                             }
                         }
-                        loading && !refreshing -> item(key = "loading") {
-                            Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { DelayedProgress() }
-                        }
+                        loading && !refreshing -> items(if (posts.isEmpty()) 5 else 1, key = { "loading-$it" }) { SkeletonPost() }
                         posts.isEmpty() && nextCursor == null && !refreshing -> item(key = "empty") {
                             Text(
                                 stringResource(R.string.topic_empty),

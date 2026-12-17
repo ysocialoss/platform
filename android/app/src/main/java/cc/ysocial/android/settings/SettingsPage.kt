@@ -1,6 +1,6 @@
 package cc.ysocial.android.settings
 
-import cc.ysocial.android.ui.components.DelayedProgress
+import cc.ysocial.android.ui.components.SkeletonSettings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import cc.ysocial.android.R
 import com.composables.icons.lucide.R as LucideR
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import cc.ysocial.android.ui.components.OutlinedButton
@@ -148,7 +147,7 @@ internal fun SettingsError(message: String, onRetry: (() -> Unit)? = null) {
 
 @Composable
 internal fun SettingsLoading() {
-    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { DelayedProgress() }
+    SkeletonSettings()
 }
 
 /** Asks before something that can't be undone, or not easily. */

@@ -1,6 +1,6 @@
 package cc.ysocial.android.profile
 
-import cc.ysocial.android.ui.components.DelayedProgress
+import cc.ysocial.android.ui.components.SkeletonPost
 import cc.ysocial.android.ui.components.ActionMenuItem
 import cc.ysocial.android.ui.components.ActionMenuSheet
 import cc.ysocial.android.share.copyLink
@@ -38,7 +38,6 @@ import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -303,11 +302,7 @@ fun ProfileScreen(
             )
         }
         when {
-            loading -> item(key = "loading") {
-                Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                    DelayedProgress()
-                }
-            }
+            loading -> items(3, key = { "loading-$it" }) { SkeletonPost() }
             errorMessage != null -> item(key = "error") {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -367,11 +362,7 @@ private fun LazyListScope.profileTab(tab: ProfileTab, feed: ProfileFeed, paging:
     }
     val more = paging?.hasMore(tab) == true
     when {
-        paging?.loading == tab -> item(key = "more-$tab") {
-            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(Modifier.size(24.dp))
-            }
-        }
+        paging?.loading == tab -> item(key = "more-$tab") { SkeletonPost() }
         more && paging.failed == tab -> item(key = "more-failed-$tab") {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),

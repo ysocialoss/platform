@@ -1,6 +1,6 @@
 package cc.ysocial.android.activity
 
-import cc.ysocial.android.ui.components.DelayedProgress
+import cc.ysocial.android.ui.components.SkeletonRow
 import cc.ysocial.android.ui.components.PullToRefresh
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -210,10 +210,10 @@ private fun NotificationList(controller: NotificationsController, list: LazyList
         val loadMoreError = controller.loadMoreError
         when {
             controller.items.isEmpty() && controller.error != null -> Unit
-            controller.items.isEmpty() && controller.loading -> item(key = "loading") { Loading() }
+            controller.items.isEmpty() && controller.loading -> items(6, key = { "loading-$it" }) { SkeletonRow(avatar = 40.dp) }
             controller.items.isEmpty() -> item(key = "empty") { NoNotifications() }
             loadMoreError != null -> item(key = "more-error") { ErrorWithRetry(loadMoreError, controller::loadMore) }
-            controller.loadingMore -> item(key = "more") { Loading() }
+            controller.loadingMore -> item(key = "more") { SkeletonRow(avatar = 40.dp) }
         }
     }
 }
@@ -299,10 +299,6 @@ private fun KindBadge(kind: NotificationKind, modifier: Modifier = Modifier) {
     }
 }
 
-@Composable
-private fun Loading() {
-    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { DelayedProgress() }
-}
 
 @Composable
 private fun ErrorText(error: ApiError, modifier: Modifier = Modifier) {

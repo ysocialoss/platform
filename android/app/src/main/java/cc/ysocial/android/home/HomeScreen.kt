@@ -41,7 +41,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -277,7 +276,7 @@ fun FeedList(
                         }
                     }
                     loadMoreError != null -> item(key = "load-more-error") { FeedError(loadMoreError, onLoadMore) }
-                    loadingMore -> item(key = "loading-more") { FeedStatus { CircularProgressIndicator() } }
+                    loadingMore -> item(key = "loading-more") { SkeletonPost() }
                 }
             }
         }

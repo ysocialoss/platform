@@ -1,6 +1,6 @@
 package cc.ysocial.android.changelog
 
-import cc.ysocial.android.ui.components.DelayedProgress
+import cc.ysocial.android.ui.components.SkeletonArticle
 import cc.ysocial.android.ui.components.predictiveBack
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
@@ -97,7 +97,7 @@ private fun ChangelogScreen(load: suspend () -> ChangelogPage, onBack: () -> Uni
             val loaded = page
             when {
                 loaded == null && error != null -> Failed(error!!, onRetry = { attempt++ })
-                loaded == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { DelayedProgress() }
+                loaded == null -> SkeletonArticle()
                 loaded.releases.isEmpty() -> Message(stringResource(R.string.changelog_empty))
                 else -> LazyColumn(
                     state = list,

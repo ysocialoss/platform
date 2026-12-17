@@ -1,5 +1,7 @@
 package cc.ysocial.android.search
 
+import cc.ysocial.android.ui.components.SkeletonRow
+import cc.ysocial.android.ui.components.SkeletonPost
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +24,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import cc.ysocial.android.ui.components.OutlinedButton
@@ -134,7 +135,7 @@ internal fun PostResults(
                 ProfileDivider()
             }
         }
-        pageStatus(posts, empty = shown.isEmpty()) { stringResource(R.string.search_no_posts) }
+        pageStatus(posts, empty = shown.isEmpty(), posts = true) { stringResource(R.string.search_no_posts) }
     }
 }
 
@@ -175,18 +176,14 @@ private fun ResultList(state: LazyListState, content: LazyListScope.() -> Unit) 
     )
 }
 
-private fun LazyListScope.pageStatus(paged: PagedList<*>, empty: Boolean, emptyText: @Composable () -> String) {
+private fun LazyListScope.pageStatus(paged: PagedList<*>, empty: Boolean, posts: Boolean = false, emptyText: @Composable () -> String) {
     val error = paged.error
     when {
         error != null -> item(key = "error") {
             val scope = rememberCoroutineScope()
             Failure(null, error) { scope.launch { paged.loadMore() } }
         }
-        !paged.complete -> item(key = "loading") {
-            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(Modifier.size(28.dp))
-            }
-        }
+        !paged.complete -> items(if (empty) 5 else 1, key = { "loading-$it" }) { if (posts) SkeletonPost() else SkeletonRow(avatar = 40.dp) }
         empty -> item(key = "empty") {
             Text(
                 emptyText(),

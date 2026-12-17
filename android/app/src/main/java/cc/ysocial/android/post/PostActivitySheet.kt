@@ -1,9 +1,9 @@
 package cc.ysocial.android.post
 
+import cc.ysocial.android.ui.components.SkeletonRow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -22,7 +22,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -245,11 +244,7 @@ private fun ActivityList(load: suspend (cursor: String?) -> PostActivityPage, em
                     OutlinedButton(onClick = { attempt++ }) { Text(stringResource(R.string.try_again)) }
                 }
             }
-            loading -> item(key = "loading") {
-                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(Modifier.size(if (users.isEmpty()) 40.dp else 24.dp))
-                }
-            }
+            loading -> items(if (users.isEmpty()) 5 else 1, key = { "loading-$it" }) { SkeletonRow(avatar = 40.dp) }
             users.isEmpty() -> item(key = "empty") {
                 Text(
                     stringResource(empty),
