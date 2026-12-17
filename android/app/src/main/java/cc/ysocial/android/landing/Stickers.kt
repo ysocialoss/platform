@@ -95,6 +95,7 @@ fun StickerButton(
     fill: Color = Sticker.Brand,
     content: Color = Sticker.Forest,
     @DrawableRes trailingIcon: Int? = null,
+    enabled: Boolean = true,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val height = when {
@@ -104,11 +105,14 @@ fun StickerButton(
     }
     Row(
         modifier = modifier
-            .graphicsLayer { rotationZ = rotation }
+            .graphicsLayer {
+                rotationZ = rotation
+                alpha = if (enabled) 1f else 0.55f
+            }
             .springPress(interaction)
             .shadow(10.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.3f))
             .stickerCut(CircleShape, fill)
-            .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
+            .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .height(height)
             .padding(horizontal = if (large) 28.dp else if (compact) 16.dp else 20.dp),
         verticalAlignment = Alignment.CenterVertically,

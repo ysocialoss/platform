@@ -1308,6 +1308,10 @@
     <string name="onboarding_notify_refused">Your phone said no. You can allow them later in the settings.</string>
     <string name="onboarding_legal">By finishing, you state that you\'re 16 or older and accept the %1$s. More in the %2$s.</string>
     <string name="onboarding_finish">Finish</string>
+    <string name="onboarding_step_you">You</string>
+    <string name="onboarding_step_feed">Your feed</string>
+    <string name="onboarding_display_name">Display name</string>
+    <string name="optional">optional</string>
     <string name="onboarding_invited_by">Invited by %1$s</string>
     <string name="onboarding_discard">Delete account</string>
     <string name="onboarding_discard_title">Delete your account?</string>
