@@ -50,13 +50,6 @@ import androidx.compose.ui.semantics.Role
 private val HandlePattern = Regex("^[a-z0-9_]{3,32}$")
 private const val PRONOUNS_LIMIT = 80
 
-@Composable
-fun AuthLoadingScreen(modifier: Modifier = Modifier) {
-    AuthPage(modifier = modifier) {
-        CircularProgressIndicator()
-    }
-}
-
 /**
  * The Profile tab while signed out: says so and offers sign-in. Settings stay reachable, since
  * Appearance works without an account.

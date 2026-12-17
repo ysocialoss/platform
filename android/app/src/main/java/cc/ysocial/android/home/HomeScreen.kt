@@ -1,5 +1,8 @@
 package cc.ysocial.android.home
 
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
 import cc.ysocial.android.ui.components.SkeletonPost
 import cc.ysocial.android.ui.components.rememberPullState
 import androidx.compose.runtime.CompositionLocalProvider
@@ -357,6 +360,20 @@ private fun FeedError(message: String, onRetry: () -> Unit) {
  * Full-width header in the background colour: menu on the left, wordmark centred, search on the
  * right. After scrolling down it gets shorter and its content scales to 80%, like the nav.
  */
+@Composable
+fun HomeLoadingShell(modifier: Modifier = Modifier) {
+    Column(
+        modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.statusBars),
+    ) {
+        Box(Modifier.fillMaxWidth().height(HeaderHeight), contentAlignment = Alignment.Center) {
+            HeaderWordmark(pull = null, busy = true)
+        }
+    }
+}
+
 @Composable
 private fun HomeHeader(
     compact: Boolean,

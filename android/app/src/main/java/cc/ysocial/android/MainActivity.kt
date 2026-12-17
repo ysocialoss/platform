@@ -20,7 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import cc.ysocial.android.auth.AcceptTermsScreen
-import cc.ysocial.android.auth.AuthLoadingScreen
+import cc.ysocial.android.home.HomeLoadingShell
 import cc.ysocial.android.auth.AuthState
 import cc.ysocial.android.auth.OnboardingScreen
 import cc.ysocial.android.auth.SessionController
@@ -869,7 +869,7 @@ private fun AuthGate(
             )
         }
         when (state) {
-            AuthState.Loading -> AuthLoadingScreen()
+            AuthState.Loading -> HomeLoadingShell()
             is AuthState.Unreachable -> UnreachableScreen(
                 error = state.error,
                 onRetry = session::refresh,
