@@ -210,6 +210,7 @@ fun UserProfileScreen(
                     null
                 },
                 followsYou = loaded?.isFollowedBy == true && !isSelf,
+                friends = loaded?.isFollowedBy == true && loaded.isFollowing && !isSelf,
                 headerAction = if (loaded != null && canFollow) {
                     {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

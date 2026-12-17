@@ -117,7 +117,7 @@ fun ProfileScreen(
     topAction: (@Composable () -> Unit)? = null,
     /** They follow the viewer: "Follows you" next to the handle. */
     followsYou: Boolean = false,
-    /** Shown across from the avatar, under the banner, e.g. the follow button. */
+    friends: Boolean = false,
     headerAction: (@Composable () -> Unit)? = null,
     /** Shown instead of the tabs' contents, e.g. when the account is blocked or banned. */
     notice: String? = null,
@@ -205,41 +205,42 @@ fun ProfileScreen(
                                 StatusBadge(details.id, 64.dp)
                             }
                         }
-                        if (headerAction != null) {
-                            // In the 48dp gap under the banner, across from the avatar.
-                            Box(modifier = Modifier.align(Alignment.BottomEnd).offset(y = 44.dp)) {
-                                headerAction()
+                    }
+                    Row(verticalAlignment = Alignment.Top) {
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                PaintedName(
+                                    name = displayName,
+                                    paint = paint?.definition,
+                                    star = LocalAdvent.current?.star(details?.id, eveStar) ?: eveStar.takeIf { LocalAdvent.current == null },
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                if (liveOnTwitch != null) LiveOnTwitch(liveOnTwitch)
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "@$handle",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                if (followsYou && !friends) {
+                                    Text(
+                                        text = stringResource(R.string.follows_you),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier
+                                            .padding(start = 8.dp)
+                                            .clip(Corners.sm)
+                                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
+                                }
                             }
                         }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        PaintedName(
-                            name = displayName,
-                            paint = paint?.definition,
-                            star = LocalAdvent.current?.star(details?.id, eveStar) ?: eveStar.takeIf { LocalAdvent.current == null },
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        if (liveOnTwitch != null) LiveOnTwitch(liveOnTwitch)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "@$handle",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        if (followsYou) {
-                            Text(
-                                text = stringResource(R.string.follows_you),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier
-                                    .padding(start = 8.dp)
-                                    .clip(Corners.sm)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                            )
+                        if (headerAction != null) {
+                            Box(Modifier.padding(start = 12.dp)) { headerAction() }
                         }
                     }
                     val badges = if (details != null) shownBadges(details, cosmetics) else emptyList()
