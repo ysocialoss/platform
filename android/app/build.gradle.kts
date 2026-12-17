@@ -35,7 +35,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    val localApiUrl = localProps?.getProperty("ysocial.apiUrl")
+    val localApiUrl = providers.gradleProperty("ysocial.apiUrl").orNull ?: localProps?.getProperty("ysocial.apiUrl")
 
     val releases = "https://github.com/ysocialoss/android/releases/latest/download"
 
