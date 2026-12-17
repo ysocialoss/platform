@@ -1,5 +1,7 @@
 package cc.ysocial.android.post
 
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import cc.ysocial.android.ui.components.ActionMenuSheet
 import cc.ysocial.android.ui.components.ActionMenuItem
 import cc.ysocial.android.ui.theme.Corners
@@ -112,6 +114,15 @@ private fun PostActionRow(
 ) {
     val liked = state.liked
     val reposted = state.reposted
+    val haptics = LocalHapticFeedback.current
+    val like = {
+        haptics.performHapticFeedback(if (liked) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+        onLike()
+    }
+    val repost = {
+        haptics.performHapticFeedback(if (reposted) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+        onRepost()
+    }
     Row(
         modifier = modifier.offset(x = (-8).dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -124,7 +135,7 @@ private fun PostActionRow(
             count = state.likes,
             active = liked,
             activeColor = LikeRed,
-            onClick = onLike,
+            onClick = like,
         )
         PostAction(
             icon = painterResource(LucideR.drawable.lucide_ic_message_circle),
@@ -139,7 +150,7 @@ private fun PostActionRow(
                 count = state.reposts,
                 active = reposted,
                 activeColor = RepostGreen,
-                onClick = onRepost,
+                onClick = repost,
             )
         } else {
             var menu by remember { mutableStateOf(false) }
@@ -152,12 +163,12 @@ private fun PostActionRow(
                     activeColor = RepostGreen,
                     onClick = { menu = true },
                     onLongClickLabel = stringResource(if (reposted) R.string.undo_repost else R.string.repost),
-                    onLongClick = onRepost,
+                    onLongClick = repost,
                 )
                 if (menu) {
                     ActionMenuSheet(
                         items = listOf(
-                            ActionMenuItem(stringResource(if (reposted) R.string.undo_repost else R.string.repost), LucideR.drawable.lucide_ic_repeat_2, onClick = onRepost),
+                            ActionMenuItem(stringResource(if (reposted) R.string.undo_repost else R.string.repost), LucideR.drawable.lucide_ic_repeat_2, onClick = repost),
                             ActionMenuItem(stringResource(R.string.quote), LucideR.drawable.lucide_ic_quote, onClick = onQuote),
                         ),
                         onDismiss = { menu = false },

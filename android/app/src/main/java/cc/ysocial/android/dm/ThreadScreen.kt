@@ -1293,6 +1293,7 @@ private fun Banner(text: String, actions: @Composable () -> Unit = {}) {
 @Composable
 private fun Composer(thread: ThreadController, context: ConversationContext, dm: DmController, onTyping: () -> Unit) {
     val appContext = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     // What was typed stays when the chat is left.
     val draft = remember(context.id) { dm.draft(context.id) }
@@ -1470,6 +1471,7 @@ private fun Composer(thread: ThreadController, context: ConversationContext, dm:
             } else {
                 IconButton(
                     onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                         if (editing != null) {
                             thread.sendText(text)
                         } else {

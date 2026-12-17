@@ -1,5 +1,7 @@
 package cc.ysocial.android.post.composer
 
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import cc.ysocial.android.ui.components.caretBrush
 import cc.ysocial.android.ui.components.ActionMenuSheet
 import cc.ysocial.android.ui.components.ActionMenuItem
@@ -119,8 +121,12 @@ fun PostComposerDialog(
         if (controller.draftsEnabled && controller.dirty) leaving = true else onDismiss()
     }
 
+    val haptics = LocalHapticFeedback.current
     fun publish() {
-        controller.takeOutgoing()?.let(onPublish)
+        controller.takeOutgoing()?.let {
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            onPublish(it)
+        }
     }
 
     Dialog(

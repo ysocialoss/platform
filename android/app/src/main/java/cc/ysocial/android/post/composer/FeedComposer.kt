@@ -1,5 +1,7 @@
 package cc.ysocial.android.post.composer
 
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -84,8 +86,10 @@ fun FeedComposer(
     val keyboard = WindowInsets.isImeVisible
     LaunchedEffect(keyboard) { if (!keyboard && focused) focusManager.clearFocus() }
 
+    val haptics = LocalHapticFeedback.current
     fun publish() {
         controller.takeOutgoing()?.let {
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
             focusManager.clearFocus()
             onPublish(it)
         }

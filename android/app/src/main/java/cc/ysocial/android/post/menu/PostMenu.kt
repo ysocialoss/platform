@@ -1,5 +1,7 @@
 package cc.ysocial.android.post.menu
 
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import cc.ysocial.android.ui.theme.Corners
 import android.widget.Toast
 import androidx.annotation.DrawableRes
@@ -142,6 +144,7 @@ private fun PostMenuSheet(controller: PostMenuController, target: MenuTarget) {
     val mine = controller.isMine(post)
     // As of opening it; the server has the last word on an edit started too late.
     val editable = remember(target) { controller.canEdit(post) }
+    val haptics = LocalHapticFeedback.current
 
     fun choose(action: () -> Unit) {
         scope.launch { sheetState.hide() }.invokeOnCompletion {
@@ -171,7 +174,10 @@ private fun PostMenuSheet(controller: PostMenuController, target: MenuTarget) {
                 if (post.saved) R.drawable.ic_bookmark_off else LucideR.drawable.lucide_ic_bookmark,
                 stringResource(if (post.saved) R.string.unsave_post else R.string.save_post),
                 enabled = !controller.isSaving(post),
-            ) { choose { controller.toggleSaved(post) } }
+            ) {
+                haptics.performHapticFeedback(if (post.saved) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+                choose { controller.toggleSaved(post) }
+            }
             val translations = LocalPostTranslations.current
             if (translations != null && translations.canTranslate(post)) {
                 val translation = translations.state(post)

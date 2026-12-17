@@ -1,5 +1,7 @@
 package cc.ysocial.android.post
 
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import cc.ysocial.android.ui.theme.Corners
 import cc.ysocial.android.ui.theme.Radius
 import androidx.compose.animation.core.animateFloatAsState
@@ -85,6 +87,7 @@ private val Muted @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
 @Composable
 internal fun PollCard(poll: PostPoll, modifier: Modifier = Modifier, onVote: ((Int) -> Unit)? = null) {
     val total = poll.totalVotes
+    val haptics = LocalHapticFeedback.current
     Column(
         modifier
             .fillMaxWidth()
@@ -123,7 +126,10 @@ internal fun PollCard(poll: PostPoll, modifier: Modifier = Modifier, onVote: ((I
                         }
                         .then(
                             if (onVote == null) Modifier
-                            else Modifier.selectable(selected = selected, role = Role.RadioButton) { onVote(index) },
+                            else Modifier.selectable(selected = selected, role = Role.RadioButton) {
+                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                onVote(index)
+                            },
                         )
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                         .semantics(mergeDescendants = true) {

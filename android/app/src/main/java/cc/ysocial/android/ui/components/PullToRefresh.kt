@@ -1,5 +1,9 @@
 package cc.ysocial.android.ui.components
 
+import kotlinx.coroutines.flow.drop
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -141,6 +145,10 @@ fun PullToRefresh(
         } else if (!isRefreshing && state.refreshing) {
             state.finish()
         }
+    }
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(state) {
+        snapshotFlow { state.ready }.drop(1).collect { if (it) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) }
     }
     val density = LocalDensity.current
     Box(modifier.nestedScroll(state.connection).clipToBounds()) {
