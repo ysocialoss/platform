@@ -21,6 +21,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
@@ -105,6 +106,7 @@ fun MainScreen(
     var opened by rememberSaveable { mutableStateOf<BottomNavTab?>(null) }
     val extra = opened?.takeIf { it in hiddenTabs }
     val pages = remember(tabs, extra) { tabs + listOfNotNull(extra) }.ifEmpty { listOf(BottomNavTab.Home) }
+    var searchFocus by remember { mutableIntStateOf(0) }
     val start = remember { maxOf(0, tabs.indexOf(BottomNavTab.Home)) }
     val pagerState = rememberPagerState(initialPage = start, pageCount = { pages.size })
     var hiddenOpen by rememberSaveable { mutableStateOf(false) }
@@ -201,7 +203,7 @@ fun MainScreen(
                                 when (tab) {
                                     BottomNavTab.Home -> homeContent(navScroll.compact, pagerState.settledPage == page && !settingsOpen) { scope.launch { menu.open() } }
                                     BottomNavTab.Following -> followingContent(pagerState.settledPage == page && !settingsOpen)
-                                    BottomNavTab.Search -> searchContent()
+                                    BottomNavTab.Search -> CompositionLocalProvider(LocalSearchFocus provides searchFocus) { searchContent() }
                                     BottomNavTab.Saved -> savedContent(pagerState.settledPage == page && !settingsOpen)
                                     BottomNavTab.Messages -> messagesContent()
                                     BottomNavTab.Activity -> activityContent(pagerState.settledPage == page && !settingsOpen)
@@ -230,7 +232,10 @@ fun MainScreen(
                     tabs = tabs,
                     selected = pagerState.currentPage,
                     position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
-                    onSelect = { scope.launch { pagerState.animateScrollToPage(it) } },
+                    onSelect = { index ->
+                        if (index == pagerState.targetPage && pages.getOrNull(index) == BottomNavTab.Search) searchFocus++
+                        scope.launch { pagerState.animateScrollToPage(index) }
+                    },
                     onProfileHold = onProfileTabHold,
                     compact = navScroll.compact,
                     onNewPostClick = onNewPostClick,

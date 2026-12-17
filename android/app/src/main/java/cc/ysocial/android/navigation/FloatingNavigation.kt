@@ -124,6 +124,8 @@ val LocalFloatingNavPadding = compositionLocalOf { 0.dp }
 
 val LocalNewPostTarget = compositionLocalOf<(Boolean) -> Unit> { {} }
 
+val LocalSearchFocus = compositionLocalOf { 0 }
+
 @Composable
 fun floatingNavPadding(): Dp {
     val bottomInset = bottomInset()

@@ -1,5 +1,6 @@
 package cc.ysocial.android.search
 
+import cc.ysocial.android.navigation.LocalSearchFocus
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -105,6 +106,8 @@ internal fun SearchScreen(api: SearchApi, recent: RecentSearches, onBack: (() ->
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     LaunchedEffect(Unit) { if (onBack != null && field.text.isEmpty()) focus.requestFocus() }
+    val focusKey = LocalSearchFocus.current
+    LaunchedEffect(focusKey) { if (focusKey > 0) focus.requestFocus() }
     LaunchedEffect(field.text) {
         if (field.text.trim() == query) return@LaunchedEffect
         delay(DEBOUNCE_MS)
