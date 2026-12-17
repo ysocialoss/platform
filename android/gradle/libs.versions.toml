@@ -13,6 +13,7 @@ iconsLucide = "2.2.1"
 haze = "2.1.0"
 # Same as ../shared, whose HttpClient the app passes around.
 ktor = "3.6.2"
+kotlinxSerialization = "1.13.0"
 browser = "1.9.0"
 coil = "3.6.3"
 # Zoomable images in the image viewer.
@@ -49,6 +50,7 @@ icons-lucide = { group = "com.composables", name = "icons-lucide-android", versi
 haze = { group = "dev.chrisbanes.haze", name = "haze", version.ref = "haze" }
 haze-blur = { group = "dev.chrisbanes.haze", name = "haze-blur", version.ref = "haze" }
 ktor-client-core = { group = "io.ktor", name = "ktor-client-core", version.ref = "ktor" }
+kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 unifiedpush-connector = { module = "org.unifiedpush.android:connector", version.ref = "unifiedpush" }
 unifiedpush-fcm = { module = "org.unifiedpush.android:embedded-fcm-distributor", version.ref = "unifiedpushFcm" }
 tink-android = { module = "com.google.crypto.tink:tink-android", version.ref = "tink" }

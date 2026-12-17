@@ -24,7 +24,6 @@ import cc.ysocial.android.post.PostTranslations
 import cc.ysocial.android.post.menu.PostMenuController
 import cc.ysocial.android.realtime.RealtimeController
 import cc.ysocial.shared.api.AuthApi
-import cc.ysocial.shared.api.BuildChangelogApi
 import cc.ysocial.android.changelog.ChangelogController
 import cc.ysocial.shared.api.DmSocket
 import cc.ysocial.shared.api.LiveFeed
@@ -205,9 +204,7 @@ class YsocialApp : Application(), SingletonImageLoader.Factory {
         posts = PostsApi(httpClient, seenAt = feedTracker::header)
         trending = TrendingTopics.create(this, feed, scope)
         profiles = ProfilesApi(httpClient)
-        // Its own client: the changelog is on GitHub, so the session token must not go along.
-        val changelogApi = BuildChangelogApi(HttpClientFactory.create(BuildConfig.CHANGELOG_URL), BuildConfig.CHANGELOG_URL)
-        changelog = ChangelogController.create(this, changelogApi, BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME, scope)
+        changelog = ChangelogController.create(this, BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME, scope)
         postMedia = PostMedia(BuildConfig.API_URL, httpClient, posts, SongsApi(httpClient), profiles, PostAudioPlayer(this, scope))
         homeFeeds = HomeFeeds(
             latest = HomeFeedController({ cursor, _ -> feed.latest(cursor) }, posts, scope),

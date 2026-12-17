@@ -41,8 +41,6 @@ android {
 
     val updateManifestUrl = localProps?.getProperty("ysocial.updateManifestUrl") ?: "$releases/latest.json"
 
-    val changelogUrl = localProps?.getProperty("ysocial.changelogUrl") ?: "$releases/changelog.json"
-    defaultConfig.buildConfigField("String", "CHANGELOG_URL", "\"$changelogUrl\"")
 
     // Release signing from android/keystore.properties (gitignored). Without it, release is unsigned.
     val keystoreProps = rootProject.file("keystore.properties").takeIf { it.exists() }
@@ -111,6 +109,7 @@ dependencies {
     implementation(libs.haze.blur)
     implementation(libs.ysocial.shared)
     implementation(libs.ktor.client.core)
+    implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.browser)
     // Tink's Android build instead: the other brings a second protobuf, which clashes with LiveKit's.
     implementation(libs.unifiedpush.connector) { exclude(group = "com.google.crypto.tink", module = "tink") }
@@ -124,4 +123,27 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+}
+
+abstract class BundleChangelog : DefaultTask() {
+    @get:InputFile
+    abstract val source: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        source.get().asFile.copyTo(outputDir.get().file("changelog.json").asFile, overwrite = true)
+    }
+}
+
+val bundleChangelog = tasks.register<BundleChangelog>("bundleChangelog") {
+    source.set(rootProject.layout.projectDirectory.file("changelog.json"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(bundleChangelog, BundleChangelog::outputDir)
+    }
 }
