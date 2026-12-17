@@ -102,13 +102,9 @@ fun PostComposerDialog(
     onDismiss: () -> Unit,
     onPublish: (OutgoingPost) -> Unit,
 ) {
-    val context = LocalContext.current
     val quote = controller.quote
     val replyTo = controller.replyTo
     var leaving by rememberSaveable { mutableStateOf(false) }
-    var gifPicker by rememberSaveable { mutableStateOf(false) }
-    var songPicker by rememberSaveable { mutableStateOf(false) }
-    var draftsOpen by rememberSaveable { mutableStateOf(false) }
     var attachMenu by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -116,14 +112,7 @@ fun PostComposerDialog(
         controller.loadDrafts()
         controller.loadVoiceChats()
     }
-
-    controller.notice?.let { notice ->
-        val text = messageText(notice)
-        LaunchedEffect(notice) {
-            Toast.makeText(context, text, Toast.LENGTH_LONG).show()
-            controller.consumeNotice()
-        }
-    }
+    val tools = rememberComposerTools(controller)
 
     fun close() {
         if (controller.draftsEnabled && controller.dirty) leaving = true else onDismiss()
@@ -131,32 +120,6 @@ fun PostComposerDialog(
 
     fun publish() {
         controller.takeOutgoing()?.let(onPublish)
-    }
-
-    val photoPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickMultipleVisualMedia(PostImagesApi.MAX_IMAGES),
-    ) { controller.addImages(it) }
-    val singlePhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri?.let { controller.addImages(listOf(it)) }
-    }
-    val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let(controller::addAudio)
-    }
-    val micNeeded = stringResource(R.string.composer_microphone_needed)
-    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) controller.startRecording() else Toast.makeText(context, micNeeded, Toast.LENGTH_LONG).show()
-    }
-
-    fun pickImages() {
-        val room = PostImagesApi.MAX_IMAGES - controller.images.size
-        val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-        // The multiple picker needs room for at least two.
-        if (room >= 2) photoPicker.launch(request) else if (room == 1) singlePhotoPicker.launch(request)
-    }
-
-    fun record() {
-        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        if (granted) controller.startRecording() else micPermission.launch(Manifest.permission.RECORD_AUDIO)
     }
 
     Dialog(
@@ -231,11 +194,11 @@ fun PostComposerDialog(
                                 controller = controller,
                                 attachMenu = attachMenu,
                                 onAttachMenu = { attachMenu = it },
-                                onPickImages = ::pickImages,
-                                onPickAudio = { audioPicker.launch(arrayOf("audio/*")) },
-                                onGif = { gifPicker = true },
-                                onSong = { songPicker = true },
-                                onRecord = ::record,
+                                onPickImages = tools.pickImages,
+                                onPickAudio = tools.pickAudio,
+                                onGif = { tools.gifPicker = true },
+                                onSong = { tools.songPicker = true },
+                                onRecord = tools.record,
                                 modifier = Modifier.offset(x = (-12).dp),
                             )
                         }
@@ -260,28 +223,13 @@ fun PostComposerDialog(
                 } else if (controller.voiceChat == null) {
                     ComposerBottomBar(
                         controller = controller,
-                        onDrafts = { draftsOpen = true },
+                        onDrafts = { tools.draftsOpen = true },
                         onPublish = ::publish,
                     )
                 }
             }
         }
-        if (gifPicker) {
-            GifSearchSheet(
-                gifs = controller.gifsApi,
-                baseUrl = controller.baseUrl,
-                onPick = {
-                    controller.pickGif(it)
-                    gifPicker = false
-                },
-                onDismiss = { gifPicker = false },
-            )
-        }
-        if (songPicker) SongPickerSheet(controller, onDismiss = { songPicker = false })
-        if (draftsOpen) DraftsSheet(controller, onDismiss = { draftsOpen = false })
-        controller.cropping?.let { image ->
-            ImageCropDialog(load = { controller.bitmap(image) }, onSave = controller::saveCrop, onDismiss = controller::cancelCrop)
-        }
+        ComposerToolSheets(controller, tools)
         if (leaving) {
             LeaveDialog(
                 controller = controller,
@@ -340,7 +288,13 @@ internal fun ComposerTextField(
 
 /** What's attached: GIF, song, images, poll and voice message, each with a way to remove it. */
 @Composable
-private fun ComposerAttachments(controller: PostComposerController) {
+internal fun ComposerAttachments(controller: PostComposerController, media: Boolean = true, extras: Boolean = true) {
+    if (media) ComposerMedia(controller)
+    if (extras) ComposerExtras(controller)
+}
+
+@Composable
+private fun ComposerMedia(controller: PostComposerController) {
     controller.gif?.let { gif ->
         Box {
             AsyncImage(
@@ -367,6 +321,10 @@ private fun ComposerAttachments(controller: PostComposerController) {
     }
     if (controller.images.isNotEmpty()) ComposerImages(controller.images, controller::removeImage, controller::crop)
     controller.imageError?.let { MessageText(it) }
+}
+
+@Composable
+private fun ComposerExtras(controller: PostComposerController) {
     controller.poll?.let { poll ->
         PollFields(poll, controller::updatePoll, controller::removePoll, enabled = true)
     }
@@ -399,7 +357,7 @@ private fun ComposerAttachments(controller: PostComposerController) {
 
 /** What can be added to the post, under the text: images or an audio file, GIF, song, voice and poll. */
 @Composable
-private fun ComposerActions(
+internal fun ComposerActions(
     controller: PostComposerController,
     attachMenu: Boolean,
     onAttachMenu: (Boolean) -> Unit,

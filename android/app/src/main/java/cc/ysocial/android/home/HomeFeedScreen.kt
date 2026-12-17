@@ -144,7 +144,7 @@ internal fun ControlledFeed(
         },
         restore = controller.restore,
         onRestored = controller::restored,
-        composer = composer?.let { slot -> { InlineComposer(slot.placeholder, slot.onOpen) } },
+        composer = composer?.let { slot -> { val inline = slot.inline; if (inline != null) inline() else InlineComposer(slot.placeholder, slot.onOpen) } },
         onComposerHidden = if (composer != null && shown) newPostTarget else null,
         listState = listState,
         between = between,
@@ -154,4 +154,4 @@ internal fun ControlledFeed(
 @Composable
 private fun feedError(error: ApiError) = "${stringResource(R.string.feed_load_failed)} (${error.traceCode})"
 
-class ComposerSlot(val placeholder: String, val onOpen: () -> Unit)
+class ComposerSlot(val placeholder: String, val onOpen: () -> Unit, val inline: (@Composable () -> Unit)? = null)

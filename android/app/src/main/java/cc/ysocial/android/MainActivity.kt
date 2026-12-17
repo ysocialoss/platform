@@ -69,6 +69,9 @@ import cc.ysocial.android.share.openInBrowser
 import cc.ysocial.android.post.LocalPostTranslations
 import cc.ysocial.android.post.PostTranslations
 import cc.ysocial.shared.api.SuggestionsApi
+import cc.ysocial.android.post.composer.FeedComposer
+import cc.ysocial.android.post.composer.OutgoingPost
+import cc.ysocial.android.post.composer.PostComposerController
 import cc.ysocial.android.post.composer.PostComposerDialog
 import cc.ysocial.android.post.composer.PostComposers
 import cc.ysocial.android.post.ApprovalPromptDialog
@@ -453,10 +456,38 @@ private fun AuthGate(
         onOpened()
     }
     val showHome: () -> Unit = { showTab = ShowTab(BottomNavTab.Home) }
+    val publishNewPost: (PostComposerController, OutgoingPost, () -> Unit) -> Unit = { controller, outgoing, onFailed ->
+        interactions.sendPost(
+            outgoing,
+            onSent = { post ->
+                homeFeeds.addOwnPost(post)
+                post.attachments.voiceChat?.let { voiceChat.request(VoiceChatTarget(post.id, post.text, it.hostId)) }
+                outgoing.draftId?.let(controller::draftPosted)
+            },
+            onFailed = { failed ->
+                controller.restore(failed)
+                onFailed()
+            },
+        )
+    }
     val composerSlot = composers.newPost?.takeIf { active != null }?.let { controller ->
-        ComposerSlot(ComposerInspiration.label(controller.inspiration)) {
-            if (interactions.canReply) newPostOpen = true else interactions.promptForAccess()
-        }
+        ComposerSlot(
+            placeholder = ComposerInspiration.label(controller.inspiration),
+            onOpen = { if (interactions.canReply) newPostOpen = true else interactions.promptForAccess() },
+            inline = if (interactions.canReply) {
+                {
+                    FeedComposer(
+                        controller = controller,
+                        viewerId = composerViewer,
+                        postError = interactions.postError,
+                        onClearPostError = interactions::clearPostError,
+                        onPublish = { outgoing -> publishNewPost(controller, outgoing) {} },
+                    )
+                }
+            } else {
+                null
+            },
+        )
     }
     var statusOpen by rememberSaveable { mutableStateOf(false) }
     // Straight into the chat with someone, from their profile. Without this phone set up, Messages says what's missing.
@@ -808,20 +839,7 @@ private fun AuthGate(
                 },
                 onPublish = { outgoing ->
                     // Shown at the top of Home at once; the composer closes without waiting.
-                    interactions.sendPost(
-                        outgoing,
-                        onSent = { post ->
-                            homeFeeds.addOwnPost(post)
-                            // The server ends a chat nobody joins.
-                            post.attachments.voiceChat?.let { voiceChat.request(VoiceChatTarget(post.id, post.text, it.hostId)) }
-                            outgoing.draftId?.let(newPost::draftPosted)
-                        },
-                        onFailed = { failed ->
-                            // Back in the composer, with the error, unless a new post was started.
-                            newPost.restore(failed)
-                            newPostOpen = true
-                        },
-                    )
+                    publishNewPost(newPost, outgoing) { newPostOpen = true }
                     newPostOpen = false
                     showHome()
                 },
