@@ -77,6 +77,19 @@ android {
                 packageScope = setOf("androidx.**")
             }
         }
+        create("dev") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            isDebuggable = false
+            isProfileable = true
+            signingConfig = if (keystoreProps != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+            buildConfigField("String", "API_URL", "\"${localApiUrl ?: "https://ysocial.cc"}\"")
+            buildConfigField("String", "UPDATE_MANIFEST_URL", "\"\"")
+            optimization {
+                enable = true
+                packageScope = setOf("androidx.**")
+            }
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
