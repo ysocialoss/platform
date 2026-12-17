@@ -1,5 +1,7 @@
 package cc.ysocial.android.home
 
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
 import cc.ysocial.android.ui.components.PullToRefresh
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.layout.onSizeChanged
@@ -112,12 +114,18 @@ fun HomeScreen(
             HomeHeader(compact = compact, onMenuClick = onMenuClick, onSearchClick = onSearchClick)
             if (following) {
                 val scope = rememberCoroutineScope()
-                ProfileTabs(
-                    labels = listOf(stringResource(R.string.feed_latest), stringResource(R.string.feed_following)),
-                    selected = pagerState.currentPage,
-                    position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
-                    onSelect = { scope.launch { pagerState.animateScrollToPage(it) } },
-                )
+                AnimatedVisibility(
+                    visible = !compact,
+                    enter = expandVertically(tween(500, easing = NavEasing)) + fadeIn(tween(300)),
+                    exit = shrinkVertically(tween(500, easing = NavEasing)) + fadeOut(tween(200)),
+                ) {
+                    ProfileTabs(
+                        labels = listOf(stringResource(R.string.feed_latest), stringResource(R.string.feed_following)),
+                        selected = pagerState.currentPage,
+                        position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
+                        onSelect = { scope.launch { pagerState.animateScrollToPage(it) } },
+                    )
+                }
             }
         }
     }
