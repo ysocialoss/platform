@@ -82,7 +82,6 @@ import androidx.compose.runtime.mutableStateOf
 import cc.ysocial.android.post.LocalOpenProfile
 import cc.ysocial.android.advent.LocalAdvent
 import cc.ysocial.android.advent.BannerFrame
-import cc.ysocial.android.advent.BannerFrameMargin
 import cc.ysocial.android.advent.BannerFrameTop
 import cc.ysocial.android.advent.ProfileSnow
 import cc.ysocial.shared.contract.AdventDay
@@ -179,7 +178,7 @@ fun ProfileScreen(
                     Box(
                         modifier = Modifier
                             .padding(bottom = 48.dp)
-                            .then(if (framed) Modifier.padding(horizontal = BannerFrameMargin).padding(top = BannerFrameTop) else Modifier),
+                            .then(if (framed) Modifier.padding(top = BannerFrameTop) else Modifier),
                     ) {
                         ProfileBanner(modifier = Modifier.fillMaxWidth(), url = bannerUrl, crop = bannerCrop)
                         if (framed) BannerFrame(Modifier.fillMaxWidth())
