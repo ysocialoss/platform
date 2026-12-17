@@ -1,6 +1,7 @@
 package cc.ysocial.android.post
 
 import cc.ysocial.android.ui.theme.Corners
+import cc.ysocial.android.ui.theme.Radius
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -115,10 +116,10 @@ internal fun PollCard(poll: PostPoll, modifier: Modifier = Modifier, onVote: ((I
                     Modifier
                         .fillMaxWidth()
                         .heightIn(min = 44.dp)
-                        .clip(Corners.md)
+                        .clip(Corners.lg)
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
                         .drawBehind {
-                            if (share > 0f) drawRoundRect(fill, size = size.copy(width = size.width * share), cornerRadius = CornerRadius(8.dp.toPx()))
+                            if (share > 0f) drawRoundRect(fill, size = size.copy(width = size.width * share), cornerRadius = CornerRadius(Radius.lg.toPx()))
                         }
                         .then(
                             if (onVote == null) Modifier
@@ -344,7 +345,7 @@ internal fun WebsiteCard(postId: String, preview: WebsitePreview, modifier: Modi
     val open = { runCatching { uriHandler.openUri(preview.href) } }
     val image = preview.imageKey?.let { media.linkPreviewImage(postId, it) }
     var imageFailed by remember(image) { mutableStateOf(false) }
-    val shape = Corners.md
+    val shape = Corners.lg
     if (preview.isImage) {
         if (image == null) return
         AutoSizedImage(
@@ -470,7 +471,7 @@ private fun EmbedNote(icon: Int, text: String, lines: Int = 1) {
 @Composable
 internal fun EmbedSkeleton(website: Boolean) {
     val block = MaterialTheme.colorScheme.surfaceVariant
-    val shape = if (website) Corners.md else AttachmentShape
+    val shape = if (website) Corners.lg else AttachmentShape
     Column(
         Modifier
             .padding(top = if (website) 12.dp else 8.dp)

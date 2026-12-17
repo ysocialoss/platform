@@ -189,7 +189,7 @@ private fun Block(block: PostBlock, path: String, context: TextContext) {
             modifier = Modifier
                 .padding(vertical = 6.dp)
                 .then(if (context.tint == null) Modifier.fillMaxWidth() else Modifier)
-                .clip(Corners.md)
+                .clip(Corners.lg)
                 .background(context.tint?.copy(alpha = 0.12f) ?: MaterialTheme.colorScheme.surfaceVariant)
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp, vertical = 8.dp),
