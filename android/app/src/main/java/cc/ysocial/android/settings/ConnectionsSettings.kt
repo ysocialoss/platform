@@ -503,7 +503,7 @@ private fun ConnectionCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(stringResource(R.string.connections_display), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                Switch(checked = visible, onCheckedChange = null, enabled = enabled)
+                Switch(checked = visible, onCheckedChange = null, enabled = enabled, colors = settingsSwitchColors())
             }
         }
     }

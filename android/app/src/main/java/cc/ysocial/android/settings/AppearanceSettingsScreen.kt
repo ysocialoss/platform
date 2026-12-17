@@ -43,7 +43,7 @@ internal fun AppearanceSettingsContent(appearance: AppearanceSettings) {
         if (appearance.themeMode == ThemeMode.System) ListItem(
             headlineContent = { Text(text = stringResource(R.string.oled_dark)) },
             supportingContent = { Text(text = stringResource(R.string.oled_dark_description)) },
-            trailingContent = { Switch(checked = appearance.oledDark, onCheckedChange = null) },
+            trailingContent = { Switch(checked = appearance.oledDark, onCheckedChange = null, colors = settingsSwitchColors()) },
             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
             modifier = Modifier.toggleable(
                 value = appearance.oledDark,

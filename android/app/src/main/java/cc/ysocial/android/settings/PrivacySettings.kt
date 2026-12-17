@@ -123,8 +123,7 @@ private fun FeedActivitySettings(api: FeedApi) {
         }
     }
 
-    SettingsGroupTitle(stringResource(R.string.feed_activity))
-    SettingsNote(stringResource(R.string.feed_activity_body))
+    SettingsGroupTitle(stringResource(R.string.feed_activity), help = stringResource(R.string.feed_activity_body))
     TextButton(
         onClick = { openInBrowser(context, legalPage("feed")) },
         modifier = Modifier.padding(horizontal = 4.dp),
@@ -185,8 +184,7 @@ private fun YourData(api: AccountApi, onModeration: () -> Unit) {
             }
         }
     }
-    SettingsGroupTitle(stringResource(R.string.your_data))
-    SettingsNote(stringResource(R.string.your_data_body))
+    SettingsGroupTitle(stringResource(R.string.your_data), help = stringResource(R.string.your_data_body))
     Button(
         onClick = {
             busy = true

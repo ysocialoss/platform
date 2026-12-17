@@ -182,8 +182,7 @@ private fun InviteSettings(api: InvitesApi) {
         }
     }
 
-    SettingsGroupTitle(stringResource(R.string.invites))
-    SettingsNote(stringResource(R.string.invites_body))
+    SettingsGroupTitle(stringResource(R.string.invites), help = stringResource(R.string.invites_body))
     val loaded = list
     val failure = loadError
     when {
