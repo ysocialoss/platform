@@ -372,7 +372,7 @@ private fun AuthGate(
         if (viewerKnown) {
             composers.viewerChanged(composerViewer)
             postMenu.viewerChanged(composerViewer)
-            relations.viewerChanged(composerViewer)
+            relations.viewerChanged(composerViewer, active?.user?.handle)
         }
     }
     // The repost menu's "Quote" opens a composer for a quote of that post.

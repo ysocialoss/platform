@@ -1,5 +1,7 @@
 package cc.ysocial.android.relations
 
+import kotlinx.coroutines.Job
+import cc.ysocial.shared.contract.ConnectionList
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +38,8 @@ class RelationsController(
     private var viewerId by mutableStateOf<String?>(null)
     private val relations = mutableStateMapOf<String, Relation>()
     private val loads = HashMap<String, Deferred<Boolean>>()
+    private var followingKnownAt by mutableStateOf<Long?>(null)
+    private var followingLoad: Job? = null
 
     /** Ids of the accounts the viewer blocked, from the moment they confirmed. Their posts are left out everywhere. */
     var blocked by mutableStateOf<Set<String>>(emptySet())
@@ -57,9 +61,12 @@ class RelationsController(
     /** Ids of accounts the viewer has just followed, unfollowed, blocked or unblocked, so counts can be loaded again. */
     val changes: SharedFlow<String> = _changes
 
-    fun viewerChanged(id: String?) {
+    fun viewerChanged(id: String?, handle: String? = null) {
         if (id == viewerId) return
         viewerId = id
+        followingLoad?.cancel()
+        followingKnownAt = null
+        if (id != null && handle != null) followingLoad = scope.launch { loadFollowing(id, handle) }
         loads.values.forEach { it.cancel() }
         loads.clear()
         relations.clear()
@@ -74,13 +81,33 @@ class RelationsController(
         viewerId != null && person.id.isNotEmpty() && person.id != viewerId && interactions.canReply
 
     /** Null while unknown. */
-    fun relation(person: PostAuthor): Relation? = relations[person.id]
+    fun relation(person: PostAuthor): Relation? =
+        relations[person.id] ?: followingKnownAt?.takeIf { person.id.isNotEmpty() && person.id != viewerId }?.let { Relation(false, it) }
+
+    private suspend fun loadFollowing(viewer: String, handle: String) {
+        val since = System.nanoTime()
+        val followed = ArrayList<String>()
+        var cursor: String? = null
+        try {
+            repeat(FOLLOWING_PAGES) {
+                val page = profiles.connections(handle, ConnectionList.Following, cursor)
+                page.users.mapTo(followed) { it.id }
+                cursor = page.nextCursor ?: run {
+                    if (viewer != viewerId) return
+                    followed.forEach { record(it, true, since) }
+                    followingKnownAt = since
+                    return
+                }
+            }
+        } catch (_: ApiError) {
+        }
+    }
 
     fun isBlocked(id: String): Boolean = id in blocked
 
     /** Loads whether the viewer follows [person], unless that's known and recent. False if it's still unknown after. */
     suspend fun load(person: PostAuthor): Boolean {
-        val known = relations[person.id]
+        val known = relation(person)
         if (known != null && (known.sending || System.nanoTime() - known.knownAt < FRESH_NANOS)) return true
         val load = loads.getOrPut(person.id) {
             val since = System.nanoTime()
@@ -113,7 +140,7 @@ class RelationsController(
 
     /** Follows or unfollows [person]. Shows at once, and is undone if it fails. */
     fun toggleFollow(person: PostAuthor) {
-        val before = relations[person.id] ?: return
+        val before = relation(person) ?: return
         if (before.sending) return
         val viewer = viewerId
         val follow = !before.following
@@ -193,6 +220,7 @@ class RelationsController(
     private companion object {
         /** How long a loaded follow state is trusted without asking again. */
         const val FRESH_NANOS = 60_000_000_000L
+        const val FOLLOWING_PAGES = 20
     }
 }
 

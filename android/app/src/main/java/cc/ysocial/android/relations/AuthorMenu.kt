@@ -1,10 +1,18 @@
 package cc.ysocial.android.relations
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.MaterialTheme
 import cc.ysocial.android.ui.components.PopupMenu
 import cc.ysocial.android.ui.components.ActionMenuItem
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -16,7 +24,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import cc.ysocial.android.R
 import cc.ysocial.android.post.LocalOpenProfile
 import cc.ysocial.android.post.PostAuthor
@@ -51,6 +61,9 @@ class AuthorTap internal constructor(
             if (loaded == false) openProfile() else decide(relations.relation(author)?.following == true)
         }
     }
+
+    val followBadge: Boolean
+        get() = relations != null && relations.canRelateTo(author) && relations.relation(author)?.following == false
 
     private fun decide(following: Boolean) {
         if (following) openProfile() else menuOpen = true
@@ -110,6 +123,21 @@ fun AuthorMenu(tap: AuthorTap) {
             )
         },
     )
+}
+
+@Composable
+fun FollowBadge(modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        modifier
+            .size(18.dp)
+            .border(2.dp, colors.background, CircleShape)
+            .padding(2.dp)
+            .background(colors.primary, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(LucideR.drawable.lucide_ic_plus), null, Modifier.size(10.dp), tint = colors.onPrimary)
+    }
 }
 
 /** The handle of the profile being shown, if any. */

@@ -1,5 +1,7 @@
 package cc.ysocial.android.post
 
+import androidx.compose.foundation.layout.offset
+import cc.ysocial.android.relations.FollowBadge
 import cc.ysocial.android.post.composer.PostComposers
 import cc.ysocial.android.post.composer.PostComposerDialog
 import androidx.compose.foundation.layout.heightIn
@@ -302,7 +304,10 @@ internal fun FocusedPost(post: Post, connectFromPrev: Boolean) {
             val toProfile = if (authorTap != null) Modifier.clickable(onClick = authorTap::tap) else Modifier
             Box {
                 UserAvatar(post.author.avatarUrl, Modifier.size(44.dp).then(toProfile), userId = post.author.id, name = post.author.displayName.ifBlank { post.author.handle })
-                if (authorTap != null) AuthorMenu(authorTap)
+                if (authorTap != null) {
+                    if (authorTap.followBadge) FollowBadge(Modifier.align(Alignment.BottomEnd).offset(x = 4.dp, y = 4.dp))
+                    AuthorMenu(authorTap)
+                }
             }
             Column(Modifier.weight(1f).then(toProfile)) {
                 PaintedName(
