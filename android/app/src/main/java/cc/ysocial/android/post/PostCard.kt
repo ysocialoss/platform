@@ -102,6 +102,7 @@ private fun TrackedCard(
             .then(if (post.pending) Modifier.alpha(PendingAlpha) else Modifier)
             .then(if (openPost != null && !post.pending) Modifier.clickable {
                 track(FeedEventType.Open, null, null)
+                PostPeek.put(post)
                 openPost(post.id)
             } else Modifier)
             .drawBehind {

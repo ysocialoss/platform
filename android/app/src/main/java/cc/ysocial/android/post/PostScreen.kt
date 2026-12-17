@@ -1,6 +1,6 @@
 package cc.ysocial.android.post
 
-import cc.ysocial.android.ui.components.DelayedProgress
+import cc.ysocial.android.ui.components.SkeletonPost
 import cc.ysocial.android.ui.components.predictiveBack
 import cc.ysocial.android.ui.components.PullToRefresh
 import cc.ysocial.android.post.composer.PostComposers
@@ -13,7 +13,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,6 +51,8 @@ import cc.ysocial.android.post.menu.LocalPostMenu
 import cc.ysocial.shared.api.PostsApi
 import cc.ysocial.shared.network.ApiError
 import com.composables.icons.lucide.R as LucideR
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import cc.ysocial.android.feed.TrackDetail
@@ -259,7 +260,7 @@ fun PostScreen(
                         }) { Text(stringResource(R.string.retry)) }
                     }
                 }
-                else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { DelayedProgress() }
+                else -> ThreadLoading(remember(postId) { PostPeek.get(postId) })
             }
         }
     }
@@ -269,6 +270,25 @@ fun PostScreen(
 @Composable
 internal fun FocusedPost(post: Post, connectFromPrev: Boolean) {
     PostCard(post = post, connectFromPrev = connectFromPrev, showReplyContext = false, focused = true)
+}
+
+@Composable
+private fun ThreadLoading(peek: Post?) {
+    LazyColumn(Modifier.fillMaxSize(), userScrollEnabled = false) {
+        item(key = "post") {
+            if (peek != null) FocusedPost(peek, connectFromPrev = false) else SkeletonPost(lines = 3)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
+        item(key = "replies") {
+            Text(
+                stringResource(R.string.post_replies_heading),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+            )
+        }
+        items(4) { SkeletonPost() }
+    }
 }
 
 @Composable
