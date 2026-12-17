@@ -71,10 +71,11 @@ fun <T> JellyRadio(
         val instant = first.intValue == -1 || widths.any { it == 0 }
         first.intValue = at
         val push = widths[at] * Swell / 2f + barge
+        val anchor = if (at == 0) widths[0] * Swell / 2f else push - widths[0] * Shrink / 2f
         motions.forEachIndexed { index, motion ->
             val on = index == at
             val far = abs(index - at)
-            val x = sign((index - at).toFloat()) * push
+            val x = sign((index - at).toFloat()) * push + anchor
             val scale = if (on) 1f + Swell else 1f - Shrink
             if (instant) {
                 motion.x.snapTo(x)
