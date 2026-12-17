@@ -1,9 +1,10 @@
 package cc.ysocial.android.relations
 
-import cc.ysocial.android.ui.components.ActionMenuSheet
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.MaterialTheme
+import cc.ysocial.android.ui.components.PopupMenu
 import cc.ysocial.android.ui.components.ActionMenuItem
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -15,9 +16,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import cc.ysocial.android.R
 import cc.ysocial.android.post.LocalOpenProfile
 import cc.ysocial.android.post.PostAuthor
@@ -81,10 +80,11 @@ fun AuthorMenu(tap: AuthorTap) {
     val relations = tap.relations ?: return
     val close = { tap.menuOpen = false }
     if (tap.menuOpen) LaunchedEffect(tap) { relations.load(tap.author) }
-    if (!tap.menuOpen) return
     val relation = relations.relation(tap.author)
     val following = relation?.following == true
-    ActionMenuSheet(
+    PopupMenu(
+        expanded = tap.menuOpen,
+        onDismiss = close,
         items = listOf(
             ActionMenuItem(
                 stringResource(if (following) R.string.unfollow else R.string.follow),
@@ -93,8 +93,22 @@ fun AuthorMenu(tap: AuthorTap) {
             ) { relations.toggleFollow(tap.author) },
             ActionMenuItem(stringResource(R.string.open_profile), LucideR.drawable.lucide_ic_user_round) { tap.openProfile() },
         ),
-        onDismiss = close,
-        title = tap.author.displayName.ifBlank { "@" + tap.author.handle },
+        header = {
+            Text(
+                tap.author.displayName.ifBlank { tap.author.handle },
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "@" + tap.author.handle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
     )
 }
 
