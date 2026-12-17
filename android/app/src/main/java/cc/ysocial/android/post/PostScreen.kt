@@ -3,14 +3,11 @@ package cc.ysocial.android.post
 import cc.ysocial.android.ui.components.DelayedProgress
 import cc.ysocial.android.ui.components.predictiveBack
 import cc.ysocial.android.ui.components.PullToRefresh
-import androidx.compose.foundation.layout.offset
-import cc.ysocial.android.relations.FollowBadge
 import cc.ysocial.android.post.composer.PostComposers
 import cc.ysocial.android.post.composer.FeedComposer
 import androidx.compose.foundation.background
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.foundation.clickable
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
@@ -52,20 +49,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import cc.ysocial.android.R
 import cc.ysocial.android.post.menu.LocalPostMenu
-import cc.ysocial.android.post.menu.PostMenuButton
-import cc.ysocial.android.relations.AuthorMenu
-import cc.ysocial.android.relations.rememberAuthorTap
-import cc.ysocial.android.ui.components.UserAvatar
 import cc.ysocial.shared.api.PostsApi
 import cc.ysocial.shared.network.ApiError
 import com.composables.icons.lucide.R as LucideR
-import java.text.DateFormat
-import java.util.Date
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import cc.ysocial.android.feed.TrackDetail
 import cc.ysocial.android.feed.LocalFeedPlace
-import cc.ysocial.android.ui.components.PaintedName
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
@@ -278,55 +268,7 @@ fun PostScreen(
 /** The post the view is about: larger text and its full date. */
 @Composable
 internal fun FocusedPost(post: Post, connectFromPrev: Boolean) {
-    // Edited or saved since the thread was loaded.
-    @Suppress("NAME_SHADOWING")
-    val post = LocalPostMenu.current?.current(post) ?: post
-    val lineColor = MaterialTheme.colorScheme.outlineVariant
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .drawBehind {
-                if (connectFromPrev) {
-                    val x = (16.dp + AvatarSize / 2).toPx()
-                    drawLine(lineColor, Offset(x, 0f), Offset(x, 8.dp.toPx()), 2.dp.toPx())
-                }
-            }
-            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp - ActionPadding),
-    ) {
-        val authorTap = rememberAuthorTap(post.author)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            val toProfile = if (authorTap != null) Modifier.clickable(onClick = authorTap::tap) else Modifier
-            Box {
-                UserAvatar(post.author.avatarUrl, Modifier.size(44.dp).then(toProfile), userId = post.author.id, name = post.author.displayName.ifBlank { post.author.handle })
-                if (authorTap != null) {
-                    if (authorTap.followBadge) FollowBadge(Modifier.align(Alignment.BottomEnd).offset(x = 4.dp, y = 4.dp))
-                    AuthorMenu(authorTap)
-                }
-            }
-            Column(Modifier.weight(1f).then(toProfile)) {
-                PaintedName(
-                    post.author.displayName,
-                    post.author.paint?.definition,
-                    star = post.author.eveStar,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                )
-                Text("@" + post.author.handle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            PostMenuButton(post)
-        }
-        PostBody(post = post, textStyle = FocusedPostTextStyle, modifier = Modifier.padding(top = 12.dp))
-        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(post.createdAt)),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (post.editedAt != null && !post.pending) EditedButton(post.id, Modifier.padding(start = 4.dp))
-        }
-        PostActions(post = post, modifier = Modifier.padding(top = 6.dp))
-    }
+    PostCard(post = post, connectFromPrev = connectFromPrev, showReplyContext = false, focused = true)
 }
 
 @Composable
