@@ -1,5 +1,6 @@
 package cc.ysocial.android.settings
 
+import androidx.compose.foundation.layout.ColumnScope
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,31 +29,36 @@ fun SettingsScreen(
     onSignOut: (() -> Unit)? = null,
 ) {
     SettingsPage(title = stringResource(R.string.settings), onBack = onClose, modifier = modifier) {
-        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            SettingsSection.entries.forEach { section ->
-                SettingsRow(
-                    title = stringResource(section.title),
-                    icon = painterResource(section.icon),
-                    onClick = { onSectionClick(section) },
-                )
-            }
-            SiteLinksSetting()
-            if (onSignOut != null) {
-                SettingsRow(
-                    title = stringResource(R.string.sign_out),
-                    icon = painterResource(LucideR.drawable.lucide_ic_log_out),
-                    onClick = onSignOut,
-                )
-            }
+        SettingsList(onSectionClick, onSignOut)
+    }
+}
+
+@Composable
+fun ColumnScope.SettingsList(onSectionClick: (SettingsSection) -> Unit, onSignOut: (() -> Unit)?) {
+    Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        SettingsSection.entries.forEach { section ->
+            SettingsRow(
+                title = stringResource(section.title),
+                icon = painterResource(section.icon),
+                onClick = { onSectionClick(section) },
+            )
         }
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            BuildLabel()
-            SourceCodeLabel()
+        SiteLinksSetting()
+        if (onSignOut != null) {
+            SettingsRow(
+                title = stringResource(R.string.sign_out),
+                icon = painterResource(LucideR.drawable.lucide_ic_log_out),
+                onClick = onSignOut,
+            )
         }
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        BuildLabel()
+        SourceCodeLabel()
     }
 }
 

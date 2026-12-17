@@ -1,16 +1,13 @@
 package cc.ysocial.android.profile.edit
 
-import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -74,41 +71,23 @@ import com.composables.icons.lucide.R as LucideR
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
-/** "Edit profile", sliding in over the app. */
-@Composable
-fun EditProfileOverlay(
-    visible: Boolean,
-    apis: AccountApis,
-    handle: String,
-    cached: Profile?,
-    connections: (@Composable () -> Unit)?,
-    onChanged: () -> Unit,
-    onClose: () -> Unit,
-) {
-    AnimatedVisibility(visible = visible, enter = slideInHorizontally { it }, exit = slideOutHorizontally { it }) {
-        EditProfileScreen(apis, handle, cached, connections, onChanged, onClose)
-    }
-}
-
-private enum class EditTab(@StringRes val label: Int) {
+enum class EditTab(@StringRes val label: Int) {
     Profile(R.string.edit_tab_profile),
     Paint(R.string.edit_tab_paint),
-    Connections(R.string.edit_tab_connections),
+    Settings(R.string.settings),
 }
 
-/**
- * The web's edit dialog as a screen: banner, picture and texts; the name paint; and [connections],
- * null while the account waits for approval. Pictures and paint are saved as they're chosen, the
- * texts with the button. [onChanged] follows every save.
- */
 @Composable
-private fun EditProfileScreen(
+fun AccountSettingsHome(
     apis: AccountApis,
     handle: String,
     cached: Profile?,
-    connections: (@Composable () -> Unit)?,
+    tab: EditTab,
+    onTab: (EditTab) -> Unit,
+    settings: @Composable ColumnScope.() -> Unit,
     onChanged: () -> Unit,
     onClose: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -139,10 +118,8 @@ private fun EditProfileScreen(
     }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var tab by rememberSaveable { mutableStateOf(EditTab.Profile) }
     var picture by rememberSaveable { mutableStateOf(false) }
     var banner by rememberSaveable { mutableStateOf(false) }
-    BackHandler { if (!saving) onClose() }
 
     val editing = draft ?: details
     val status = rememberHandleStatus(apis.account, editing?.handle.orEmpty(), details?.handle.orEmpty())
@@ -153,14 +130,15 @@ private fun EditProfileScreen(
         val before = details ?: return
         val after = editing?.let { it.copy(pronouns = it.pronouns.trim()) } ?: return
         if (saving || !valid) return
-        if (after == before) return onClose()
+        if (after == before) return
         saving = true
         error = null
         scope.launch {
             try {
                 apis.account.updateProfile(before, after)
+                profile = profile?.copy(handle = after.handle, displayName = after.displayName, bio = after.bio, pronouns = after.pronouns)
+                draft = null
                 onChanged()
-                onClose()
             } catch (failure: ApiError) {
                 error = errorMessage(context, failure)
             } finally {
@@ -169,7 +147,7 @@ private fun EditProfileScreen(
         }
     }
 
-    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+    Surface(color = MaterialTheme.colorScheme.background, modifier = modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(
                 Modifier.fillMaxWidth().height(64.dp).padding(start = 4.dp, end = 16.dp),
@@ -179,13 +157,13 @@ private fun EditProfileScreen(
                     Icon(painterResource(LucideR.drawable.lucide_ic_arrow_left), stringResource(R.string.back))
                 }
                 Text(
-                    stringResource(R.string.edit_profile),
+                    stringResource(R.string.settings),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f).padding(start = 4.dp),
                 )
                 if (tab == EditTab.Profile && editing != null) {
-                    Button(onClick = ::save, enabled = valid && !saving) {
+                    Button(onClick = ::save, enabled = valid && !saving && editing != details) {
                         Text(stringResource(if (saving) R.string.picture_saving else R.string.edit_save))
                     }
                 }
@@ -193,9 +171,8 @@ private fun EditProfileScreen(
             val paintsOff = LocalNamePaintsDisabled.current
             val tabs = EditTab.entries.filter {
                 when (it) {
-                    EditTab.Profile -> true
                     EditTab.Paint -> !paintsOff
-                    EditTab.Connections -> connections != null
+                    else -> true
                 }
             }
             val shown = if (tab in tabs) tab else EditTab.Profile
@@ -205,10 +182,12 @@ private fun EditProfileScreen(
                     labels = tabs.map { stringResource(it.label) },
                     selected = tabs.indexOf(shown),
                     position = { position },
-                    onSelect = { if (!saving) tab = tabs[it] },
+                    onSelect = { if (!saving) onTab(tabs[it]) },
                 )
             }
-            Column(
+            if (shown == EditTab.Settings) {
+                Column(Modifier.weight(1f).fillMaxWidth().navigationBarsPadding()) { settings() }
+            } else Column(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
@@ -220,7 +199,6 @@ private fun EditProfileScreen(
             ) {
                 val failure = loadError
                 when {
-                    shown == EditTab.Connections -> connections?.invoke()
                     saved == null || editing == null -> if (failure != null) {
                         ErrorText("${stringResource(R.string.profile_load_failed)} (${failure.traceCode})")
                         OutlinedButton(onClick = { attempt++ }) { Text(stringResource(R.string.try_again)) }

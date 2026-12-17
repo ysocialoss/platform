@@ -441,8 +441,8 @@ private fun ProfileTopBar(handle: String, onBack: (() -> Unit)?, onEdit: (() -> 
             if (onEdit != null) {
                 IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
                     Icon(
-                        painterResource(LucideR.drawable.lucide_ic_pen),
-                        stringResource(R.string.edit_profile),
+                        painterResource(LucideR.drawable.lucide_ic_settings),
+                        stringResource(R.string.settings),
                         Modifier.size(16.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

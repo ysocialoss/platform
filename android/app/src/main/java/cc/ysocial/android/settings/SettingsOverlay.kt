@@ -34,6 +34,7 @@ fun SettingsOverlay(
     appearance: AppearanceSettings,
     onSignOut: (() -> Unit)? = null,
     sectionContent: @Composable ColumnScope.(SettingsSection) -> Unit = {},
+    home: (@Composable (list: @Composable ColumnScope.() -> Unit, modifier: Modifier) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     var section by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
@@ -78,16 +79,21 @@ fun SettingsOverlay(
         enter = slideInHorizontally { it },
         exit = slideOutHorizontally { it },
     ) {
-        SettingsScreen(
-            onClose = onClose,
-            onSignOut = onSignOut,
-            onSectionClick = {
-                scope.launch { sectionBack.snapTo(0f) }
-                lastSection = it
-                section = it
-            },
-            modifier = Modifier.predictiveBack(settingsBack),
-        )
+        val openSection: (SettingsSection) -> Unit = {
+            scope.launch { sectionBack.snapTo(0f) }
+            lastSection = it
+            section = it
+        }
+        if (home != null) {
+            home({ SettingsList(openSection, onSignOut) }, Modifier.predictiveBack(settingsBack))
+        } else {
+            SettingsScreen(
+                onClose = onClose,
+                onSignOut = onSignOut,
+                onSectionClick = openSection,
+                modifier = Modifier.predictiveBack(settingsBack),
+            )
+        }
     }
     AnimatedVisibility(
         visible = visible && section != null,

@@ -892,7 +892,6 @@
     <!-- Editing the profile -->
     <string name="edit_tab_profile">Profile</string>
     <string name="edit_tab_paint">Paint</string>
-    <string name="edit_tab_connections">Connections</string>
     <string name="profile_name">Name</string>
     <string name="profile_name_blank">Name can\'t be blank.</string>
     <string name="profile_name_long">Use at most 32 characters.</string>
@@ -931,7 +930,6 @@
     <!-- Settings: account -->
     <string name="settings_sign_in">Sign in to change these settings.</string>
     <string name="settings_waitlist">These settings open once your account is approved.</string>
-    <string name="account_no_bio">No bio yet.</string>
     <string name="account_danger">Danger zone</string>
     <string name="account_delete">Delete account</string>
     <string name="account_delete_title">Delete your account?</string>

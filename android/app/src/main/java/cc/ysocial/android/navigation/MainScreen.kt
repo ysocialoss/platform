@@ -92,6 +92,7 @@ fun MainScreen(
     unreadActivity: Int = 0,
     // Settings about the account, by section. Previews show none.
     settingsContent: @Composable ColumnScope.(SettingsSection) -> Unit = {},
+    settingsHome: (@Composable (list: @Composable ColumnScope.() -> Unit, modifier: Modifier, onClose: () -> Unit) -> Unit)? = null,
     // The Profile tab: the account's profile, or sign-in when signed out. Previews show the sample.
     profileContent: @Composable (onSettingsClick: () -> Unit) -> Unit = {
         ProfileScreen()
@@ -266,6 +267,7 @@ fun MainScreen(
                     appearance = appearance,
                     onSignOut = onSignOut?.let { signOut -> { settingsOpen = false; signOut() } },
                     sectionContent = settingsContent,
+                    home = settingsHome?.let { home -> { list, modifier -> home(list, modifier) { settingsOpen = false } } },
                 )
             }
         }

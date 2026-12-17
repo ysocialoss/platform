@@ -98,7 +98,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.res.stringResource
 import cc.ysocial.android.account.AccountApis
-import cc.ysocial.android.profile.edit.EditProfileOverlay
+import cc.ysocial.android.profile.edit.AccountSettingsHome
+import cc.ysocial.android.profile.edit.EditTab
 import cc.ysocial.android.push.OpenTarget
 import cc.ysocial.android.push.PushController
 import cc.ysocial.android.push.PushNotification
@@ -107,7 +108,6 @@ import cc.ysocial.android.search.RecentSearches
 import cc.ysocial.android.search.SearchOverlay
 import cc.ysocial.android.settings.AccountSection
 import cc.ysocial.android.settings.BlockedAccountsOverlay
-import cc.ysocial.android.settings.ConnectionsSettings
 import cc.ysocial.android.ui.components.LocalNamePaintsDisabled
 import cc.ysocial.android.voicechat.LocalVoiceChat
 import cc.ysocial.android.voicechat.VoiceChatController
@@ -391,7 +391,7 @@ private fun AuthGate(
     // Search, from the home header.
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     // Editing the own profile, from the profile and the settings.
-    var editProfileOpen by rememberSaveable { mutableStateOf(false) }
+    var settingsTab by rememberSaveable { mutableStateOf(EditTab.Settings) }
     var blockedOpen by rememberSaveable { mutableStateOf(false) }
     var moderationOpen by rememberSaveable { mutableStateOf(false) }
     var navigationOpen by rememberSaveable { mutableStateOf(false) }
@@ -515,7 +515,7 @@ private fun AuthGate(
     }
     // Nothing over the tabs: what's under it isn't being read.
     val tabsVisible = postStack.isEmpty() && dm.openConversationId == null && !dm.settingsOpen && !savedOpen && !searchOpen &&
-        !editProfileOpen && !blockedOpen && !changelogOpen && !newPostOpen && composers.quote == null
+        !blockedOpen && !changelogOpen && !newPostOpen && composers.quote == null
     val browser = LocalUriHandler.current
     CompositionLocalProvider(
         LocalUriHandler provides remember(browser) { SiteLinks(browser, onOpenLink) },
@@ -650,6 +650,24 @@ private fun AuthGate(
                 unreadMessages = dm.unreadCount,
                 unreadActivity = notifications.unreadCount,
                 onSignOut = if (active != null) session::signOut else null,
+                settingsHome = if (account != null) {
+                    { list, modifier, onClose ->
+                        DisposableEffect(Unit) { onDispose { settingsTab = EditTab.Settings } }
+                        AccountSettingsHome(
+                            apis = accountApis,
+                            handle = account.handle,
+                            cached = profileCache[account.handle]?.profile,
+                            tab = settingsTab,
+                            onTab = { settingsTab = it },
+                            settings = list,
+                            onChanged = profileChanged,
+                            onClose = onClose,
+                            modifier = modifier,
+                        )
+                    }
+                } else {
+                    null
+                },
                 settingsContent = { section ->
                     AccountSection(
                         section = section,
@@ -662,7 +680,6 @@ private fun AuthGate(
                         dm = dm,
                         push = push,
                         onSignIn = { session.signIn(context) },
-                        onEditProfile = { editProfileOpen = true },
                         onProfileChanged = profileChanged,
                         onBlockedAccounts = { blockedOpen = true },
                         onModeration = { moderationOpen = true },
@@ -678,7 +695,10 @@ private fun AuthGate(
                         AccountProfileScreen(
                             account = account,
                             api = profiles,
-                            onEditProfileClick = { editProfileOpen = true },
+                            onEditProfileClick = {
+                                settingsTab = EditTab.Profile
+                                openSettings()
+                            },
                             edits = profileEdits,
                             cache = profileCache,
                         )
@@ -728,17 +748,6 @@ private fun AuthGate(
                 SavedPostsOverlay(visible = savedOpen && active != null, api = posts, onClose = { savedOpen = false })
             }
             BlockedAccountsOverlay(visible = blockedOpen && dmAllowed, relations = relations, onClose = { blockedOpen = false })
-            if (account != null) {
-                EditProfileOverlay(
-                    visible = editProfileOpen,
-                    apis = accountApis,
-                    handle = account.handle,
-                    cached = profileCache[account.handle]?.profile,
-                    connections = if (dmAllowed) ({ ConnectionsSettings(accountApis, onChanged = profileChanged) }) else null,
-                    onChanged = profileChanged,
-                    onClose = { editProfileOpen = false },
-                )
-            }
             CompositionLocalProvider(LocalFeedPlace provides FeedPlace(FeedSurface.Search, active = postStack.isEmpty())) {
                 SearchOverlay(visible = searchOpen && active != null, api = search, recent = recentSearches, onClose = { searchOpen = false })
             }
