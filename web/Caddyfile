@@ -1,0 +1,123 @@
+{
+	# prod and staging ingress terminates TLS. set AUTO_HTTPS=on and SITE_ADDRESS
+	# to a domain to let daddy(a.k.a caddy) manage certificates itself (single host only)
+	auto_https {$AUTO_HTTPS:off}
+	# no admin API: nothing needs it and it would be one more open port
+	admin off
+	servers {
+		trusted_proxies static private_ranges
+	}
+	log {
+		output stdout
+		format json
+	}
+}
+
+{$SITE_ADDRESS::8080} {
+	encode zstd gzip
+
+	# liveness/readiness probes. doesnt depend on the API.
+	handle /healthz {
+		respond "ok" 200
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' {$LIVEKIT_ORIGIN:}; frame-src https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		Permissions-Policy "microphone=(self), display-capture=(self), camera=(), geolocation=(), payment=(), usb=(), browsing-topics=()"
+		-Server
+	}
+
+	@backend path /api /api/* /auth /auth/* /webhooks /webhooks/*
+	handle @backend {
+		reverse_proxy {$API_UPSTREAM:127.0.0.1:3100} {
+			# ride out the API's rolling updates instead of returning 502
+			flush_interval -1
+			lb_try_duration 5s
+			lb_try_interval 250ms
+			fail_duration 10s
+			transport http {
+				dial_timeout 3s
+			}
+		}
+	}
+
+	@postbot {
+		path_regexp post ^/posts/([0-9a-fA-F-]{36})/?$
+		header_regexp User-Agent (?i)(bot|crawl|spider|slurp|facebookexternalhit|embedly|preview|whatsapp|telegram|discord|slack|signal|mastodon|bluesky|skype|vkshare|pinterest|linkedin|twitter|imessage)
+	}
+	handle @postbot {
+		rewrite * /api/og/posts/{re.post.1}
+		reverse_proxy {$API_UPSTREAM:127.0.0.1:3100} {
+			transport http {
+				dial_timeout 3s
+			}
+			@fallback status 4xx 5xx
+			handle_response @fallback {
+				rewrite * /index.html
+				root * {$WEB_ROOT:dist}
+				file_server
+			}
+		}
+	}
+
+	@profilebot {
+		path_regexp profile ^/@([a-zA-Z0-9_]{3,32})/?$
+		header_regexp User-Agent (?i)(bot|crawl|spider|slurp|facebookexternalhit|embedly|preview|whatsapp|telegram|discord|slack|signal|mastodon|bluesky|skype|vkshare|pinterest|linkedin|twitter|imessage)
+	}
+	handle @profilebot {
+		rewrite * /api/og/profiles/{re.profile.1}
+		reverse_proxy {$API_UPSTREAM:127.0.0.1:3100} {
+			transport http {
+				dial_timeout 3s
+			}
+			@fallback status 4xx 5xx
+			handle_response @fallback {
+				rewrite * /index.html
+				root * {$WEB_ROOT:dist}
+				file_server
+			}
+		}
+	}
+
+	@eventsub host events.ysocial.cc
+	handle @eventsub {
+		redir https://ysocial.cc/events 302
+	}
+
+	@eventbot {
+		path_regexp event ^/events/([a-z0-9][a-z0-9-]{1,48})/?$
+		header_regexp User-Agent (?i)(bot|crawl|spider|slurp|facebookexternalhit|embedly|preview|whatsapp|telegram|discord|slack|signal|mastodon|bluesky|skype|vkshare|pinterest|linkedin|twitter|imessage)
+	}
+	handle @eventbot {
+		rewrite * /api/og/events/{re.event.1}
+		reverse_proxy {$API_UPSTREAM:127.0.0.1:3100} {
+			transport http {
+				dial_timeout 3s
+			}
+			@fallback status 4xx 5xx
+			handle_response @fallback {
+				rewrite * /index.html
+				root * {$WEB_ROOT:dist}
+				file_server
+			}
+		}
+	}
+
+	handle /assets/* {
+		root * {$WEB_ROOT:dist}
+		header >Cache-Control "public, max-age=31536000, immutable" {
+			match status 2xx
+		}
+		file_server
+	}
+
+	handle {
+		root * {$WEB_ROOT:dist}
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
