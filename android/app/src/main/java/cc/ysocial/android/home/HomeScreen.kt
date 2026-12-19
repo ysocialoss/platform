@@ -1,5 +1,8 @@
 package cc.ysocial.android.home
 
+import cc.ysocial.android.ui.components.pullOffset
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.WindowInsets
@@ -86,6 +89,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 // The web's mobile header is 4rem tall (min-h-16); compact, it shrinks like the nav (80%).
+val LocalComposerShift = staticCompositionLocalOf<() -> Float> { { 0f } }
+
 internal val HeaderHeight = 64.dp
 private val CompactHeaderHeight = 48.dp
 private val TabsHeight = 44.dp
@@ -112,7 +117,15 @@ fun HomeScreen(
     Box(modifier = modifier.fillMaxSize()) {
         val top = if (following) HeaderHeight + TabsHeight else HeaderHeight
         if (following) {
-            HorizontalPager(state = pagerState, beyondViewportPageCount = 1, modifier = Modifier.fillMaxSize()) { page -> feed(page, top) }
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val pageWidth = constraints.maxWidth.toFloat()
+                HorizontalPager(state = pagerState, beyondViewportPageCount = 1, modifier = Modifier.fillMaxSize()) { page ->
+                    val shift = remember(page, pagerState, pageWidth) {
+                        { (pagerState.currentPage + pagerState.currentPageOffsetFraction - page) * pageWidth }
+                    }
+                    CompositionLocalProvider(LocalComposerShift provides shift) { feed(page, top) }
+                }
+            }
         } else {
             feed(0, top)
         }
@@ -124,6 +137,7 @@ fun HomeScreen(
                     visible = !compact,
                     enter = expandVertically(tween(500, easing = NavEasing)) + fadeIn(tween(300)),
                     exit = shrinkVertically(tween(500, easing = NavEasing)) + fadeOut(tween(200)),
+                    modifier = Modifier.graphicsLayer { translationY = pullOffset(headerPull.active, 1) },
                 ) {
                     ProfileTabs(
                         labels = listOf(stringResource(R.string.feed_latest), stringResource(R.string.feed_following)),
@@ -189,6 +203,8 @@ fun FeedList(
     val scope = rememberCoroutineScope()
     val pullState = rememberPullState()
     val headerPull = LocalHeaderPull.current
+    val composerShift = LocalComposerShift.current
+    val stretch = { rank: Int -> if (headerPull == null) 0f else pullOffset(pullState, rank) }
     DisposableEffect(headerPull, pullState) {
         headerPull?.states?.add(pullState)
         onDispose { headerPull?.states?.remove(pullState) }
@@ -235,6 +251,7 @@ fun FeedList(
             state = pullState,
             indicatorTop = top,
             indicator = { if (headerPull == null) WordmarkPull(it) },
+            translateContent = headerPull == null,
         ) {
             LazyColumn(
                 state = listState,
@@ -245,13 +262,23 @@ fun FeedList(
                 item(key = "header") {
                     Column(Modifier.fillMaxWidth().heightIn(min = 1.dp)) {
                         if (composer != null) {
-                            Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp).onSizeChanged { composerHeight = it.height }) { composer() }
-                            Spacer(Modifier.height(24.dp))
+                            Box(
+                                Modifier
+                                    .graphicsLayer {
+                                        translationX = composerShift()
+                                        translationY = stretch(2)
+                                    }
+                                    .padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                                    .onSizeChanged { composerHeight = it.height },
+                            ) { composer() }
+                            Spacer(Modifier.height(12.dp))
                         }
-                        header()
+                        Box(Modifier.graphicsLayer { translationY = stretch(if (composer != null) 3 else 2) }) { header() }
                     }
                 }
                 itemsIndexed(feed, key = { _, it -> "${it.post.id}-${it.repostedBy?.handle}" }) { index, item ->
+                    val rank = index + if (composer != null) 4 else 3
+                    Column(Modifier.graphicsLayer { translationY = stretch(rank) }) {
                     PostPosition(index) {
                         FeedPost(
                             post = item.post,
@@ -261,6 +288,7 @@ fun FeedList(
                     }
                     ProfileDivider()
                     between?.invoke(index)
+                    }
                 }
                 when {
                     loading -> items(4, key = { "skeleton$it" }, contentType = { "skeleton" }) { SkeletonPost() }

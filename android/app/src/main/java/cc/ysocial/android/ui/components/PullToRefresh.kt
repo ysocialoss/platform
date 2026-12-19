@@ -133,6 +133,7 @@ fun PullToRefresh(
     state: PullState = rememberPullState(),
     indicatorTop: Dp = 0.dp,
     indicator: @Composable BoxScope.(PullState) -> Unit = { PullIndicator(it) },
+    translateContent: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val refresh by rememberUpdatedState(onRefresh)
@@ -152,7 +153,7 @@ fun PullToRefresh(
     }
     val density = LocalDensity.current
     Box(modifier.nestedScroll(state.connection).clipToBounds()) {
-        Box(Modifier.graphicsLayer { translationY = state.pulled }) { content() }
+        Box(Modifier.graphicsLayer { if (translateContent) translationY = state.pulled }) { content() }
         Box(
             Modifier
                 .fillMaxWidth()
@@ -192,3 +193,9 @@ fun PullIndicator(state: PullState, refreshingLabel: String = stringResource(R.s
         )
     }
 }
+
+private const val StretchFactor = 0.55f
+private const val StretchRanks = 6
+
+fun pullOffset(state: PullState?, rank: Int): Float =
+    (state?.pulled ?: 0f) * StretchFactor * rank.coerceIn(0, StretchRanks) / StretchRanks
