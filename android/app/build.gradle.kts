@@ -137,26 +137,3 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
-
-abstract class BundleChangelog : DefaultTask() {
-    @get:InputFile
-    abstract val source: RegularFileProperty
-
-    @get:OutputDirectory
-    abstract val outputDir: DirectoryProperty
-
-    @TaskAction
-    fun copy() {
-        source.get().asFile.copyTo(outputDir.get().file("changelog.json").asFile, overwrite = true)
-    }
-}
-
-val bundleChangelog = tasks.register<BundleChangelog>("bundleChangelog") {
-    source.set(rootProject.layout.projectDirectory.file("changelog.json"))
-}
-
-androidComponents {
-    onVariants { variant ->
-        variant.sources.assets?.addGeneratedSourceDirectory(bundleChangelog, BundleChangelog::outputDir)
-    }
-}

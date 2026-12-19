@@ -208,7 +208,7 @@ class YsocialApp : Application(), SingletonImageLoader.Factory {
         posts = PostsApi(httpClient, seenAt = feedTracker::header)
         trending = TrendingTopics.create(this, feed, scope)
         profiles = ProfilesApi(httpClient)
-        changelog = ChangelogController.create(this, BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME, scope)
+        changelog = ChangelogController.create(this, httpClient, BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME, scope)
         events = EventsApi(httpClient, BuildConfig.API_URL)
         support = SupportApi(httpClient)
         postMedia = PostMedia(BuildConfig.API_URL, httpClient, posts, SongsApi(httpClient), profiles, PostAudioPlayer(this, scope))
