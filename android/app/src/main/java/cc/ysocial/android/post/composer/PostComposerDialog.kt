@@ -1,5 +1,6 @@
 package cc.ysocial.android.post.composer
 
+import cc.ysocial.android.ui.components.QuoteMarquee
 import androidx.compose.material3.ExperimentalMaterial3Api
 import cc.ysocial.android.ui.components.Sheet
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -18,7 +19,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -269,12 +269,11 @@ internal fun ComposerTextField(
     val style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface, lineHeight = 24.sp)
     Box(modifier.padding(top = 10.dp).animateContentSize()) {
         if (controller.text.text.isEmpty()) {
-            Text(
+            QuoteMarquee(
                 placeholder ?: ComposerInspiration.label(controller.inspiration),
                 style = style,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                maxLines = 1,
-                modifier = Modifier.fillMaxWidth().basicMarquee(initialDelayMillis = 1500, velocity = 20.dp),
+                modifier = Modifier.fillMaxWidth(),
             )
         }
         BasicTextField(

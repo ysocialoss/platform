@@ -1,5 +1,6 @@
 package cc.ysocial.android.home
 
+import cc.ysocial.android.ui.components.QuoteMarquee
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,17 +23,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cc.ysocial.android.R
@@ -52,25 +47,14 @@ fun InlineComposer(placeholder: String, onOpen: () -> Unit, modifier: Modifier =
             .clickable(role = Role.Button, onClickLabel = stringResource(R.string.new_post), onClick = onOpen)
             .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
     ) {
-        Text(
+        QuoteMarquee(
             text = placeholder,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Clip,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 36.dp)
-                .padding(top = 8.dp, end = 8.dp)
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    drawRect(
-                        brush = Brush.horizontalGradient(0.85f to Color.Black, 1f to Color.Transparent),
-                        blendMode = BlendMode.DstIn,
-                    )
-                },
+                .padding(top = 8.dp, end = 8.dp),
         )
         Row(
             modifier = Modifier.fillMaxWidth().offset(x = (-8).dp),
