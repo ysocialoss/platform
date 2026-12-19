@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backup before Android 12. The session is encrypted with a key that never leaves this device,
+     so a restored copy could not be read anyway; leave it out. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="session.xml" />
+    <exclude domain="sharedpref" path="dm_keys.xml" />
+</full-backup-content>
