@@ -101,7 +101,7 @@ private fun Tile(item: HomeMenuItem, modifier: Modifier, onClick: () -> Unit) {
             .padding(14.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Icon(painterResource(item.icon), null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
+        Icon(painterResource(item.icon), null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurface)
         Text(stringResource(item.label), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2)
     }
 }
