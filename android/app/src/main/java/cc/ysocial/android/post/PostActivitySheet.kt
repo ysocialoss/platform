@@ -122,13 +122,7 @@ private fun PostActivitySheet(post: Post, api: PostsApi, onDismiss: () -> Unit) 
                 stringResource(R.string.post_activity),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-            Text(
-                stringResource(if (voterOptions != null) R.string.post_activity_hint_poll else R.string.post_activity_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
             )
             ProfileTabs(
                 labels = tabs.map { stringResource(it.label) },

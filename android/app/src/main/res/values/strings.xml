@@ -249,8 +249,6 @@
     <string name="post_expand_thread">Expand thread by \@%1$s</string>
     <string name="post_activity_button">Activity</string>
     <string name="post_activity">Post activity</string>
-    <string name="post_activity_hint">See who liked, reposted, or quoted this post.</string>
-    <string name="post_activity_hint_poll">See who liked, reposted, quoted, or voted.</string>
     <string name="post_activity_likes">Likes</string>
     <string name="post_activity_reposts">Reposts</string>
     <string name="post_activity_quotes">Quotes</string>
