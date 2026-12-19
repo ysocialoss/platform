@@ -1260,10 +1260,12 @@ export const releases = pgTable("releases", {
   id: uuid().defaultRandom().primaryKey(),
   app: text().$type<(typeof changelogApps)[number]>().notNull(),
   tag: text().notNull(),
+  build: bigint({ mode: "number" }),
   createdAt: timestamp("created_at", { withTimezone: true, precision: 3 }).notNull().defaultNow(),
 }, (table) => [
   unique("releases_app_tag_unique").on(table.app, table.tag),
   index("releases_created_idx").on(table.createdAt),
+  index("releases_app_build_idx").on(table.app, table.build),
 ]);
 
 export const changelogEntries = pgTable("changelog_entries", {
