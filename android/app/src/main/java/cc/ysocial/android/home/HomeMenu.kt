@@ -215,10 +215,10 @@ fun SidebarTile(label: String, @DrawableRes icon: Int, modifier: Modifier = Modi
             .clip(Corners.xl)
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
             .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
-            .padding(vertical = 22.dp),
+            .padding(vertical = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(icon), label, Modifier.size(26.dp), tint = MaterialTheme.colorScheme.primary)
+        Icon(painterResource(icon), label, Modifier.size(21.dp), tint = MaterialTheme.colorScheme.onSurface)
     }
 }
 
