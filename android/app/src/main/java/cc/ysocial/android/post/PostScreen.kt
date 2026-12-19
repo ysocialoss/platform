@@ -268,14 +268,6 @@ private fun ThreadLoading(peek: Post?) {
             if (peek != null) FocusedPost(peek, connectFromPrev = false) else SkeletonPost(lines = 3)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
-        item(key = "replies") {
-            Text(
-                stringResource(R.string.post_replies_heading),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
-            )
-        }
         items(4) { SkeletonPost() }
     }
 }
