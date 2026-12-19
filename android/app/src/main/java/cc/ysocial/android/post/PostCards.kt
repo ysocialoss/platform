@@ -62,6 +62,7 @@ import cc.ysocial.android.ui.theme.VoiceChatDeep
 import cc.ysocial.android.ui.theme.VoiceChatGreen
 import cc.ysocial.shared.contract.PostPoll
 import cc.ysocial.shared.contract.PostQuote
+import cc.ysocial.shared.contract.QuotedPost
 import cc.ysocial.shared.contract.PostVoiceChat
 import cc.ysocial.shared.contract.WebsitePreview
 import coil3.compose.AsyncImage
@@ -404,7 +405,10 @@ internal fun WebsiteCard(postId: String, preview: WebsitePreview, modifier: Modi
 /** A card for a link to a post: its author, time, text and media, or "View post" when it can't be shown. */
 @Composable
 internal fun PostEmbedCard(href: String, post: ApiPost?, modifier: Modifier = Modifier) {
-    val openPost = LocalOpenPost.current
+    if (post != null) {
+        QuotedPostCard(PostQuote(post.asQuoted()), modifier.padding(top = 8.dp))
+        return
+    }
     val uriHandler = LocalUriHandler.current
     Box(
         modifier
@@ -413,65 +417,34 @@ internal fun PostEmbedCard(href: String, post: ApiPost?, modifier: Modifier = Mo
             .clip(AttachmentShape)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, AttachmentShape)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f))
-            .clickable {
-                if (post != null && openPost != null) openPost(post.id) else runCatching { uriHandler.openUri(href) }
-            }
+            .clickable { runCatching { uriHandler.openUri(href) } }
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
-        if (post == null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.post_embed_view_post), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                    Text(stringResource(R.string.post_embed_unavailable), style = SmallText, color = Muted)
-                }
-                Icon(painterResource(LucideR.drawable.lucide_ic_arrow_up_right), null, Modifier.size(16.dp), tint = Muted)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.post_embed_view_post), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.post_embed_unavailable), style = SmallText, color = Muted)
             }
-            return@Box
-        }
-        Row {
-            UserAvatar(post.author.avatarUrl, Modifier.size(28.dp), name = post.author.displayName.ifBlank { post.author.handle })
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    PaintedName(
-                        post.author.displayName,
-                        post.author.paint?.definition,
-                        star = post.author.eveStar,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    Text(
-                        "@${post.author.handle}",
-                        style = SmallText,
-                        color = Muted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    Text(timeAgo(post.createdAtMillis), style = SmallText, color = Muted, maxLines = 1)
-                }
-                if (post.content.isNotEmpty()) {
-                    Text(post.content, style = PostTextStyle, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                }
-                post.poll?.let { EmbedNote(LucideR.drawable.lucide_ic_list_checks, it.title, lines = 2) }
-                post.gif?.let { GifAttachment(it, maxHeight = CompactImageHeight) }
-                post.song?.let { EmbedNote(LucideR.drawable.lucide_ic_disc_3, stringResource(R.string.post_song_by, it.title, it.artist)) }
-                if (post.images.isNotEmpty()) PostImages(post.images, compact = true)
-            }
+            Icon(painterResource(LucideR.drawable.lucide_ic_arrow_up_right), null, Modifier.size(16.dp), tint = Muted)
         }
     }
 }
 
-@Composable
-private fun EmbedNote(icon: Int, text: String, lines: Int = 1) {
-    Row(verticalAlignment = Alignment.Top) {
-        Icon(painterResource(icon), null, Modifier.padding(top = 2.dp).size(16.dp), tint = Muted)
-        Spacer(Modifier.width(6.dp))
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = Muted, maxLines = lines, overflow = TextOverflow.Ellipsis)
-    }
-}
+private fun ApiPost.asQuoted() = QuotedPost(
+    id = id,
+    author = author,
+    content = content,
+    createdAt = createdAt,
+    editedAt = editedAt,
+    parentId = parentId,
+    imageIds = imageIds,
+    imageDetails = imageDetails,
+    gif = gif,
+    song = song,
+    pollTitle = poll?.title,
+    isQuote = quote != null,
+    mentions = mentions,
+)
 
 /** The outline of the card that's loading under the text. */
 @Composable
