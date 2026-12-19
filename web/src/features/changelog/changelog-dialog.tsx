@@ -11,7 +11,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage, sendRequest } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { closeChangelog, useChangelogState } from "./changelog-store";
+import { changelogQuery, closeChangelog, useChangelogState } from "./changelog-store";
 
 const categories = ["new", "improved", "fixed", "removed", "technical"] as const;
 type Category = (typeof categories)[number];
@@ -56,7 +56,6 @@ const releaseSchema = z.object({
   entries: z.array(entrySchema),
 });
 const pageSchema = z.object({
-  upcoming: z.array(entrySchema),
   releases: z.array(releaseSchema),
   nextCursor: z.nullable(z.string()),
 });
@@ -65,7 +64,7 @@ type Release = z.infer<typeof releaseSchema>;
 
 const loadPage = (before?: string, signal?: AbortSignal) =>
   sendRequest(
-    "/api/changelog" + (before ? "?before=" + encodeURIComponent(before) : ""),
+    "/api/changelog?" + changelogQuery() + (before ? "&before=" + encodeURIComponent(before) : ""),
     pageSchema,
     "GET",
     undefined,
@@ -93,7 +92,6 @@ export function ChangelogDialog() {
 }
 
 function ChangelogContent() {
-  const [upcoming, setUpcoming] = useState<Entry[]>([]);
   const [releases, setReleases] = useState<Release[] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -103,7 +101,6 @@ function ChangelogContent() {
     const controller = new AbortController();
     loadPage(undefined, controller.signal)
       .then((page) => {
-        setUpcoming(page.upcoming);
         setReleases(page.releases);
         setCursor(page.nextCursor);
       })
@@ -129,13 +126,10 @@ function ChangelogContent() {
 
   return (
     <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-1 pb-1">
-      {upcoming.length > 0 && (
-        <ReleaseGroup label="Coming soon" note="On staging, not live yet" entries={upcoming} />
-      )}
       {releases?.map((release, index) => (
         <ReleaseGroup
           key={release.id}
-          label={index === 0 && upcoming.length === 0 ? "Latest" : undefined}
+          label={index === 0 ? "Latest" : undefined}
           date={release.createdAt}
           entries={release.entries}
         />
@@ -147,7 +141,7 @@ function ChangelogContent() {
           {[0, 1, 2].map((key) => <Skeleton key={key} className="h-12 w-full" />)}
         </div>
       )}
-      {releases?.length === 0 && upcoming.length === 0 && (
+      {releases?.length === 0 && (
         <p className="py-6 text-center text-sm text-muted-foreground">No updates yet. Check back soon.</p>
       )}
       {cursor && (
@@ -159,17 +153,16 @@ function ChangelogContent() {
   );
 }
 
-function ReleaseGroup({ label, note, date, entries }: { label?: string; note?: string; date?: string; entries: Entry[] }) {
+function ReleaseGroup({ label, date, entries }: { label?: string; date?: string; entries: Entry[] }) {
   const groups = categories
     .map((category) => ({ category, items: entries.filter((entry) => entry.category === category) }))
     .filter((group) => group.items.length > 0);
   return (
     <section className="flex flex-col gap-6 rounded-2xl border border-border bg-card p-5 sm:p-6">
-      {(label || note || date) && (
+      {(label || date) && (
         <div className="-mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <p className="text-base font-medium">
             {label}
-            {note && <span className="ml-2 text-sm font-normal text-muted-foreground">{note}</span>}
           </p>
           {date && (
             <time dateTime={date} className="text-sm text-muted-foreground">
