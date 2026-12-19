@@ -1,6 +1,6 @@
 **Summary**
 
-<!-- Describe what changed and why. -->
+<!-- Describe what changed and why. Name the affected folders (api, web, web-admin, shared, android, desktop). -->
 
 **Deployment**
 
@@ -14,6 +14,6 @@
 
 <!-- Add screenshots for visual changes. Remove this section if it does not apply. -->
 
-**Related PRs** · [web](https://github.com/ysocialoss/web) · [api](https://github.com/ysocialoss/api)
+**Related PRs**
 
-<!-- Link companion PRs, including changes in other repositories. Remove this section if it does not apply. -->
+<!-- Link related PRs or issues. Remove this section if it does not apply. -->
