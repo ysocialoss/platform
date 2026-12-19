@@ -49,7 +49,13 @@ class ChangelogController(
         scope.launch {
             try {
                 val changelog = load()
-                whatsNew = WhatsNew(changelog.whatsNew(stored.takeIf { it != NONE }, versionCode), versionName)
+                val acknowledged = stored.takeIf { it != NONE }
+                val fresh = changelog.releases.any { it.versionCode <= versionCode && (acknowledged == null || it.versionCode > acknowledged) }
+                if (fresh) {
+                    whatsNew = WhatsNew(changelog.whatsNew(acknowledged, versionCode), versionName)
+                } else {
+                    prefs.edit { putInt(KEY_VERSION, versionCode) }
+                }
             } catch (_: ApiError) {
             } finally {
                 checking = false
