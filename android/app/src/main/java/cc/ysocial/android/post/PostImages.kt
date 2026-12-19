@@ -1,5 +1,22 @@
 package cc.ysocial.android.post
 
+import kotlin.math.abs
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.SideEffect
+import androidx.compose.foundation.pager.PageSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Animatable
+import android.view.WindowManager
+import android.view.ViewGroup
+import android.graphics.drawable.ColorDrawable
 import cc.ysocial.android.ui.theme.Corners
 import android.graphics.Bitmap
 import android.widget.Toast
@@ -15,7 +32,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -98,27 +114,29 @@ internal fun PostImages(images: List<PostImage>, modifier: Modifier = Modifier, 
     val label = { index: Int ->
         if (single) R.string.post_image to emptyArray<Any>() else R.string.post_image_of to arrayOf<Any>(index + 1, images.size)
     }
-    Column(modifier.widthIn(max = 576.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        images.chunked(if (single) 1 else 2).forEachIndexed { row, pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                pair.forEachIndexed { column, image ->
-                    val index = row * 2 + column
-                    val (res, args) = label(index)
-                    val description = stringResource(R.string.post_open_image, stringResource(res, *args))
-                    Box(Modifier.weight(1f)) {
-                        PostImageTile(
-                            model = media.image(image.id),
-                            image = image,
-                            maxHeight = maxHeight,
-                            contentDescription = description,
-                            onClick = { open = index },
-                        )
-                    }
-                }
-                // An odd last image keeps the column width.
-                if (!single && pair.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
+    if (single) {
+        val image = images.first()
+        val (res, args) = label(0)
+        PostImageTile(
+            model = media.image(image.id),
+            image = image,
+            maxHeight = maxHeight,
+            contentDescription = stringResource(R.string.post_open_image, stringResource(res, *args)),
+            onClick = { open = 0 },
+            modifier = modifier.widthIn(max = 576.dp),
+        )
+    } else {
+        ImageCarousel(
+            images = images,
+            maxHeight = maxHeight,
+            model = { media.image(it.id) },
+            description = { index ->
+                val (res, args) = label(index)
+                stringResource(R.string.post_open_image, stringResource(res, *args))
+            },
+            onOpen = { open = it },
+            modifier = modifier.widthIn(max = 576.dp),
+        )
     }
     val track = LocalTrackPost.current
     LaunchedEffect(open) { if (open != null) track(FeedEventType.MediaOpen, null, null) }
@@ -133,7 +151,7 @@ internal fun PostImages(images: List<PostImage>, modifier: Modifier = Modifier, 
 
 /** One image: as wide as it is (at most [maxHeight] tall), on its blurhash until it has loaded. */
 @Composable
-private fun PostImageTile(model: String, image: PostImage, maxHeight: Dp, contentDescription: String, onClick: () -> Unit) {
+private fun PostImageTile(model: String, image: PostImage, maxHeight: Dp, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val ratio = image.aspectRatio
     val width = image.width
     val tap = Modifier
@@ -145,19 +163,89 @@ private fun PostImageTile(model: String, image: PostImage, maxHeight: Dp, conten
         }
     if (ratio == null || width == null) {
         // Unknown size: the image sets its own shape once it loads.
-        AutoSizedImage(model, null, maxHeight, ContentScale.Fit, tap)
+        AutoSizedImage(model, null, maxHeight, ContentScale.Fit, modifier.then(tap))
         return
     }
     val placeholder = rememberBlurhash(image.blurhash)
     var loaded by remember(model) { mutableStateOf(false) }
     val alpha by animateFloatAsState(if (loaded) 1f else 0f, tween(300), label = "image")
     Box(
-        Modifier
+        modifier
             .widthIn(max = minOf(width.dp, maxHeight * ratio))
             .fillMaxWidth()
             .aspectRatio(ratio)
             .then(tap)
             .background(MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        if (placeholder != null && alpha < 1f) {
+            Image(placeholder, null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
+        }
+        AsyncImage(
+            model = model,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            onSuccess = { loaded = true },
+            modifier = Modifier.fillMaxSize().alpha(alpha),
+        )
+    }
+}
+
+@Composable
+private fun ImageCarousel(
+    images: List<PostImage>,
+    maxHeight: Dp,
+    model: (PostImage) -> String,
+    description: @Composable (Int) -> String,
+    onOpen: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val pager = rememberPagerState { images.size }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val pageWidth = maxWidth * 0.86f
+            val ratio = images.firstNotNullOfOrNull { it.aspectRatio } ?: (4f / 3f)
+            val height = (pageWidth / ratio.coerceIn(0.6f, 2.4f)).coerceIn(CompactImageHeight, maxHeight)
+            HorizontalPager(
+                state = pager,
+                pageSize = PageSize.Fixed(pageWidth),
+                pageSpacing = 8.dp,
+                modifier = Modifier.fillMaxWidth().height(height),
+            ) { page ->
+                CarouselTile(model(images[page]), images[page], description(page)) { onOpen(page) }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+        ) {
+            repeat(images.size) { dot ->
+                val active = dot == pager.currentPage
+                Box(
+                    Modifier
+                        .size(width = if (active) 14.dp else 5.dp, height = 5.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (active) 0.8f else 0.25f)),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CarouselTile(model: String, image: PostImage, contentDescription: String, onClick: () -> Unit) {
+    val placeholder = rememberBlurhash(image.blurhash)
+    var loaded by remember(model) { mutableStateOf(false) }
+    val alpha by animateFloatAsState(if (loaded) 1f else 0f, tween(300), label = "carousel")
+    Box(
+        Modifier
+            .fillMaxSize()
+            .clip(ImageShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick)
+            .semantics {
+                role = Role.Button
+                this.contentDescription = contentDescription
+            },
     ) {
         if (placeholder != null && alpha < 1f) {
             Image(placeholder, null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
@@ -211,20 +299,29 @@ internal fun rememberBlurhash(hash: String?): Painter? = remember(hash) {
 
 private const val BLURHASH_SIZE = 32
 
-/**
- * Images over everything, on black: swipe between them, pinch or double-tap to zoom (up to 6×).
- * At the top, the position and buttons to download, zoom and close; dots at the bottom.
- */
 @Composable
 internal fun ImageViewer(images: List<String>, startIndex: Int, onDismiss: () -> Unit) {
     val media = LocalPostMedia.current ?: return
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            window?.apply {
+                setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                setDimAmount(0f)
+                setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+                attributes = attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS }
+            }
+        }
         val pager = rememberPagerState(initialPage = startIndex) { images.size }
         val zoomStates = remember { mutableStateMapOf<Int, ZoomableState>() }
         val zoom = zoomStates[pager.currentPage]
         val zoomed = (zoom?.zoomFraction ?: 0f) > 0.01f
         val scope = rememberCoroutineScope()
         val context = LocalContext.current
+        val density = LocalDensity.current
+        val dismissDistance = with(density) { 120.dp.toPx() }
+        val drag = remember { Animatable(0f) }
+        val progress = (abs(drag.value) / (dismissDistance * 3)).coerceIn(0f, 1f)
         val failed = stringResource(R.string.post_image_download_failed)
         var downloading by remember { mutableStateOf<ByteArray?>(null) }
         var busy by remember { mutableStateOf(false) }
@@ -235,9 +332,49 @@ internal fun ImageViewer(images: List<String>, startIndex: Int, onDismiss: () ->
             runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } }
                 .onFailure { Toast.makeText(context, failed, Toast.LENGTH_SHORT).show() }
         }
-        Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.95f))) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 1f - progress))
+                .draggable(
+                    orientation = Orientation.Vertical,
+                    enabled = !zoomed,
+                    state = rememberDraggableState { delta -> scope.launch { drag.snapTo(drag.value + delta) } },
+                    onDragStopped = { velocity ->
+                        if (abs(drag.value) > dismissDistance || abs(velocity) > 2400f) {
+                            onDismiss()
+                        } else {
+                            drag.animateTo(0f, spring(dampingRatio = 0.8f))
+                        }
+                    },
+                ),
+        ) {
+            HorizontalPager(
+                state = pager,
+                userScrollEnabled = !zoomed,
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    translationY = drag.value
+                    val shrink = 1f - progress * 0.15f
+                    scaleX = shrink
+                    scaleY = shrink
+                },
+            ) { page ->
+                val state = rememberZoomableState(ZoomSpec(maxZoomFactor = MAX_ZOOM))
+                LaunchedEffect(state) { zoomStates[page] = state }
+                LaunchedEffect(pager.currentPage) { if (pager.currentPage != page) state.resetZoom(snap()) }
+                ZoomableAsyncImage(
+                    model = images[page],
+                    contentDescription = stringResource(R.string.post_image_of, page + 1, images.size),
+                    state = rememberZoomableImageState(state),
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             Row(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .alpha(1f - progress)
+                    .statusBarsPadding()
+                    .padding(start = 16.dp, end = 12.dp, top = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -276,28 +413,13 @@ internal fun ImageViewer(images: List<String>, startIndex: Int, onDismiss: () ->
                     ViewerButton(LucideR.drawable.lucide_ic_x, stringResource(R.string.post_image_close), onClick = onDismiss)
                 }
             }
-            HorizontalPager(
-                state = pager,
-                userScrollEnabled = !zoomed,
-                modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp),
-            ) { page ->
-                val state = rememberZoomableState(ZoomSpec(maxZoomFactor = MAX_ZOOM))
-                LaunchedEffect(state) { zoomStates[page] = state }
-                // Leaving a page puts it back to normal size.
-                LaunchedEffect(pager.currentPage) { if (pager.currentPage != page) state.resetZoom(snap()) }
-                val model = images[page]
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    ZoomableAsyncImage(
-                        model = model,
-                        contentDescription = stringResource(R.string.post_image_of, page + 1, images.size),
-                        state = rememberZoomableImageState(state),
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            }
             if (images.size > 1) {
                 Row(
-                    Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 8.dp, bottom = 16.dp),
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .alpha(1f - progress)
+                        .navigationBarsPadding()
+                        .padding(bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                 ) {
                     repeat(images.size) { dot ->
@@ -309,8 +431,6 @@ internal fun ImageViewer(images: List<String>, startIndex: Int, onDismiss: () ->
                         )
                     }
                 }
-            } else {
-                Spacer(Modifier.navigationBarsPadding().padding(bottom = 12.dp))
             }
         }
     }
