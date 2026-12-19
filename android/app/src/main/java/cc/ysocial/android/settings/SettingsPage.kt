@@ -46,7 +46,7 @@ import cc.ysocial.android.R
 import com.composables.icons.lucide.R as LucideR
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.AlertDialog
+import cc.ysocial.android.ui.components.AlertDialog
 import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Switch
 import cc.ysocial.android.ui.components.TextButton

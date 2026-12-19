@@ -1,7 +1,7 @@
 package cc.ysocial.android.relations
 
 import android.widget.Toast
-import androidx.compose.material3.AlertDialog
+import cc.ysocial.android.ui.components.AlertDialog
 import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable

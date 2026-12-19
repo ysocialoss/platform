@@ -1231,7 +1231,7 @@ private fun MessageActionsSheet(
         }
     }
     if (confirmDelete) {
-        androidx.compose.material3.AlertDialog(
+        cc.ysocial.android.ui.components.AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text(stringResource(R.string.dm_delete_title)) },
             text = { Text(stringResource(R.string.dm_delete_body)) },
