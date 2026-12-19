@@ -1,5 +1,10 @@
 package cc.ysocial.android.post.composer
 
+import androidx.compose.material3.ExperimentalMaterial3Api
+import cc.ysocial.android.ui.components.Sheet
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import cc.ysocial.android.ui.components.caretBrush
@@ -19,14 +24,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
@@ -41,7 +44,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.runtime.Composable
@@ -68,8 +70,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import cc.ysocial.android.R
 import cc.ysocial.android.dm.GifSearchSheet
@@ -94,6 +94,7 @@ import com.composables.icons.lucide.R as LucideR
  * asks to save it as a draft or discard it first, when drafts are on. [onPublish] gets the post to
  * send; the caller closes the composer then. [postError] is why the last post failed.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PostComposerDialog(
     controller: PostComposerController,
@@ -129,111 +130,109 @@ fun PostComposerDialog(
         }
     }
 
-    Dialog(
-        onDismissRequest = ::close,
-        properties = DialogProperties(
-            dismissOnClickOutside = false,
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
-    ) {
-        Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
-                ) {
-                    IconButton(onClick = ::close) {
-                        Icon(painterResource(LucideR.drawable.lucide_ic_x), stringResource(R.string.composer_close))
-                    }
-                    Text(
-                        stringResource(
-                            when {
-                                quote != null -> R.string.composer_quote_title
-                                replyTo != null -> R.string.composer_reply_title
-                                else -> R.string.new_post
-                            },
-                        ),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f),
-                    )
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { value ->
+            val blocked = value == SheetValue.Hidden && controller.draftsEnabled && controller.dirty
+            if (blocked) leaving = true
+            !blocked
+        },
+    )
+    Sheet(onDismiss = ::close, state = sheetState) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+            ) {
+                Text(
+                    stringResource(
+                        when {
+                            quote != null -> R.string.composer_quote_title
+                            replyTo != null -> R.string.composer_reply_title
+                            else -> R.string.new_post
+                        },
+                    ),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = ::close) {
+                    Icon(painterResource(LucideR.drawable.lucide_ic_x), stringResource(R.string.composer_close), Modifier.size(20.dp))
                 }
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp)
-                        .padding(bottom = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    // The post being answered, above the reply, as the conversation reads.
-                    replyTo?.let { ComposerReplyContext(it) }
-                    val voiceChat = controller.voiceChat
-                    if (voiceChat != null) {
-                        VoiceChatFields(
-                            controller = controller,
-                            chat = voiceChat,
-                            viewerId = viewerId,
-                            onTitleChange = { if (postError != null) onClearPostError() },
-                            onOpen = ::publish,
-                        )
-                        postError?.let { MessageText(composerMessage(it)) }
-                        return@Column
-                    }
-                    Row {
-                        UserAvatar(url = avatarUrl, modifier = Modifier.padding(top = 4.dp).size(40.dp), hat = true)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            ComposerTextField(
-                                controller = controller,
-                                enabled = controller.voice !is ComposerVoice.Recording,
-                                placeholder = when {
-                                    quote != null -> stringResource(R.string.composer_quote_placeholder)
-                                    replyTo != null -> stringResource(R.string.reply_to, replyTo.author.handle)
-                                    else -> null
-                                },
-                                onChange = { if (postError != null) onClearPostError() },
-                                focus = focus,
-                            )
-                            // Right under the text, the icons lined up with it (less an icon button's 12dp inset).
-                            ComposerActions(
-                                controller = controller,
-                                attachMenu = attachMenu,
-                                onAttachMenu = { attachMenu = it },
-                                onPickImages = tools.pickImages,
-                                onPickAudio = tools.pickAudio,
-                                onGif = { tools.gifPicker = true },
-                                onSong = { tools.songPicker = true },
-                                onRecord = tools.record,
-                                modifier = Modifier.offset(x = (-12).dp),
-                            )
-                        }
-                    }
-                    if (controller.mentionSuggestions.isNotEmpty()) {
-                        MentionSuggestions(controller.mentionSuggestions, controller::pickMention)
-                    } else if (controller.topicSuggestions.isNotEmpty()) {
-                        TopicSuggestions(controller.topicSuggestions, controller::pickTopic)
-                    }
-                    postError?.let { MessageText(composerMessage(it)) }
-                    ComposerAttachments(controller)
-                    quote?.let { ComposerQuotePreview(it) }
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                val recording = controller.voice as? ComposerVoice.Recording
-                if (recording != null) {
-                    RecordingBar(
-                        recorder = recording.recorder,
-                        onCancel = controller::cancelRecording,
-                        onSend = controller::finishRecording,
-                    )
-                } else if (controller.voiceChat == null) {
-                    ComposerBottomBar(
+            }
+            Column(
+                Modifier
+                    .weight(1f, fill = false)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                replyTo?.let { ComposerReplyContext(it) }
+                val voiceChat = controller.voiceChat
+                if (voiceChat != null) {
+                    VoiceChatFields(
                         controller = controller,
-                        onDrafts = { tools.draftsOpen = true },
-                        onPublish = ::publish,
+                        chat = voiceChat,
+                        viewerId = viewerId,
+                        onTitleChange = { if (postError != null) onClearPostError() },
+                        onOpen = ::publish,
                     )
+                    postError?.let { MessageText(composerMessage(it)) }
+                    return@Column
                 }
+                Row {
+                    UserAvatar(url = avatarUrl, modifier = Modifier.padding(top = 4.dp).size(40.dp), hat = true)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        ComposerTextField(
+                            controller = controller,
+                            enabled = controller.voice !is ComposerVoice.Recording,
+                            placeholder = when {
+                                quote != null -> stringResource(R.string.composer_quote_placeholder)
+                                replyTo != null -> stringResource(R.string.reply_to, replyTo.author.handle)
+                                else -> null
+                            },
+                            onChange = { if (postError != null) onClearPostError() },
+                            focus = focus,
+                        )
+                        ComposerActions(
+                            controller = controller,
+                            attachMenu = attachMenu,
+                            onAttachMenu = { attachMenu = it },
+                            onPickImages = tools.pickImages,
+                            onPickAudio = tools.pickAudio,
+                            onGif = { tools.gifPicker = true },
+                            onSong = { tools.songPicker = true },
+                            onRecord = tools.record,
+                            modifier = Modifier.offset(x = (-12).dp),
+                        )
+                    }
+                }
+                if (controller.mentionSuggestions.isNotEmpty()) {
+                    MentionSuggestions(controller.mentionSuggestions, controller::pickMention)
+                } else if (controller.topicSuggestions.isNotEmpty()) {
+                    TopicSuggestions(controller.topicSuggestions, controller::pickTopic)
+                }
+                postError?.let { MessageText(composerMessage(it)) }
+                ComposerAttachments(controller)
+                quote?.let { ComposerQuotePreview(it) }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            val recording = controller.voice as? ComposerVoice.Recording
+            if (recording != null) {
+                RecordingBar(
+                    recorder = recording.recorder,
+                    onCancel = controller::cancelRecording,
+                    onSend = controller::finishRecording,
+                )
+            } else if (controller.voiceChat == null) {
+                ComposerBottomBar(
+                    controller = controller,
+                    onDrafts = { tools.draftsOpen = true },
+                    onPublish = ::publish,
+                )
             }
         }
         ComposerToolSheets(controller, tools)
