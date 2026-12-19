@@ -272,7 +272,7 @@ private fun EventScreen(api: EventsApi, slug: String, onBack: () -> Unit) {
                 val link = BuildConfig.API_URL.trimEnd('/') + "/events/" + slug
                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link), null))
             }) {
-                Icon(painterResource(LucideR.drawable.lucide_ic_share_2), stringResource(R.string.share))
+                Icon(painterResource(LucideR.drawable.lucide_ic_link_2), stringResource(R.string.share))
             }
         }
         when (val state = load) {
