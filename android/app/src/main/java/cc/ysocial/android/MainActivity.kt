@@ -1,5 +1,8 @@
 package cc.ysocial.android
 
+import cc.ysocial.android.support.ReportOverlay
+import cc.ysocial.android.support.ContactOverlay
+import cc.ysocial.android.support.SupportApi
 import cc.ysocial.android.ui.components.SidebarPresence
 import cc.ysocial.android.ui.components.LocalSidebarPresence
 import cc.ysocial.android.home.StartupCurtain
@@ -225,6 +228,7 @@ class MainActivity : ComponentActivity() {
                                 appearance = appearance,
                                 changelog = app.changelog,
                                 events = app.events,
+                                support = app.support,
                                 translations = app.translations,
                                 suggestions = app.suggestions,
                                 search = app.search,
@@ -289,6 +293,7 @@ private fun AuthGate(
     appearance: AppearanceSettings,
     changelog: ChangelogController,
     events: EventsApi,
+    support: SupportApi,
     translations: PostTranslations,
     suggestions: SuggestionsApi,
     search: SearchApi,
@@ -401,6 +406,8 @@ private fun AuthGate(
     // The full changelog, from the profile's megaphone button.
     var changelogOpen by rememberSaveable { mutableStateOf(false) }
     var eventsOpen by rememberSaveable { mutableStateOf(false) }
+    var reportOpen by rememberSaveable { mutableStateOf(false) }
+    var contactOpen by rememberSaveable { mutableStateOf(false) }
     // Saved posts, from the profile's bookmark button.
     var savedOpen by rememberSaveable { mutableStateOf(false) }
     // Search, from the home header.
@@ -529,7 +536,7 @@ private fun AuthGate(
     }
     // Nothing over the tabs: what's under it isn't being read.
     val tabsVisible = postStack.isEmpty() && dm.openConversationId == null && !dm.settingsOpen && !savedOpen && !searchOpen &&
-        !blockedOpen && !changelogOpen && !newPostOpen && composers.quote == null
+        !blockedOpen && !changelogOpen && !reportOpen && !contactOpen && !newPostOpen && composers.quote == null
     val browser = LocalUriHandler.current
     CompositionLocalProvider(
         LocalUriHandler provides remember(browser) { SiteLinks(browser, onOpenLink) },
@@ -613,6 +620,8 @@ private fun AuthGate(
                 onMenuItem = { item ->
                     val url = item.url(BuildConfig.API_URL)
                     when {
+                        item == HomeMenuItem.Report -> reportOpen = true
+                        item == HomeMenuItem.Contact -> contactOpen = true
                         url != null -> openInBrowser(context, url)
                         item == HomeMenuItem.Advent -> advent.openCalendar()
                         item == HomeMenuItem.Events -> eventsOpen = true
@@ -810,6 +819,8 @@ private fun AuthGate(
         )
         AdventCalendarOverlay(advent = advent, viewer = active?.user, onStarEarned = session::reloadQuietly)
         EventsOverlay(visible = eventsOpen, api = events, onClose = { eventsOpen = false })
+        ContactOverlay(visible = contactOpen, api = support, onReport = { reportOpen = true }, onClose = { contactOpen = false })
+        ReportOverlay(visible = reportOpen, api = support, onClose = { reportOpen = false })
         ChangelogOverlay(
             visible = changelogOpen,
             load = changelog::history,

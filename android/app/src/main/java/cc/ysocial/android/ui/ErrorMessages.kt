@@ -23,6 +23,12 @@ fun errorMessage(context: Context, failure: Throwable): String {
 @StringRes
 private fun errorText(error: ApiError): Int = when (error.code) {
     "invalid_search" -> R.string.error_invalid_search
+    "contact_rate_limited" -> R.string.error_contact_rate_limited
+    "invalid_contact_message" -> R.string.error_invalid_contact_message
+    "illegal_notice_incomplete" -> R.string.error_illegal_notice_incomplete
+    "notifier_contact_required" -> R.string.error_notifier_contact_required
+    "invalid_report_url" -> R.string.error_invalid_report_url
+    "report_rate_limited" -> R.string.error_report_rate_limited
     "handle_taken" -> R.string.error_handle_taken
     "invalid_profile" -> R.string.error_check_profile
     "paint_not_owned" -> R.string.error_paint_not_owned

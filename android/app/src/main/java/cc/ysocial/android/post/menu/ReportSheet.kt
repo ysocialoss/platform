@@ -158,7 +158,7 @@ internal fun ReportSheet(controller: PostMenuController, report: Report) {
 }
 
 @Composable
-private fun CheckRow(text: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+internal fun CheckRow(text: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -200,7 +200,7 @@ private fun ReasonRow(reason: ReportReason, selected: Boolean, enabled: Boolean,
 }
 
 @Composable
-private fun FieldLabel(text: String, optional: Boolean) {
+internal fun FieldLabel(text: String, optional: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
         if (optional) {
@@ -215,7 +215,7 @@ private fun FieldLabel(text: String, optional: Boolean) {
 
 /** Which law it breaks; "Not sure" (null) is fine. */
 @Composable
-private fun LegalGroundField(value: LegalCategory?, enabled: Boolean, onChange: (LegalCategory?) -> Unit) {
+internal fun LegalGroundField(value: LegalCategory?, enabled: Boolean, onChange: (LegalCategory?) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         FieldLabel(stringResource(R.string.report_legal_ground), optional = true)
