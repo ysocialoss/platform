@@ -1,8 +1,8 @@
 package cc.ysocial.android.post
 
+import androidx.compose.foundation.layout.Box
 import cc.ysocial.android.ui.components.SkeletonPost
 import cc.ysocial.android.ui.components.predictiveBack
-import cc.ysocial.android.ui.components.PullToRefresh
 import cc.ysocial.android.post.composer.PostComposers
 import cc.ysocial.android.post.composer.FeedComposer
 import androidx.compose.foundation.background
@@ -120,7 +120,6 @@ fun PostScreen(
     val scope = rememberCoroutineScope()
     var thread by remember(postId) { mutableStateOf<LoadedThread?>(null) }
     var error by remember(postId) { mutableStateOf<ApiError?>(null) }
-    var refreshing by remember(postId) { mutableStateOf(false) }
 
     suspend fun load() {
         try {
@@ -206,17 +205,7 @@ fun PostScreen(
                             composing = true
                         },
                     ) {
-                PullToRefresh(
-                    isRefreshing = refreshing,
-                    onRefresh = {
-                        refreshing = true
-                        scope.launch {
-                            load()
-                            refreshing = false
-                        }
-                    },
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                ) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
                     ThreadList(
                         ancestors = shown.ancestors,
                         post = shown.post,
