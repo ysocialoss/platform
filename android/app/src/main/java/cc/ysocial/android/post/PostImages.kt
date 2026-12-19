@@ -1,5 +1,13 @@
 package cc.ysocial.android.post
 
+import androidx.compose.foundation.border
+import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.rememberHazeState
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeInput
 import kotlin.math.abs
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.platform.LocalView
@@ -321,6 +329,7 @@ internal fun ImageViewer(images: List<String>, startIndex: Int, onDismiss: () ->
         val density = LocalDensity.current
         val dismissDistance = with(density) { 120.dp.toPx() }
         val drag = remember { Animatable(0f) }
+        val glass = rememberHazeState()
         val progress = (abs(drag.value) / (dismissDistance * 3)).coerceIn(0f, 1f)
         val failed = stringResource(R.string.post_image_download_failed)
         var downloading by remember { mutableStateOf<ByteArray?>(null) }
@@ -352,7 +361,7 @@ internal fun ImageViewer(images: List<String>, startIndex: Int, onDismiss: () ->
             HorizontalPager(
                 state = pager,
                 userScrollEnabled = !zoomed,
-                modifier = Modifier.fillMaxSize().graphicsLayer {
+                modifier = Modifier.fillMaxSize().hazeSource(glass).graphicsLayer {
                     translationY = drag.value
                     val shrink = 1f - progress * 0.15f
                     scaleX = shrink
@@ -384,7 +393,7 @@ internal fun ImageViewer(images: List<String>, startIndex: Int, onDismiss: () ->
                     modifier = Modifier.weight(1f),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ViewerButton(LucideR.drawable.lucide_ic_download, stringResource(R.string.post_image_download), enabled = !busy) {
+                    ViewerButton(glass, LucideR.drawable.lucide_ic_download, stringResource(R.string.post_image_download), enabled = !busy) {
                         busy = true
                         scope.launch {
                             val url = images[pager.currentPage]
@@ -401,16 +410,16 @@ internal fun ImageViewer(images: List<String>, startIndex: Int, onDismiss: () ->
                             }
                         }
                     }
-                    ViewerButton(LucideR.drawable.lucide_ic_minus, stringResource(R.string.post_image_zoom_out), enabled = zoomed) {
+                    ViewerButton(glass, LucideR.drawable.lucide_ic_minus, stringResource(R.string.post_image_zoom_out), enabled = zoomed) {
                         scope.launch { zoom?.zoomBy(1 / ZOOM_STEP) }
                     }
-                    ViewerButton(LucideR.drawable.lucide_ic_plus, stringResource(R.string.post_image_zoom_in)) {
+                    ViewerButton(glass, LucideR.drawable.lucide_ic_plus, stringResource(R.string.post_image_zoom_in)) {
                         scope.launch { zoom?.zoomBy(ZOOM_STEP) }
                     }
-                    ViewerButton(LucideR.drawable.lucide_ic_rotate_ccw, stringResource(R.string.post_image_zoom_reset), enabled = zoomed) {
+                    ViewerButton(glass, LucideR.drawable.lucide_ic_rotate_ccw, stringResource(R.string.post_image_zoom_reset), enabled = zoomed) {
                         scope.launch { zoom?.resetZoom() }
                     }
-                    ViewerButton(LucideR.drawable.lucide_ic_x, stringResource(R.string.post_image_close), onClick = onDismiss)
+                    ViewerButton(glass, LucideR.drawable.lucide_ic_x, stringResource(R.string.post_image_close), onClick = onDismiss)
                 }
             }
             if (images.size > 1) {
@@ -437,12 +446,13 @@ internal fun ImageViewer(images: List<String>, startIndex: Int, onDismiss: () ->
 }
 
 @Composable
-private fun ViewerButton(icon: Int, description: String, enabled: Boolean = true, onClick: () -> Unit) {
+private fun ViewerButton(glass: HazeState, icon: Int, description: String, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
         Modifier
             .size(40.dp)
             .clip(CircleShape)
-            .background(Color.Black.copy(alpha = 0.55f))
+            .hazeBlur(input = HazeInput.Sources(glass), style = ViewerGlass)
+            .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
             .clickable(enabled = enabled, onClick = onClick)
             .alpha(if (enabled) 1f else 0.35f)
             .semantics {
@@ -456,4 +466,10 @@ private fun ViewerButton(icon: Int, description: String, enabled: Boolean = true
 }
 
 private const val MAX_ZOOM = 6f
+private val ViewerGlass = HazeBlurStyle {
+    blurRadius(18.dp)
+    noiseFactor(0f)
+    colorEffects(listOf(HazeColorEffect.tint(Color.White.copy(alpha = 0.14f))))
+    fallbackColorEffect(HazeColorEffect.tint(Color(0xCC2A2A2A)))
+}
 private const val ZOOM_STEP = 1.6f
