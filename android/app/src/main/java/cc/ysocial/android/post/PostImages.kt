@@ -454,14 +454,13 @@ private fun ViewerButton(glass: HazeState, icon: Int, description: String, enabl
             .hazeBlur(input = HazeInput.Sources(glass), style = ViewerGlass)
             .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
             .clickable(enabled = enabled, onClick = onClick)
-            .alpha(if (enabled) 1f else 0.35f)
             .semantics {
                 role = Role.Button
                 contentDescription = description
             },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(icon), null, Modifier.size(20.dp), tint = Color.White)
+        Icon(painterResource(icon), null, Modifier.size(20.dp), tint = Color.White.copy(alpha = if (enabled) 1f else 0.35f))
     }
 }
 
