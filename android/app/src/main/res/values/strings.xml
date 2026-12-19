@@ -1682,4 +1682,7 @@
     <string name="error_illegal_notice_incomplete">Explain why the content is illegal (at least 30 characters) and confirm the statement.</string>
     <string name="error_notifier_contact_required">Add your name and email address. They are only optional for reports of child sexual abuse material.</string>
     <string name="error_invalid_report_url">Paste a link to a ysocial post or profile.</string>
+    <string name="composer_write_post">Write a post</string>
+    <string name="composer_write_reply">Write a reply</string>
+    <string name="composer_drafts_count">Drafts (%1$d)</string>
 </resources>

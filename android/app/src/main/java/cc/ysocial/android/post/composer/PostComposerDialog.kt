@@ -22,6 +22,10 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,11 +40,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import cc.ysocial.android.ui.components.AlertDialog
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -76,7 +77,6 @@ import cc.ysocial.android.dm.GifSearchSheet
 import cc.ysocial.android.dm.RecordingBar
 import cc.ysocial.android.post.LocalPostMedia
 import cc.ysocial.android.post.SongCard
-import cc.ysocial.android.ui.components.UserAvatar
 import cc.ysocial.shared.api.PostImagesApi
 import cc.ysocial.shared.composer.ComposerInspiration
 import cc.ysocial.shared.network.ApiError
@@ -139,39 +139,37 @@ fun PostComposerDialog(
         },
     )
     Sheet(onDismiss = ::close, state = sheetState) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
             ) {
                 Text(
                     stringResource(
                         when {
                             quote != null -> R.string.composer_quote_title
-                            replyTo != null -> R.string.composer_reply_title
-                            else -> R.string.new_post
+                            replyTo != null -> R.string.composer_write_reply
+                            else -> R.string.composer_write_post
                         },
                     ),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = ::close) {
+                IconButton(onClick = ::close, modifier = Modifier.offset(x = 12.dp)) {
                     Icon(painterResource(LucideR.drawable.lucide_ic_x), stringResource(R.string.composer_close), Modifier.size(20.dp))
                 }
             }
-            Column(
-                Modifier
-                    .weight(1f, fill = false)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                replyTo?.let { ComposerReplyContext(it) }
-                val voiceChat = controller.voiceChat
-                if (voiceChat != null) {
+            replyTo?.let {
+                ComposerReplyContext(it)
+                Spacer(Modifier.height(12.dp))
+            }
+            val voiceChat = controller.voiceChat
+            if (voiceChat != null) {
+                Column(
+                    Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     VoiceChatFields(
                         controller = controller,
                         chat = voiceChat,
@@ -180,59 +178,67 @@ fun PostComposerDialog(
                         onOpen = ::publish,
                     )
                     postError?.let { MessageText(composerMessage(it)) }
-                    return@Column
                 }
-                Row {
-                    UserAvatar(url = avatarUrl, modifier = Modifier.padding(top = 4.dp).size(40.dp), hat = true)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        ComposerTextField(
-                            controller = controller,
-                            enabled = controller.voice !is ComposerVoice.Recording,
-                            placeholder = when {
-                                quote != null -> stringResource(R.string.composer_quote_placeholder)
-                                replyTo != null -> stringResource(R.string.reply_to, replyTo.author.handle)
-                                else -> null
-                            },
-                            onChange = { if (postError != null) onClearPostError() },
-                            focus = focus,
-                        )
-                        ComposerActions(
-                            controller = controller,
-                            attachMenu = attachMenu,
-                            onAttachMenu = { attachMenu = it },
-                            onPickImages = tools.pickImages,
-                            onPickAudio = tools.pickAudio,
-                            onGif = { tools.gifPicker = true },
-                            onSong = { tools.songPicker = true },
-                            onRecord = tools.record,
-                            modifier = Modifier.offset(x = (-12).dp),
-                        )
-                    }
-                }
-                if (controller.mentionSuggestions.isNotEmpty()) {
-                    MentionSuggestions(controller.mentionSuggestions, controller::pickMention)
-                } else if (controller.topicSuggestions.isNotEmpty()) {
-                    TopicSuggestions(controller.topicSuggestions, controller::pickTopic)
-                }
-                postError?.let { MessageText(composerMessage(it)) }
-                ComposerAttachments(controller)
-                quote?.let { ComposerQuotePreview(it) }
+                return@Column
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-            val recording = controller.voice as? ComposerVoice.Recording
-            if (recording != null) {
-                RecordingBar(
-                    recorder = recording.recorder,
-                    onCancel = controller::cancelRecording,
-                    onSend = controller::finishRecording,
-                )
-            } else if (controller.voiceChat == null) {
-                ComposerBottomBar(
-                    controller = controller,
-                    onDrafts = { tools.draftsOpen = true },
-                    onPublish = ::publish,
-                )
+            Column(
+                Modifier
+                    .weight(1f, fill = false)
+                    .fillMaxWidth()
+                    .clip(ComposerCardShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 8.dp),
+            ) {
+                Column(
+                    Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ComposerTextField(
+                        controller = controller,
+                        enabled = controller.voice !is ComposerVoice.Recording,
+                        placeholder = when {
+                            quote != null -> stringResource(R.string.composer_quote_placeholder)
+                            replyTo != null -> stringResource(R.string.reply_to, replyTo.author.handle)
+                            else -> null
+                        },
+                        onChange = { if (postError != null) onClearPostError() },
+                        focus = focus,
+                        modifier = Modifier.heightIn(min = 44.dp),
+                    )
+                    ComposerAttachments(controller)
+                    quote?.let { ComposerQuotePreview(it) }
+                }
+                Spacer(Modifier.height(6.dp))
+                val recording = controller.voice as? ComposerVoice.Recording
+                if (recording != null) {
+                    RecordingBar(
+                        recorder = recording.recorder,
+                        onCancel = controller::cancelRecording,
+                        onSend = controller::finishRecording,
+                    )
+                } else {
+                    ComposerToolbar(
+                        controller = controller,
+                        attachMenu = attachMenu,
+                        onAttachMenu = { attachMenu = it },
+                        onPickImages = tools.pickImages,
+                        onPickAudio = tools.pickAudio,
+                        onGif = { tools.gifPicker = true },
+                        onSong = { tools.songPicker = true },
+                        onRecord = tools.record,
+                        onDrafts = { tools.draftsOpen = true },
+                        onPublish = ::publish,
+                    )
+                }
+            }
+            if (controller.mentionSuggestions.isNotEmpty()) {
+                MentionSuggestions(controller.mentionSuggestions, controller::pickMention)
+            } else if (controller.topicSuggestions.isNotEmpty()) {
+                TopicSuggestions(controller.topicSuggestions, controller::pickTopic)
+            }
+            postError?.let {
+                Spacer(Modifier.height(8.dp))
+                MessageText(composerMessage(it))
             }
         }
         ComposerToolSheets(controller, tools)
@@ -360,9 +366,11 @@ private fun ComposerExtras(controller: PostComposerController) {
     controller.voiceError?.let { MessageText(it) }
 }
 
-/** What can be added to the post, under the text: images or an audio file, GIF, song, voice and poll. */
+private val ComposerCardShape = RoundedCornerShape(28.dp)
+private val ToolSize = Modifier.size(40.dp)
+
 @Composable
-internal fun ComposerActions(
+private fun ComposerToolbar(
     controller: PostComposerController,
     attachMenu: Boolean,
     onAttachMenu: (Boolean) -> Unit,
@@ -371,33 +379,22 @@ internal fun ComposerActions(
     onGif: () -> Unit,
     onSong: () -> Unit,
     onRecord: () -> Unit,
-    modifier: Modifier = Modifier,
+    onDrafts: () -> Unit,
+    onPublish: () -> Unit,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val voiceIdle = controller.voice == ComposerVoice.Idle
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
-        Box {
-            IconButton(
-                onClick = { onAttachMenu(true) },
-                enabled = !controller.imagesBusy && !(controller.imagesFull && !voiceIdle),
-            ) {
-                Icon(painterResource(LucideR.drawable.lucide_ic_plus), stringResource(R.string.composer_attach), tint = muted)
-            }
-            if (attachMenu) {
-                ActionMenuSheet(
-                    items = buildList {
-                        add(ActionMenuItem(stringResource(R.string.composer_attach_images), LucideR.drawable.lucide_ic_image, enabled = !controller.imagesFull && !controller.imagesBusy, onClick = onPickImages))
-                        add(ActionMenuItem(stringResource(R.string.composer_attach_audio), LucideR.drawable.lucide_ic_music, enabled = voiceIdle, onClick = onPickAudio))
-                        if (controller.voiceChatsAvailable) {
-                            add(ActionMenuItem(stringResource(R.string.voice_chat_start), LucideR.drawable.lucide_ic_audio_lines, enabled = controller.canStartVoiceChat, onClick = controller::startVoiceChat))
-                        }
-                    },
-                    onDismiss = { onAttachMenu(false) },
-                )
-            }
+    var moreMenu by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        IconButton(
+            onClick = { onAttachMenu(true) },
+            enabled = !controller.imagesBusy && !(controller.imagesFull && !voiceIdle),
+            modifier = ToolSize,
+        ) {
+            Icon(painterResource(LucideR.drawable.lucide_ic_plus), stringResource(R.string.composer_attach), tint = muted, modifier = Modifier.size(20.dp))
         }
         val gifLabel = stringResource(if (controller.gif != null) R.string.composer_change_gif else R.string.composer_add_gif)
-        IconButton(onClick = onGif) {
+        IconButton(onClick = onGif, modifier = ToolSize) {
             Text(
                 "GIF",
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
@@ -406,47 +403,19 @@ internal fun ComposerActions(
                 modifier = Modifier.semantics { contentDescription = gifLabel },
             )
         }
-        IconButton(onClick = onSong) {
-            Icon(
-                painterResource(LucideR.drawable.lucide_ic_disc_3),
-                stringResource(if (controller.song != null) R.string.composer_change_song else R.string.composer_add_song),
-                tint = muted,
-            )
-        }
         if (voiceIdle) {
-            IconButton(onClick = onRecord) {
-                Icon(painterResource(LucideR.drawable.lucide_ic_mic), stringResource(R.string.composer_record), tint = muted)
+            IconButton(onClick = onRecord, modifier = ToolSize) {
+                Icon(painterResource(LucideR.drawable.lucide_ic_mic), stringResource(R.string.composer_record), tint = muted, modifier = Modifier.size(20.dp))
             }
         }
-        if (controller.poll == null) {
-            IconButton(onClick = controller::addPoll) {
-                Icon(painterResource(LucideR.drawable.lucide_ic_chart_no_axes_column), stringResource(R.string.composer_add_poll), tint = muted)
-            }
-        }
-    }
-}
-
-/** Kept at the bottom: the drafts, saving one, the limit ring and posting. */
-@Composable
-private fun ComposerBottomBar(controller: PostComposerController, onDrafts: () -> Unit, onPublish: () -> Unit) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 4.dp, vertical = 6.dp),
-    ) {
-        if (controller.draftsEnabled) {
-            IconButton(onClick = onDrafts, enabled = !controller.savingDraft) {
-                val count = controller.drafts.size
-                BadgedBox(badge = { if (count > 0) Badge { Text(count.toString()) } }) {
-                    Icon(painterResource(LucideR.drawable.lucide_ic_file_text), stringResource(R.string.composer_drafts), tint = muted)
-                }
-            }
+        IconButton(onClick = { moreMenu = true }, modifier = ToolSize) {
+            Icon(painterResource(LucideR.drawable.lucide_ic_ellipsis), stringResource(R.string.menu_more), tint = muted, modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.weight(1f))
         LimitRing(controller.length)
         if (controller.draftsEnabled) {
             val voice = (controller.voice as? ComposerVoice.Ready)?.draft
-            IconButton(onClick = { controller.saveDraft() }, enabled = controller.canSaveDraft && !controller.savingDraft) {
+            IconButton(onClick = { controller.saveDraft() }, enabled = controller.canSaveDraft && !controller.savingDraft, modifier = ToolSize) {
                 Icon(
                     painterResource(LucideR.drawable.lucide_ic_save),
                     stringResource(
@@ -457,10 +426,16 @@ private fun ComposerBottomBar(controller: PostComposerController, onDrafts: () -
                         },
                     ),
                     tint = muted,
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }
-        FilledIconButton(onClick = onPublish, enabled = controller.canPublish, modifier = Modifier.padding(end = 4.dp)) {
+        FilledIconButton(
+            onClick = onPublish,
+            enabled = controller.canPublish,
+            shape = CircleShape,
+            modifier = Modifier.size(40.dp),
+        ) {
             Icon(
                 painterResource(LucideR.drawable.lucide_ic_arrow_up),
                 stringResource(
@@ -470,12 +445,39 @@ private fun ComposerBottomBar(controller: PostComposerController, onDrafts: () -
                         else -> R.string.composer_publish
                     },
                 ),
+                modifier = Modifier.size(20.dp),
             )
         }
     }
+    if (attachMenu) {
+        ActionMenuSheet(
+            items = listOf(
+                ActionMenuItem(stringResource(R.string.composer_attach_images), LucideR.drawable.lucide_ic_image, enabled = !controller.imagesFull && !controller.imagesBusy, onClick = onPickImages),
+                ActionMenuItem(stringResource(R.string.composer_attach_audio), LucideR.drawable.lucide_ic_music, enabled = voiceIdle, onClick = onPickAudio),
+            ),
+            onDismiss = { onAttachMenu(false) },
+        )
+    }
+    if (moreMenu) {
+        val drafts = controller.drafts.size
+        ActionMenuSheet(
+            items = buildList {
+                add(ActionMenuItem(stringResource(if (controller.song != null) R.string.composer_change_song else R.string.composer_add_song), LucideR.drawable.lucide_ic_disc_3, onClick = onSong))
+                if (controller.poll == null) {
+                    add(ActionMenuItem(stringResource(R.string.composer_add_poll), LucideR.drawable.lucide_ic_chart_no_axes_column, onClick = controller::addPoll))
+                }
+                if (controller.quote == null && controller.voiceChatsAvailable) {
+                    add(ActionMenuItem(stringResource(R.string.voice_chat_start), LucideR.drawable.lucide_ic_audio_lines, enabled = controller.canStartVoiceChat, onClick = controller::startVoiceChat))
+                }
+                if (controller.draftsEnabled && drafts > 0) {
+                    add(ActionMenuItem(stringResource(R.string.composer_drafts_count, drafts), LucideR.drawable.lucide_ic_notepad_text, enabled = !controller.savingDraft, onClick = onDrafts))
+                }
+            },
+            onDismiss = { moreMenu = false },
+        )
+    }
 }
 
-/** Asks what to do with unsaved work before the composer closes, like the web's leave guard. */
 @Composable
 private fun LeaveDialog(controller: PostComposerController, onStay: () -> Unit, onSave: () -> Unit, onDiscard: () -> Unit) {
     val voice = (controller.voice as? ComposerVoice.Ready)?.draft
