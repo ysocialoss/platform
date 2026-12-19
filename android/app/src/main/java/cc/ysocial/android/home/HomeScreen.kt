@@ -177,7 +177,6 @@ fun FeedList(
     loadMoreError: String? = null,
     onLoadMore: () -> Unit = {},
     /** Scrolls to the top each time it changes to something other than null. */
-    scrollToTopKey: Any? = null,
     unread: Int = 0,
     unreadMore: Boolean = false,
     onReveal: () -> Unit = {},
@@ -210,7 +209,6 @@ fun FeedList(
         onDispose { headerPull?.states?.remove(pullState) }
     }
     val topPx = with(LocalDensity.current) { top.roundToPx() }
-    LaunchedEffect(scrollToTopKey) { if (scrollToTopKey != null) listState.animateScrollToItem(0) }
     val currentFeed by rememberUpdatedState(feed)
     LaunchedEffect(restore, feed.isEmpty()) {
         if (restore == null || feed.isEmpty()) return@LaunchedEffect

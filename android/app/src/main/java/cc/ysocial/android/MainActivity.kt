@@ -476,7 +476,6 @@ private fun AuthGate(
         }
         onOpened()
     }
-    val showHome: () -> Unit = { showTab = ShowTab(BottomNavTab.Home) }
     val publishNewPost: (PostComposerController, OutgoingPost, () -> Unit) -> Unit = { controller, outgoing, onFailed ->
         interactions.sendPost(
             outgoing,
@@ -858,7 +857,6 @@ private fun AuthGate(
                     // Shown at the top of Home at once; the composer closes without waiting.
                     publishNewPost(newPost, outgoing) { newPostOpen = true }
                     newPostOpen = false
-                    showHome()
                 },
             )
         }
@@ -883,7 +881,6 @@ private fun AuthGate(
                             }
                         },
                     )
-                    showHome()
                 },
             )
         }

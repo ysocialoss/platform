@@ -125,7 +125,6 @@ internal fun ControlledFeed(
         header = header,
         empty = empty,
         // A new post of the viewer's: scroll up to it.
-        scrollToTopKey = outgoing.firstOrNull()?.id,
         loading = controller.loading,
         errorMessage = controller.error?.let { feedError(it) },
         onRetry = { controller.refresh() },
