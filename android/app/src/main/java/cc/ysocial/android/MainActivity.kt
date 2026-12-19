@@ -202,7 +202,11 @@ class MainActivity : ComponentActivity() {
                         LocalEveStarSince provides app.celebrations.today.eveStarSince,
                         LocalSidebarPresence provides remember { SidebarPresence() },
                     ) {
-                        Box(Modifier.fillMaxSize()) {
+                        val startupState = app.session.state
+                        StartupCurtain(
+                            ready = startupState !is AuthState.Loading &&
+                                (startupState !is AuthState.Active || !app.homeFeeds.latest.loading),
+                        ) {
                             AuthGate(
                                 session = session,
                                 profiles = app.profiles,
@@ -234,11 +238,6 @@ class MainActivity : ComponentActivity() {
                                 opening = opening,
                                 onOpenLink = { opening = it },
                                 onOpened = { opening = null },
-                            )
-                            val startupState = app.session.state
-                            StartupCurtain(
-                                ready = startupState !is AuthState.Loading &&
-                                    (startupState !is AuthState.Active || !app.homeFeeds.latest.loading),
                             )
                         }
                     }
