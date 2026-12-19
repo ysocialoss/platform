@@ -694,6 +694,8 @@ private fun AuthGate(
                             account = account,
                             api = profiles,
                             onEditProfileClick = openSettings,
+                            accountApis = accountApis,
+                            onProfileChanged = profileChanged,
                             edits = profileEdits,
                             cache = profileCache,
                         )

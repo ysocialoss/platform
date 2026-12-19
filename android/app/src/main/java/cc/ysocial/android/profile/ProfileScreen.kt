@@ -127,6 +127,7 @@ fun ProfileScreen(
     liveOnTwitch: String? = null,
     /** Loads more of a tab when it's scrolled to the end; null when everything is already here. */
     paging: ProfilePaging? = null,
+    ownActions: (@Composable () -> Unit)? = null,
 ) {
     var selected by rememberSaveable { mutableIntStateOf(0) }
     val tab = ProfileTab.entries[selected]
@@ -260,6 +261,11 @@ fun ProfileScreen(
                             BadgeTray(badges)
                         }
                     }
+                    if (bio.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(text = bio, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    if (details != null) ProfileLinks(details, Modifier.padding(top = 8.dp))
                     if (followerCount != null && followingCount != null && postCount != null) {
                         Spacer(modifier = Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -279,14 +285,13 @@ fun ProfileScreen(
                             )
                         }
                     }
-                    if (bio.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(text = bio, style = MaterialTheme.typography.bodyMedium)
-                    }
-                    if (details != null) ProfileLinks(details, Modifier.padding(top = 8.dp))
                     if (joined != null) {
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
                         JoinedLabel(joined = joined)
+                    }
+                    if (ownActions != null) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        ownActions()
                     }
                 }
             }
