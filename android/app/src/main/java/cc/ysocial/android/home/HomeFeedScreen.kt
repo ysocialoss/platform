@@ -1,5 +1,6 @@
 package cc.ysocial.android.home
 
+import cc.ysocial.android.navigation.LocalHomeTop
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -124,7 +125,7 @@ internal fun ControlledFeed(
         },
         header = header,
         empty = empty,
-        // A new post of the viewer's: scroll up to it.
+        scrollToTopKey = LocalHomeTop.current.takeIf { it > 0 },
         loading = controller.loading,
         errorMessage = controller.error?.let { feedError(it) },
         onRetry = { controller.refresh() },
