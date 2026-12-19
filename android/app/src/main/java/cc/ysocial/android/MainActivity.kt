@@ -2,6 +2,7 @@ package cc.ysocial.android
 
 import cc.ysocial.android.ui.components.SidebarPresence
 import cc.ysocial.android.ui.components.LocalSidebarPresence
+import cc.ysocial.android.home.StartupCurtain
 import cc.ysocial.android.events.EventsOverlay
 import cc.ysocial.android.events.EventsApi
 import android.content.Intent
@@ -201,38 +202,45 @@ class MainActivity : ComponentActivity() {
                         LocalEveStarSince provides app.celebrations.today.eveStarSince,
                         LocalSidebarPresence provides remember { SidebarPresence() },
                     ) {
-                        AuthGate(
-                            session = session,
-                            profiles = app.profiles,
-                            homeFeeds = app.homeFeeds,
-                            interactions = app.postInteractions,
-                            realtime = app.realtime,
-                            dm = app.dm,
-                            notifications = app.notifications,
-                            posts = app.posts,
-                            feed = app.feed,
-                            trending = app.trending,
-                            feedTracker = app.feedTracker,
-                            composers = app.composers,
-                            postMenu = app.postMenu,
-                            relations = app.relations,
-                            appearance = appearance,
-                            changelog = app.changelog,
-                            events = app.events,
-                            translations = app.translations,
-                            suggestions = app.suggestions,
-                            search = app.search,
-                            recentSearches = app.recentSearches,
-                            accountApis = app.accountApis,
-                            advent = app.advent,
-                            push = app.push,
-                            voiceChat = app.voiceChat,
-                            presence = app.presence,
-                            calls = app.calls,
-                            opening = opening,
-                            onOpenLink = { opening = it },
-                            onOpened = { opening = null },
-                        )
+                        Box(Modifier.fillMaxSize()) {
+                            AuthGate(
+                                session = session,
+                                profiles = app.profiles,
+                                homeFeeds = app.homeFeeds,
+                                interactions = app.postInteractions,
+                                realtime = app.realtime,
+                                dm = app.dm,
+                                notifications = app.notifications,
+                                posts = app.posts,
+                                feed = app.feed,
+                                trending = app.trending,
+                                feedTracker = app.feedTracker,
+                                composers = app.composers,
+                                postMenu = app.postMenu,
+                                relations = app.relations,
+                                appearance = appearance,
+                                changelog = app.changelog,
+                                events = app.events,
+                                translations = app.translations,
+                                suggestions = app.suggestions,
+                                search = app.search,
+                                recentSearches = app.recentSearches,
+                                accountApis = app.accountApis,
+                                advent = app.advent,
+                                push = app.push,
+                                voiceChat = app.voiceChat,
+                                presence = app.presence,
+                                calls = app.calls,
+                                opening = opening,
+                                onOpenLink = { opening = it },
+                                onOpened = { opening = null },
+                            )
+                            val startupState = app.session.state
+                            StartupCurtain(
+                                ready = startupState !is AuthState.Loading &&
+                                    (startupState !is AuthState.Active || !app.homeFeeds.latest.loading),
+                            )
+                        }
                     }
                 }
                 }

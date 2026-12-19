@@ -86,7 +86,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 // The web's mobile header is 4rem tall (min-h-16); compact, it shrinks like the nav (80%).
-private val HeaderHeight = 64.dp
+internal val HeaderHeight = 64.dp
 private val CompactHeaderHeight = 48.dp
 private val TabsHeight = 44.dp
 private val NavEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
