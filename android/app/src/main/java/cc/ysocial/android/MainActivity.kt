@@ -305,6 +305,8 @@ private fun AuthGate(
             handle = it.user.handle,
             pronouns = it.user.pronouns,
             avatarUrl = it.user.avatarUrl,
+            paint = it.user.paint?.definition,
+            star = it.user.eveStar,
         )
     }
     // Likes, reposts and what's visible depend on who is looking: reload when that changes. Not

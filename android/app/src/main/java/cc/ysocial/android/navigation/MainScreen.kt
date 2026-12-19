@@ -1,6 +1,8 @@
 package cc.ysocial.android.navigation
 
 import cc.ysocial.android.ui.components.LocalSidebarPresence
+import cc.ysocial.shared.contract.EveStar
+import cc.ysocial.shared.contract.PaintDefinition
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Velocity
@@ -307,7 +309,14 @@ fun MainScreen(
 class ShowTab(val tab: BottomNavTab)
 
 /** Who is signed in, as far as the main screen shows it. */
-data class SignedInAccount(val displayName: String, val handle: String, val pronouns: String = "", val avatarUrl: String? = null)
+data class SignedInAccount(
+    val displayName: String,
+    val handle: String,
+    val pronouns: String = "",
+    val avatarUrl: String? = null,
+    val paint: PaintDefinition? = null,
+    val star: EveStar? = null,
+)
 
 /** For previews, which have no activity to create the real settings. */
 @Composable

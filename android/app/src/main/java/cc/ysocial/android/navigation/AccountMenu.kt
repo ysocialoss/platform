@@ -1,5 +1,6 @@
 package cc.ysocial.android.navigation
 
+import cc.ysocial.android.ui.components.PaintedName
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -88,12 +89,14 @@ private fun AccountRow(account: SignedInAccount, onClick: () -> Unit, onStatus: 
                 name = account.displayName.ifBlank { account.handle },
             )
             Column {
-                Text(
-                    account.displayName.ifBlank { account.handle },
+                PaintedName(
+                    name = account.displayName.ifBlank { account.handle },
+                    paint = account.paint,
+                    star = account.star,
                     style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     "@${account.handle}",
