@@ -1,5 +1,6 @@
 package cc.ysocial.android.search
 
+import cc.ysocial.android.ui.components.SlidingPage
 import cc.ysocial.android.ui.components.caretBrush
 import cc.ysocial.android.ui.components.PredictiveBackPage
 import cc.ysocial.android.navigation.LocalSearchFocus
@@ -12,10 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
 import cc.ysocial.android.ui.theme.Corners
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -87,7 +85,7 @@ enum class SearchTab(@StringRes val label: Int) {
 /** Search, sliding in over the app. What's found opens on top of it. */
 @Composable
 fun SearchOverlay(visible: Boolean, api: SearchApi, recent: RecentSearches, onClose: () -> Unit) {
-    AnimatedVisibility(visible = visible, enter = slideInHorizontally { it }, exit = slideOutHorizontally { it }) {
+    SlidingPage(visible = visible) {
         PredictiveBackPage(onBack = onClose) { SearchScreen(api = api, recent = recent, onBack = onClose) }
     }
 }

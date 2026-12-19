@@ -1,11 +1,9 @@
 package cc.ysocial.android.moderation
 
+import cc.ysocial.android.ui.components.SlidingPage
 import cc.ysocial.android.ui.components.AppTextField
 import cc.ysocial.android.ui.theme.Corners
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -73,7 +71,7 @@ import kotlinx.coroutines.launch
 /** What the moderators decided about the viewer, with a way to appeal, and what became of their reports. */
 @Composable
 fun ModerationOverlay(visible: Boolean, api: ModerationApi, onSeen: () -> Unit, onClose: () -> Unit) {
-    AnimatedVisibility(visible = visible, enter = slideInHorizontally { it }, exit = slideOutHorizontally { it }) {
+    SlidingPage(visible = visible) {
         BackHandler(onBack = onClose)
         SettingsPage(title = stringResource(R.string.moderation_notices), onBack = onClose) { Notices(api, onSeen) }
     }

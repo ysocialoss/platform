@@ -1,10 +1,8 @@
 package cc.ysocial.android.post
 
+import cc.ysocial.android.ui.components.SlidingPage
 import cc.ysocial.android.ui.components.SkeletonPost
 import cc.ysocial.android.ui.components.PredictiveBackPage
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -57,7 +55,7 @@ import cc.ysocial.android.navigation.LocalFloatingNavPadding
 /** The viewer's saved posts, sliding in over the app. */
 @Composable
 fun SavedPostsOverlay(visible: Boolean, api: PostsApi, onClose: () -> Unit) {
-    AnimatedVisibility(visible = visible, enter = slideInHorizontally { -it }, exit = slideOutHorizontally { -it }) {
+    SlidingPage(visible = visible) {
         PredictiveBackPage(onBack = onClose) { SavedPostsScreen(api = api, onBack = onClose) }
     }
 }

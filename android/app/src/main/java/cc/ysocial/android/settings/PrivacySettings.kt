@@ -1,12 +1,10 @@
 package cc.ysocial.android.settings
 
+import cc.ysocial.android.ui.components.SlidingPage
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
@@ -216,7 +214,7 @@ private fun YourData(api: AccountApi, onModeration: () -> Unit) {
 /** [BlockedAccounts] as a page of its own. */
 @Composable
 fun BlockedAccountsOverlay(visible: Boolean, relations: RelationsController, onClose: () -> Unit) {
-    AnimatedVisibility(visible = visible, enter = slideInHorizontally { -it }, exit = slideOutHorizontally { -it }) {
+    SlidingPage(visible = visible) {
         BackHandler(onBack = onClose)
         SettingsPage(title = stringResource(R.string.blocked_accounts), onBack = onClose) { BlockedAccounts(relations) }
     }

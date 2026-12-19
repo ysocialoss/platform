@@ -1,10 +1,8 @@
 package cc.ysocial.android.changelog
 
+import cc.ysocial.android.ui.components.SlidingPage
 import cc.ysocial.android.ui.components.SkeletonArticle
 import cc.ysocial.android.ui.components.predictiveBack
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,7 +53,7 @@ import com.composables.icons.lucide.R as LucideR
  */
 @Composable
 fun ChangelogOverlay(visible: Boolean, load: suspend () -> ChangelogPage, onClose: () -> Unit) {
-    AnimatedVisibility(visible = visible, enter = slideInHorizontally { it }, exit = slideOutHorizontally { it }) {
+    SlidingPage(visible = visible) {
         ChangelogScreen(load = load, onBack = onClose)
     }
 }

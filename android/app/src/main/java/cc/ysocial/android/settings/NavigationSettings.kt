@@ -1,11 +1,9 @@
 package cc.ysocial.android.settings
 
+import cc.ysocial.android.ui.components.SlidingPage
 import cc.ysocial.android.ui.theme.Corners
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -63,7 +61,7 @@ fun NavigationSettingsOverlay(
     onChange: (List<BottomNavTab>?) -> Unit,
     onClose: () -> Unit,
 ) {
-    AnimatedVisibility(visible = visible, enter = slideInHorizontally { it }, exit = slideOutHorizontally { it }) {
+    SlidingPage(visible = visible) {
         BackHandler(onBack = onClose)
         SettingsPage(title = stringResource(R.string.navigation_customize), onBack = onClose) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {

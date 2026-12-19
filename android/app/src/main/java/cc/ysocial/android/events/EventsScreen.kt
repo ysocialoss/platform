@@ -1,8 +1,8 @@
 package cc.ysocial.android.events
 
+import cc.ysocial.android.ui.components.SlidingPage
 import android.content.Intent
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -71,7 +71,7 @@ import java.time.Instant
 @Composable
 fun EventsOverlay(visible: Boolean, api: EventsApi, onClose: () -> Unit) {
     var slug by rememberSaveable { mutableStateOf<String?>(null) }
-    AnimatedVisibility(visible = visible, enter = slideInHorizontally { it }, exit = slideOutHorizontally { it }) {
+    SlidingPage(visible = visible) {
         Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
             AnimatedContent(
                 targetState = slug,

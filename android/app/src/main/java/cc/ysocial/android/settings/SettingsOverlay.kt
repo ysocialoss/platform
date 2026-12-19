@@ -1,11 +1,9 @@
 package cc.ysocial.android.settings
 
+import cc.ysocial.android.ui.components.SlidingPage
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -73,11 +71,7 @@ fun SettingsOverlay(
         clip = p > 0f
     }
 
-    AnimatedVisibility(
-        visible = visible,
-        enter = slideInHorizontally { -it },
-        exit = slideOutHorizontally { -it },
-    ) {
+    SlidingPage(visible = visible) {
         val openSection: (SettingsSection) -> Unit = {
             scope.launch { sectionBack.snapTo(0f) }
             lastSection = it
@@ -90,11 +84,7 @@ fun SettingsOverlay(
             modifier = Modifier.predictiveBack(settingsBack),
         )
     }
-    AnimatedVisibility(
-        visible = visible && section != null,
-        enter = slideInHorizontally { it },
-        exit = slideOutHorizontally { it },
-    ) {
+    SlidingPage(visible = visible && section != null) {
         SettingsSectionScreen(
             section = section ?: lastSection,
             appearance = appearance,

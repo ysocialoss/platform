@@ -1,5 +1,6 @@
 package cc.ysocial.android.navigation
 
+import cc.ysocial.android.ui.components.LocalSidebarPresence
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Velocity
@@ -120,6 +121,8 @@ fun MainScreen(
     var moreOpen by rememberSaveable { mutableStateOf(false) }
     val newPostShown = remember { mutableStateMapOf<BottomNavTab, Boolean>() }
     val menu = rememberSidebarState()
+    val sidebarPresence = LocalSidebarPresence.current
+    LaunchedEffect(menu) { snapshotFlow { menu.isOpen }.collect { sidebarPresence.open = it } }
     val navScroll = rememberFloatingNavScrollState()
     // The screens are the haze source; the nav's glass and the bottom blur sample them.
     val hazeState = rememberHazeState()

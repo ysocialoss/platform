@@ -1,5 +1,7 @@
 package cc.ysocial.android
 
+import cc.ysocial.android.ui.components.SidebarPresence
+import cc.ysocial.android.ui.components.LocalSidebarPresence
 import cc.ysocial.android.events.EventsOverlay
 import cc.ysocial.android.events.EventsApi
 import android.content.Intent
@@ -197,6 +199,7 @@ class MainActivity : ComponentActivity() {
                         LocalCelebrations provides app.celebrations,
                         LocalAdvent provides app.advent,
                         LocalEveStarSince provides app.celebrations.today.eveStarSince,
+                        LocalSidebarPresence provides remember { SidebarPresence() },
                     ) {
                         AuthGate(
                             session = session,
