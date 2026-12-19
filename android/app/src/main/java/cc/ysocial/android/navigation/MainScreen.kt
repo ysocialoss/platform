@@ -1,5 +1,6 @@
 package cc.ysocial.android.navigation
 
+import cc.ysocial.android.advent.LocalAdvent
 import cc.ysocial.android.ui.components.LocalSidebarPresence
 import cc.ysocial.shared.contract.EveStar
 import cc.ysocial.shared.contract.PaintDefinition
@@ -188,6 +189,8 @@ fun MainScreen(
                 onAccountSettings = { settingsOpen = true },
                 onBlockedAccounts = onBlockedAccounts,
                 onMore = { moreOpen = true },
+                onAdvent = if (LocalAdvent.current?.available == true) ({ onMenuItem(HomeMenuItem.Advent) }) else null,
+                onContact = { onMenuItem(HomeMenuItem.Contact) },
                 onSignIn = onSignIn,
                 onSignOut = onSignOut,
             )
