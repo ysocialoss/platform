@@ -1,18 +1,18 @@
 package cc.ysocial.android.post
 
+import androidx.compose.foundation.layout.Box
+import cc.ysocial.android.ui.components.SkeletonPost
+import cc.ysocial.android.ui.components.predictiveBack
 import cc.ysocial.android.post.composer.PostComposers
-import cc.ysocial.android.post.composer.PostComposerDialog
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.BorderStroke
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.clickable
+import cc.ysocial.android.post.composer.FeedComposer
+import androidx.compose.foundation.background
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,16 +22,14 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,24 +45,18 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cc.ysocial.android.R
 import cc.ysocial.android.post.menu.LocalPostMenu
-import cc.ysocial.android.post.menu.PostMenuButton
-import cc.ysocial.android.relations.AuthorMenu
-import cc.ysocial.android.relations.rememberAuthorTap
-import cc.ysocial.android.ui.components.UserAvatar
 import cc.ysocial.shared.api.PostsApi
 import cc.ysocial.shared.network.ApiError
 import com.composables.icons.lucide.R as LucideR
-import java.text.DateFormat
-import java.util.Date
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import cc.ysocial.android.feed.TrackDetail
 import cc.ysocial.android.feed.LocalFeedPlace
-import cc.ysocial.android.ui.components.PaintedName
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
@@ -123,14 +115,11 @@ fun PostScreen(
     focusReply: Boolean = false,
     /** Where replies are written; without it (previews) the reply bar does nothing. */
     composers: PostComposers? = null,
-    /** The viewer's avatar, for the composer. */
-    avatarUrl: String? = null,
 ) {
     TrackDetail(postId, active = LocalFeedPlace.current?.active == true)
     val scope = rememberCoroutineScope()
     var thread by remember(postId) { mutableStateOf<LoadedThread?>(null) }
     var error by remember(postId) { mutableStateOf<ApiError?>(null) }
-    var refreshing by remember(postId) { mutableStateOf(false) }
 
     suspend fun load() {
         try {
@@ -185,9 +174,7 @@ fun PostScreen(
             load()
         }
     }
-    BackHandler(onBack = onBack)
-
-    Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(modifier = modifier.predictiveBack(onBack = onBack).fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
             Row(modifier = Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
@@ -218,17 +205,7 @@ fun PostScreen(
                             composing = true
                         },
                     ) {
-                PullToRefreshBox(
-                    isRefreshing = refreshing,
-                    onRefresh = {
-                        refreshing = true
-                        scope.launch {
-                            load()
-                            refreshing = false
-                        }
-                    },
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                ) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
                     ThreadList(
                         ancestors = shown.ancestors,
                         post = shown.post,
@@ -244,7 +221,6 @@ fun PostScreen(
                         target = target,
                         isThreadPost = target.id == loaded.post.id,
                         composers = composers,
-                        avatarUrl = avatarUrl,
                         composing = composing,
                         onComposingChange = { composing = it },
                         onResetTarget = { replyTargetId = null },
@@ -273,7 +249,7 @@ fun PostScreen(
                         }) { Text(stringResource(R.string.retry)) }
                     }
                 }
-                else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                else -> ThreadLoading(remember(postId) { PostPeek.get(postId) })
             }
         }
     }
@@ -282,67 +258,26 @@ fun PostScreen(
 /** The post the view is about: larger text and its full date. */
 @Composable
 internal fun FocusedPost(post: Post, connectFromPrev: Boolean) {
-    // Edited or saved since the thread was loaded.
-    @Suppress("NAME_SHADOWING")
-    val post = LocalPostMenu.current?.current(post) ?: post
-    val lineColor = MaterialTheme.colorScheme.outlineVariant
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .drawBehind {
-                if (connectFromPrev) {
-                    val x = (16.dp + AvatarSize / 2).toPx()
-                    drawLine(lineColor, Offset(x, 0f), Offset(x, 8.dp.toPx()), 2.dp.toPx())
-                }
-            }
-            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp - ActionPadding),
-    ) {
-        val authorTap = rememberAuthorTap(post.author)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            val toProfile = if (authorTap != null) Modifier.clickable(onClick = authorTap::tap) else Modifier
-            Box {
-                UserAvatar(post.author.avatarUrl, Modifier.size(44.dp).then(toProfile), userId = post.author.id)
-                if (authorTap != null) AuthorMenu(authorTap)
-            }
-            Column(Modifier.weight(1f).then(toProfile)) {
-                PaintedName(
-                    post.author.displayName,
-                    post.author.paint?.definition,
-                    star = post.author.eveStar,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                )
-                Text("@" + post.author.handle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            PostMenuButton(post)
+    PostCard(post = post, connectFromPrev = connectFromPrev, showReplyContext = false, focused = true)
+}
+
+@Composable
+private fun ThreadLoading(peek: Post?) {
+    LazyColumn(Modifier.fillMaxSize(), userScrollEnabled = false) {
+        item(key = "post") {
+            if (peek != null) FocusedPost(peek, connectFromPrev = false) else SkeletonPost(lines = 3)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
-        PostBody(post = post, textStyle = FocusedPostTextStyle, modifier = Modifier.padding(top = 12.dp))
-        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(post.createdAt)),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (post.editedAt != null && !post.pending) EditedButton(post.id, Modifier.padding(start = 4.dp))
-        }
-        PostActions(post = post, modifier = Modifier.padding(top = 6.dp))
+        items(4) { SkeletonPost() }
     }
 }
 
-/**
- * The bar at the bottom of the post view that starts a reply: it shows who the reply is to (and
- * the start of a reply in progress), and opens the full composer, with images, GIFs, songs, voice
- * messages and polls. Signed out, it offers sign-in instead. A reply in progress is kept per post
- * replied to until it's sent or the thread is closed.
- */
 @Composable
 private fun ReplyBar(
     threadId: String,
     target: Post,
     isThreadPost: Boolean,
     composers: PostComposers?,
-    avatarUrl: String?,
     composing: Boolean,
     onComposingChange: (Boolean) -> Unit,
     onResetTarget: () -> Unit,
@@ -358,97 +293,63 @@ private fun ReplyBar(
             interactions.clearReplyError()
         }
     }
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+    val background = MaterialTheme.colorScheme.background
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .drawBehind {
+                val fade = 24.dp.toPx()
+                drawRect(
+                    Brush.verticalGradient(listOf(background.copy(alpha = 0f), background), startY = -fade, endY = 0f),
+                    topLeft = Offset(0f, -fade),
+                    size = Size(size.width, fade),
+                )
+            }
+            .background(background)
+            .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
+    ) {
         if (!interactions.canReply) {
             OutlinedButton(
-                onClick = interactions::promptForAccess,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                onClick = { interactions.promptForAccess(LoginPromptKind.Reply) },
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(if (interactions.signedOut) R.string.sign_in_to_reply else R.string.awaiting_approval))
             }
-            return@Surface
+            return@Column
         }
-        val error = interactions.replyError
-        val draft = composers?.replyInProgress(threadId, target.id)?.text?.text?.trim().orEmpty()
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-            if (!isThreadPost) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(R.string.replying_to, target.author.handle),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.weight(1f).padding(start = 4.dp),
-                    )
-                    IconButton(onClick = onResetTarget, modifier = Modifier.size(32.dp)) {
-                        Icon(
-                            painterResource(LucideR.drawable.lucide_ic_x),
-                            stringResource(R.string.reply_to_post_instead),
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-            }
-            // Looks like a text field; tapping it opens the composer.
-            Surface(
-                onClick = {
-                    interactions.clearReplyError()
-                    onComposingChange(true)
-                },
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(
-                    1.dp,
-                    if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outlineVariant,
-                ),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, end = 8.dp)) {
-                    Text(
-                        draft.ifEmpty { stringResource(R.string.reply_to, target.author.handle) },
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = if (draft.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(vertical = 12.dp),
-                    )
-                    // Hints that a reply can carry more than text.
-                    Icon(
-                        painterResource(LucideR.drawable.lucide_ic_image),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 8.dp).size(20.dp),
-                    )
-                }
-            }
-            if (error != null) {
+        if (composers == null) return@Column
+        if (!isThreadPost) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp)) {
                 Text(
-                    interactionErrorMessage(error),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(start = 16.dp, top = 4.dp),
+                    stringResource(R.string.replying_to, target.author.handle),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
                 )
+                IconButton(onClick = onResetTarget, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        painterResource(LucideR.drawable.lucide_ic_x),
+                        stringResource(R.string.reply_to_post_instead),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
             }
         }
-    }
-    if (composing && composers != null) {
         val controller = composers.reply(threadId, target)
-        PostComposerDialog(
+        FeedComposer(
             controller = controller,
-            avatarUrl = avatarUrl,
+            viewerId = null,
             postError = interactions.replyError,
             onClearPostError = interactions::clearReplyError,
-            // What's written stays in the controller, shown in the bar, until it's sent.
-            onDismiss = { onComposingChange(false) },
+            placeholder = stringResource(R.string.reply_to, target.author.handle),
+            requestFocus = composing,
+            onFocusRequested = { onComposingChange(false) },
             onPublish = { outgoing ->
                 val pendingId = interactions.sendReply(target, outgoing) { failed ->
                     alive[0] && controller.restore(failed)
                 }
-                if (pendingId != null) {
-                    onComposingChange(false)
-                    onSend(pendingId)
-                } else {
-                    controller.restore(outgoing)
-                }
+                if (pendingId != null) onSend(pendingId) else controller.restore(outgoing)
             },
         )
     }

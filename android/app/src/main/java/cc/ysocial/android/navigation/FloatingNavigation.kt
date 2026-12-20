@@ -1,5 +1,12 @@
 package cc.ysocial.android.navigation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -115,6 +122,16 @@ private val NavEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 /** How much bottom padding scrolling content needs so its end isn't hidden under the bar. */
 val LocalFloatingNavPadding = compositionLocalOf { 0.dp }
 
+val LocalNewPostTarget = compositionLocalOf<(Boolean) -> Unit> { {} }
+
+val LocalSearchFocus = compositionLocalOf { 0 }
+
+val LocalHomeTop = compositionLocalOf { 0 }
+
+val LocalMessagesTop = compositionLocalOf { 0 }
+
+val LocalRevealNav = compositionLocalOf<() -> Unit> { {} }
+
 @Composable
 fun floatingNavPadding(): Dp {
     val bottomInset = bottomInset()
@@ -179,6 +196,7 @@ fun FloatingNavigation(
     onSelect: (Int) -> Unit,
     compact: Boolean,
     onNewPostClick: () -> Unit,
+    newPostVisible: Boolean,
     /** The content behind the bar, marked with Modifier.hazeSource, so the glass can blur it. */
     hazeState: HazeState,
     modifier: Modifier = Modifier,
@@ -258,8 +276,16 @@ fun FloatingNavigation(
                 }
             }
         }
-        Spacer(modifier = Modifier.width(NewPostGap))
-        NewPostButton(onClick = onNewPostClick, hazeState = hazeState)
+        AnimatedVisibility(
+            visible = newPostVisible,
+            enter = expandHorizontally(tween(500, easing = NavEasing)) + fadeIn(tween(300)) + scaleIn(tween(500, easing = NavEasing), initialScale = 0.6f),
+            exit = shrinkHorizontally(tween(500, easing = NavEasing)) + fadeOut(tween(200)) + scaleOut(tween(500, easing = NavEasing), targetScale = 0.6f),
+        ) {
+            Row {
+                Spacer(modifier = Modifier.width(NewPostGap))
+                NewPostButton(onClick = onNewPostClick, hazeState = hazeState)
+            }
+        }
     }
 }
 

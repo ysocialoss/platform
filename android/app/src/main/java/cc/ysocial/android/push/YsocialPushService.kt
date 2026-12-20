@@ -46,8 +46,20 @@ class YsocialPushService : PushService() {
         val text = opened.payload.label(app).replace(Regex("\\s+"), " ").trim().ifEmpty { return null }
         val author = opened.author.displayName.ifBlank { opened.author.handle }
         // In a group the server's text names it: "New message in Book club".
-        val shown = if (opened.group) notification.copy(title = author, body = text, subText = notification.body) else notification.copy(title = author, body = text)
+        val picture = NotificationPicture.of(app, listOf(avatarOf(app, opened.conversationId, opened.author.handle)))
+        val shown = if (opened.group) {
+            notification.copy(title = author, body = text, subText = notification.body, picture = picture)
+        } else {
+            notification.copy(title = author, body = text, picture = picture)
+        }
         return shown.show(app)
+    }
+
+    private suspend fun avatarOf(app: YsocialApp, conversationId: String, handle: String): String? {
+        val conversation = app.dm.conversations.find { it.id == conversationId }
+        val known = conversation?.peer?.takeIf { it.handle.equals(handle, ignoreCase = true) }?.avatarUrl
+            ?: conversation?.members?.find { it.handle.equals(handle, ignoreCase = true) }?.avatarUrl
+        return known ?: runCatching { app.profiles.card(handle).profile.avatarUrl }.getOrNull()
     }
 
     override fun onRegistrationFailed(reason: FailedReason, instance: String) = push.onRegistrationFailed()

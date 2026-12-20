@@ -1,5 +1,11 @@
 package cc.ysocial.android.voicechat
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.core.content.ContextCompat
+import android.content.pm.PackageManager
+import android.os.Build
+import android.Manifest
+import cc.ysocial.android.ui.theme.Corners
 import android.app.Activity
 import android.media.AudioDeviceInfo
 import android.media.projection.MediaProjectionManager
@@ -26,9 +32,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import cc.ysocial.android.ui.components.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -41,7 +46,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -105,7 +110,7 @@ internal fun LiveBadge(modifier: Modifier = Modifier) = Text(
     style = MaterialTheme.typography.labelSmall,
     fontWeight = FontWeight.Bold,
     color = Color.White,
-    modifier = modifier.clip(RoundedCornerShape(6.dp)).background(LiveRed).padding(horizontal = 6.dp, vertical = 2.dp),
+    modifier = modifier.clip(Corners.sm).background(LiveRed).padding(horizontal = 6.dp, vertical = 2.dp),
 )
 
 @Composable
@@ -126,7 +131,7 @@ internal fun StreamCards(session: VoiceChatSession, controller: VoiceChatControl
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         session.streams.forEach { stream ->
             key(stream.ownerId) {
-                val shape = RoundedCornerShape(12.dp)
+                val shape = Corners.xl
                 Column(Modifier.fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
                     // A picture of one's own screen would show itself forever.
                     if (!stream.local) {
@@ -329,6 +334,12 @@ internal fun GoLiveSheet(controller: VoiceChatController, onDismiss: () -> Unit)
 internal fun DevicesSheet(devices: VoiceDevices, onDismiss: () -> Unit) {
     // Read again whenever the speakers change: a headset brings both.
     val microphones = remember(devices.speakers) { devices.microphones() }
+    val context = LocalContext.current
+    val bluetooth = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(Unit) {
+        val permission = Manifest.permission.BLUETOOTH_CONNECT
+        if (Build.VERSION.SDK_INT >= 31 && ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED) bluetooth.launch(permission)
+    }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp).padding(bottom = 24.dp)) {
             DeviceHeading(R.string.voice_devices_speaker)
@@ -361,7 +372,7 @@ private fun DeviceRow(icon: Int, label: String, chosen: Boolean, onClick: () -> 
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(Corners.lg)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .semantics { selected = chosen }
             .heightIn(min = 48.dp)

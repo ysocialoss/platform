@@ -1,5 +1,12 @@
 package cc.ysocial.android.dm
 
+import cc.ysocial.android.post.PollCard
+import cc.ysocial.shared.contract.PollOption
+import cc.ysocial.shared.contract.PostPoll
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.Image
+import cc.ysocial.android.post.rememberBlurhash
+import cc.ysocial.android.ui.theme.Corners
 import android.media.MediaPlayer
 import android.text.format.Formatter
 import androidx.compose.foundation.background
@@ -25,7 +32,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -39,7 +45,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -65,6 +70,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import cc.ysocial.android.ui.components.PaintedName
+import cc.ysocial.android.post.ImageViewer
 import cc.ysocial.shared.contract.User
 
 /** What a message bubble needs from its thread for attachments. */
@@ -105,15 +111,24 @@ private fun PhotoView(file: MessageFile, media: MessageMedia) {
         contentAlignment = Alignment.Center,
     ) {
         val loaded = bytes
+        val blur = rememberBlurhash(file.blurhash)
+        var shown by remember(file.id) { mutableStateOf(false) }
+        if (blur != null && !shown) {
+            Image(blur, null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
+        }
         when {
-            loaded == null -> CircularProgressIndicator(Modifier.size(24.dp))
+            loaded == null -> Unit
             loaded.isEmpty() -> Text(stringResource(R.string.dm_file_unavailable), style = MaterialTheme.typography.bodySmall)
             else -> AsyncImage(
                 model = loaded,
                 contentDescription = stringResource(R.string.dm_photo),
                 contentScale = ContentScale.Crop,
+                onSuccess = { shown = true },
                 modifier = Modifier.fillMaxSize(),
             )
+        }
+        if (!shown && loaded?.isEmpty() != true) {
+            CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.5.dp, color = Color.White.copy(alpha = 0.9f))
         }
     }
 }
@@ -243,60 +258,16 @@ private fun GifView(gif: MessageGif, baseUrl: String) {
 @Composable
 private fun PollView(poll: MessagePoll, message: DmMessage, selfId: String, thread: ThreadController) {
     val counts = message.votes.groupingBy { it.option }.eachCount()
-    val total = message.votes.size
-    val mine = message.votes.firstOrNull { it.userId == selfId }?.option
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.widthIn(max = 280.dp).fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(LucideR.drawable.lucide_ic_chart_no_axes_column), null, Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(poll.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            }
-            poll.options.forEachIndexed { index, option ->
-                val count = counts[index] ?: 0
-                val share = if (total == 0) 0f else count.toFloat() / total
-                val chosen = mine == index
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .border(
-                            1.dp,
-                            if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                            RoundedCornerShape(10.dp),
-                        )
-                        .clickable(enabled = !thread.busy && message.id.isNotEmpty()) { thread.vote(message, index) },
-                ) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth(share)
-                            .height(40.dp)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = if (chosen) 0.25f else 0.12f)),
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (chosen) {
-                            Icon(painterResource(LucideR.drawable.lucide_ic_check), null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.width(6.dp))
-                        }
-                        Text(option, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(count.toString(), style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-            }
-            Text(
-                androidx.compose.ui.res.pluralStringResource(R.plurals.dm_votes, total, total),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
+    val shown = PostPoll(
+        title = poll.title,
+        options = poll.options.mapIndexed { index, label -> PollOption(label, counts[index] ?: 0) },
+        selectedOption = message.votes.firstOrNull { it.userId == selfId }?.option,
+    )
+    PollCard(
+        shown,
+        Modifier.widthIn(max = 320.dp),
+        onVote = if (message.id.isNotEmpty()) ({ thread.vote(message, it) }) else null,
+    )
 }
 
 /** A quote of the message being replied to, above a bubble or the composer. */
@@ -313,7 +284,7 @@ fun ReplyQuote(
 ) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(Corners.xl)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
             .padding(start = 10.dp, end = if (onClose == null) 10.dp else 0.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -349,22 +320,10 @@ fun ReplyQuote(
 
 /** A photo over everything, with a save button. */
 @Composable
-fun PhotoViewer(file: MessageFile, thread: ThreadController, onSave: () -> Unit, onDismiss: () -> Unit) {
-    androidx.compose.ui.window.Dialog(
-        onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        val bytes by produceState(thread.cachedFile(file.id), file.id) {
-            if (value == null) value = runCatching { thread.open(file) }.getOrNull()
-        }
-        Box(Modifier.fillMaxSize().background(Color.Black).clickable(onClick = onDismiss)) {
-            bytes?.let {
-                AsyncImage(model = it, contentDescription = stringResource(R.string.dm_photo), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-            }
-            Row(Modifier.align(Alignment.TopEnd).padding(top = 32.dp, end = 8.dp)) {
-                TextButton(onClick = onSave) { Text(stringResource(R.string.dm_save_file), color = Color.White) }
-                IconButton(onClick = onDismiss) { Icon(painterResource(LucideR.drawable.lucide_ic_x), stringResource(R.string.close), tint = Color.White) }
-            }
-        }
+fun PhotoViewer(file: MessageFile, thread: ThreadController, onDismiss: () -> Unit) {
+    val bytes by produceState(thread.cachedFile(file.id), file.id) {
+        if (value == null) value = runCatching { thread.open(file) }.getOrNull()
     }
+    val loaded = bytes ?: return
+    ImageViewer(listOf(loaded), 0, onDismiss) { loaded to file.name }
 }

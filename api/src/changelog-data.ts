@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, lt } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, lte, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "./db/index.ts";
 import { changelogApps, changelogCategory, changelogEntries, releases } from "./db/schema.ts";
@@ -9,6 +9,36 @@ export const changelogEntryInput = z.strictObject({
   title: z.string().trim().min(1).max(120),
   body: z.string().trim().max(4000).default(""),
 });
+
+type ChangelogApp = (typeof changelogApps)[number];
+
+export type ChangelogScope = { app: ChangelogApp; apps: ChangelogApp[]; build: number | null };
+
+const scopeApps: Partial<Record<ChangelogApp, ChangelogApp[]>> = {
+  web: ["web", "api"],
+  android: ["android"],
+};
+
+export function buildNumber(app: ChangelogApp, value: string): number | null {
+  if (app === "web" && /^[0-9a-z]{1,11}$/.test(value)) return parseInt(value, 36);
+  if (app === "android" && /^[0-9]{1,9}$/.test(value)) return Number(value);
+  return null;
+}
+
+export function changelogScope(app: unknown, build: unknown): ChangelogScope | null {
+  const parsed = z.enum(changelogApps).safeParse(app);
+  if (!parsed.success) return null;
+  return {
+    app: parsed.data,
+    apps: scopeApps[parsed.data] ?? [parsed.data],
+    build: typeof build === "string" ? buildNumber(parsed.data, build) : null,
+  };
+}
+
+const inScope = (scope: ChangelogScope | null) => scope ? and(
+  inArray(releases.app, scope.apps),
+  scope.build === null ? undefined : or(ne(releases.app, scope.app), isNull(releases.build), lte(releases.build, scope.build)),
+) : undefined;
 
 export const entryFields = {
   id: changelogEntries.id,
@@ -38,11 +68,11 @@ export const releasedEntries = (before: Date | undefined, limit: number) =>
 const categoryOrder = ["new", "improved", "fixed", "removed", "technical"];
 
 // Releases newest first, each with its entries. Releases without entries are skipped.
-export async function releasesWithEntries(before: Date | undefined, limit: number) {
+export async function releasesWithEntries(before: Date | undefined, limit: number, scope: ChangelogScope | null = null) {
   const rows = await db.selectDistinct({ id: releases.id, app: releases.app, tag: releases.tag, createdAt: releases.createdAt })
     .from(releases)
     .innerJoin(changelogEntries, eq(changelogEntries.releaseId, releases.id))
-    .where(before ? lt(releases.createdAt, before) : undefined)
+    .where(and(before ? lt(releases.createdAt, before) : undefined, inScope(scope)))
     .orderBy(desc(releases.createdAt), desc(releases.id))
     .limit(limit);
   if (rows.length === 0) return [];

@@ -1,5 +1,7 @@
 package cc.ysocial.android.people
 
+import cc.ysocial.android.ui.components.AppTextField
+import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,14 +14,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -107,12 +107,12 @@ fun PersonRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(Corners.xl)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .heightIn(min = 56.dp)
             .padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
-        UserAvatar(person.avatarUrl, Modifier.size(40.dp))
+        UserAvatar(person.avatarUrl, Modifier.size(40.dp), name = person.displayName.ifBlank { person.handle })
         Column(Modifier.weight(1f)) {
             PaintedName(
                 person.displayName.ifBlank { person.handle },
@@ -161,13 +161,12 @@ fun PeoplePickerSheet(title: String, api: SuggestionsApi, selfId: String?, onPic
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp, bottom = 12.dp),
             )
-            OutlinedTextField(
+            AppTextField(
                 value = query,
                 onValueChange = { query = it.take(40) },
                 placeholder = { Text(stringResource(R.string.people_search_placeholder)) },
                 leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_search), null, Modifier.size(18.dp)) },
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp),
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.None,
                     autoCorrectEnabled = false,

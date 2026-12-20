@@ -1,11 +1,12 @@
 import { Router } from "express";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { AuthError } from "./auth/provider.ts";
 import { requireAdminWrite, requireStaff, requireStaffWrite } from "./admin-access.ts";
 import { db } from "./db/index.ts";
 import { changelogApps, changelogEntries, releases } from "./db/schema.ts";
-import { changelogEntryInput, releasedEntries, unreleasedEntries } from "./changelog-data.ts";
+import { env } from "./config.ts";
+import { buildNumber, changelogEntryInput, releasedEntries, unreleasedEntries } from "./changelog-data.ts";
 
 const router = Router();
 
@@ -31,20 +32,48 @@ router.post("/", async (req, res) => {
   res.status(201).json(entry);
 });
 
-// Must be registered before "/:id" so "releases" is not read as an entry id.
-// Called when an app is promoted to production: every unreleased entry for that app ships with it.
+const latestBuild = async (url: string, field: string) => {
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(3000) });
+    if (!response.ok) return null;
+    const value = (await response.json() as Record<string, unknown>)[field];
+    return typeof value === "string" || typeof value === "number" ? String(value) : null;
+  } catch {
+    return null;
+  }
+};
+
+router.get("/builds", async (req, res) => {
+  await requireStaff(req);
+  const [web, android] = await Promise.all([
+    latestBuild(new URL("/version.json", env.APP_ORIGIN).href, "build"),
+    latestBuild(env.ANDROID_LATEST_URL, "versionCode"),
+  ]);
+  res.json({ web, android });
+});
+
+const releaseInput = z.strictObject({
+  app: z.enum(changelogApps),
+  tag: z.string().trim().min(1).max(128),
+  build: z.string().trim().min(1).max(32).optional(),
+  entryIds: z.array(z.uuid()).min(1).max(500),
+});
+
 router.post("/releases", async (req, res) => {
   await requireAdminWrite(req);
-  const input = z.strictObject({ app: z.enum(changelogApps), tag: z.string().trim().min(1).max(128) }).safeParse(req.body);
+  const input = releaseInput.safeParse(req.body);
   if (!input.success) throw new AuthError(400, "invalid_release");
+  const { app, tag, entryIds } = input.data;
+  const build = input.data.build === undefined ? null : buildNumber(app, input.data.build);
+  if (input.data.build !== undefined && build === null) throw new AuthError(400, "invalid_release_build");
+  if (build === null && (app === "web" || app === "android")) throw new AuthError(400, "release_build_required");
   const result = await db.transaction(async (tx) => {
-    const [release] = await tx.insert(releases).values(input.data).onConflictDoNothing().returning({ id: releases.id });
+    const [release] = await tx.insert(releases).values({ app, tag, build }).onConflictDoNothing().returning({ id: releases.id });
     if (!release) throw new AuthError(409, "release_exists");
     const shipped = await tx.update(changelogEntries)
       .set({ releaseId: release.id, publishedAt: sql`now()` })
-      .where(and(eq(changelogEntries.app, input.data.app), isNull(changelogEntries.releaseId)))
+      .where(and(eq(changelogEntries.app, app), isNull(changelogEntries.releaseId), inArray(changelogEntries.id, entryIds)))
       .returning({ id: changelogEntries.id });
-    // Rolls back the release row too, so an empty promote leaves no trace.
     if (shipped.length === 0) throw new AuthError(409, "release_empty");
     return { id: release.id, entries: shipped.length };
   });

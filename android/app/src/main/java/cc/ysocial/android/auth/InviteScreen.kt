@@ -1,5 +1,7 @@
 package cc.ysocial.android.auth
 
+import cc.ysocial.android.ui.components.AppTextField
+import cc.ysocial.android.ui.theme.Corners
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -13,14 +15,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import cc.ysocial.android.ui.components.AlertDialog
+import cc.ysocial.android.ui.components.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
@@ -173,13 +174,12 @@ fun EnterInviteDialog(onCode: (String) -> Unit, onDismiss: () -> Unit) {
         icon = { Icon(painterResource(LucideR.drawable.lucide_ic_ticket), null) },
         title = { Text(stringResource(R.string.invite_enter_title)) },
         text = {
-            OutlinedTextField(
+            AppTextField(
                 value = text,
                 onValueChange = { text = it },
                 placeholder = { Text(stringResource(R.string.invite_enter_hint)) },
                 singleLine = true,
                 isError = text.isNotBlank() && code == null && text.length > 16,
-                shape = RoundedCornerShape(12.dp),
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.None,
                     autoCorrectEnabled = false,

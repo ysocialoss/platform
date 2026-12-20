@@ -35,21 +35,12 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // API base URL. Debug defaults to the API on this PC, reached from a USB or wireless-adb device
-    // through `adb reverse tcp:3100 tcp:3100`. Override with `ysocial.apiUrl=` in local.properties.
-    val localApiUrl = localProps?.getProperty("ysocial.apiUrl")
+    val localApiUrl = providers.gradleProperty("ysocial.apiUrl").orNull ?: localProps?.getProperty("ysocial.apiUrl")
 
-    // Forced update for test builds: release checks this manifest and blocks the app while a newer
-    // build is listed. For the public release, set the default to "" (or `ysocial.updateManifestUrl=`
-    // in local.properties) and the check disappears.
-    val updateManifestUrl = localProps?.getProperty("ysocial.updateManifestUrl")
-        ?: "https://raw.githubusercontent.com/ysocialoss/android-testing-releases/main/latest.json"
+    val releases = "https://github.com/ysocialoss/android/releases/latest/download"
 
-    // The app's own changelog ("What's new"), kept with the builds in the releases repo. Debug reads
-    // it too, so the popup can be tried; point it elsewhere with `ysocial.changelogUrl=`.
-    val changelogUrl = localProps?.getProperty("ysocial.changelogUrl")
-        ?: "https://raw.githubusercontent.com/ysocialoss/android-testing-releases/main/changelog.json"
-    defaultConfig.buildConfigField("String", "CHANGELOG_URL", "\"$changelogUrl\"")
+    val updateManifestUrl = localProps?.getProperty("ysocial.updateManifestUrl") ?: "$releases/latest.json"
+
 
     // Release signing from android/keystore.properties (gitignored). Without it, release is unsigned.
     val keystoreProps = rootProject.file("keystore.properties").takeIf { it.exists() }
@@ -71,8 +62,9 @@ android {
             // Same key as release when there is one, so a debug build installs over the release
             // build on a phone (and the other way round) without uninstalling it first.
             if (keystoreProps != null) signingConfig = signingConfigs.getByName("release")
-            buildConfigField("String", "API_URL", "\"${localApiUrl ?: "http://localhost:3100"}\"")
-            buildConfigField("String", "UPDATE_MANIFEST_URL", "\"\"")
+            buildConfigField("String", "API_URL", "\"${localApiUrl ?: "https://ysocial.cc"}\"")
+            val debugUpdateManifestUrl = localProps?.getProperty("ysocial.debugUpdateManifestUrl").orEmpty()
+            buildConfigField("String", "UPDATE_MANIFEST_URL", "\"$debugUpdateManifestUrl\"")
         }
         release {
             buildConfigField("String", "API_URL", "\"https://ysocial.cc\"")
@@ -82,6 +74,19 @@ android {
                 enable = true
                 // Not kotlin.** or kotlinx.**: making them package-private breaks Ktor at startup
                 // (IllegalAccessError on kotlin.text.p in release).
+                packageScope = setOf("androidx.**")
+            }
+        }
+        create("dev") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            isDebuggable = false
+            isProfileable = true
+            signingConfig = if (keystoreProps != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+            buildConfigField("String", "API_URL", "\"${localApiUrl ?: "https://ysocial.cc"}\"")
+            buildConfigField("String", "UPDATE_MANIFEST_URL", "\"\"")
+            optimization {
+                enable = true
                 packageScope = setOf("androidx.**")
             }
         }
@@ -117,6 +122,7 @@ dependencies {
     implementation(libs.haze.blur)
     implementation(libs.ysocial.shared)
     implementation(libs.ktor.client.core)
+    implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.browser)
     // Tink's Android build instead: the other brings a second protobuf, which clashes with LiveKit's.
     implementation(libs.unifiedpush.connector) { exclude(group = "com.google.crypto.tink", module = "tink") }

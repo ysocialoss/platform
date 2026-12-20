@@ -31,6 +31,7 @@ class PresenceController(private val api: PresenceApi, private val scope: Corout
         private set
 
     private val statuses = mutableStateMapOf<String, PresenceStatus>()
+    private val mobile = mutableStateMapOf<String, Boolean>()
     private val watchers = HashMap<String, Int>()
     private var visible = false
     private var heartbeat: Job? = null
@@ -46,6 +47,7 @@ class PresenceController(private val api: PresenceApi, private val scope: Corout
         chosen = PresenceStatus.Online
         error = null
         statuses.clear()
+        mobile.clear()
         restart()
     }
 
@@ -60,7 +62,7 @@ class PresenceController(private val api: PresenceApi, private val scope: Corout
         visible = false
         val away = viewerId != null
         restart()
-        if (away) scope.launch { quietly { api.seen(away = true) } }
+        if (away) scope.launch { quietly { api.seen(away = true, mobile = true) } }
     }
 
     private fun restart() {
@@ -70,7 +72,7 @@ class PresenceController(private val api: PresenceApi, private val scope: Corout
         load()
         heartbeat = scope.launch {
             while (true) {
-                quietly { api.seen(away = false) }
+                quietly { api.seen(away = false, mobile = true) }
                 delay(PresenceApi.HEARTBEAT_SECONDS * 1_000L)
             }
         }
@@ -111,6 +113,8 @@ class PresenceController(private val api: PresenceApi, private val scope: Corout
     /** Null while unknown, and for people who aren't friends. */
     fun statusOf(userId: String): PresenceStatus? = if (userId == viewerId) chosen else statuses[userId]
 
+    fun onMobile(userId: String): Boolean = userId != viewerId && mobile[userId] == true && statuses[userId] == PresenceStatus.Online
+
     fun watch(userId: String) {
         if (userId == viewerId || userId.isEmpty()) return
         val count = watchers[userId] ?: 0
@@ -132,9 +136,12 @@ class PresenceController(private val api: PresenceApi, private val scope: Corout
         val viewer = viewerId
         ids.chunked(PresenceApi.MAX_USERS).forEach { batch ->
             quietly {
-                val found = api.users(batch)
+                val found = api.lookup(batch)
                 if (viewer != viewerId) return@quietly
-                batch.forEach { id -> found[id]?.let { statuses[id] = it } ?: statuses.remove(id) }
+                batch.forEach { id ->
+                    found.statuses[id]?.let { statuses[id] = it } ?: statuses.remove(id)
+                    if (id in found.mobile) mobile[id] = true else mobile.remove(id)
+                }
             }
         }
     }

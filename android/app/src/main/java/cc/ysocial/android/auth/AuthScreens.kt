@@ -1,5 +1,6 @@
 package cc.ysocial.android.auth
 
+import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,13 +17,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import cc.ysocial.android.ui.components.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,13 +49,6 @@ import androidx.compose.ui.semantics.Role
 
 private val HandlePattern = Regex("^[a-z0-9_]{3,32}$")
 private const val PRONOUNS_LIMIT = 80
-
-@Composable
-fun AuthLoadingScreen(modifier: Modifier = Modifier) {
-    AuthPage(modifier = modifier) {
-        CircularProgressIndicator()
-    }
-}
 
 /**
  * The Profile tab while signed out: says so and offers sign-in. Settings stay reachable, since
@@ -173,8 +167,8 @@ private fun CheckRow(text: Int, checked: Boolean, enabled: Boolean, onChange: (B
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+            .clip(Corners.xl)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, Corners.xl)
             .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,

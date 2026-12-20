@@ -1,6 +1,10 @@
 package cc.ysocial.android.dm
 
-import androidx.activity.compose.BackHandler
+import cc.ysocial.android.ui.components.AppTextField
+import cc.ysocial.android.ui.components.predictiveBack
+import cc.ysocial.android.ui.components.ActionMenuSheet
+import cc.ysocial.android.ui.components.ActionMenuItem
+import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -15,21 +19,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import cc.ysocial.android.ui.components.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,14 +59,13 @@ private const val GROUP_LIMIT = 10
 /** Who's in the conversation, their security codes, and what the viewer can change. */
 @Composable
 fun ConversationInfoScreen(thread: ThreadController, context: ConversationContext, dm: DmController, onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
     val owner = context.isGroup && context.self.role == "owner" && context.self.status == "accepted"
     var renaming by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     var memberMenu by remember { mutableStateOf<String?>(null) }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(modifier = Modifier.predictiveBack(onBack = onBack).fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(painterResource(LucideR.drawable.lucide_ic_arrow_left), stringResource(R.string.back)) }
@@ -228,21 +227,19 @@ private fun MemberRow(
             }
         },
         supportingContent = { Text(listOfNotNull("@" + member.handle, status).joinToString(" · ")) },
-        leadingContent = { UserAvatar(member.avatarUrl, Modifier.size(40.dp)) },
+        leadingContent = { UserAvatar(member.avatarUrl, Modifier.size(40.dp), name = member.displayName.ifBlank { member.handle }) },
         trailingContent = if (!canManage) null else {
             {
                 Box {
                     IconButton(onClick = { onMenu(true) }) { Icon(painterResource(LucideR.drawable.lucide_ic_ellipsis_vertical), stringResource(R.string.dm_member_options)) }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { onMenu(false) }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.dm_make_owner)) },
-                            leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_crown), null) },
-                            onClick = onMakeOwner,
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.dm_remove_from_group), color = MaterialTheme.colorScheme.error) },
-                            leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_user_minus), null, tint = MaterialTheme.colorScheme.error) },
-                            onClick = onRemove,
+                    if (menuOpen) {
+                        ActionMenuSheet(
+                            items = listOf(
+                                ActionMenuItem(stringResource(R.string.dm_make_owner), LucideR.drawable.lucide_ic_crown, onClick = onMakeOwner),
+                                ActionMenuItem(stringResource(R.string.dm_remove_from_group), LucideR.drawable.lucide_ic_user_minus, destructive = true, onClick = onRemove),
+                            ),
+                            onDismiss = { onMenu(false) },
+                            title = member.displayName.ifBlank { member.handle },
                         )
                     }
                 }
@@ -288,7 +285,7 @@ fun TextDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
+            AppTextField(
                 value = value,
                 onValueChange = { value = it.take(maxLength) },
                 label = { Text(label) },
@@ -312,7 +309,7 @@ fun CodeBlock(code: String) {
         textAlign = TextAlign.Center,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(Corners.xl)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(12.dp),
     )

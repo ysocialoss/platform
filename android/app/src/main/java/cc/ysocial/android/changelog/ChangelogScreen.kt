@@ -1,9 +1,8 @@
 package cc.ysocial.android.changelog
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
+import cc.ysocial.android.ui.components.SlidingPage
+import cc.ysocial.android.ui.components.SkeletonArticle
+import cc.ysocial.android.ui.components.predictiveBack
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,14 +20,13 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,14 +53,13 @@ import com.composables.icons.lucide.R as LucideR
  */
 @Composable
 fun ChangelogOverlay(visible: Boolean, load: suspend () -> ChangelogPage, onClose: () -> Unit) {
-    AnimatedVisibility(visible = visible, enter = slideInHorizontally { it }, exit = slideOutHorizontally { it }) {
+    SlidingPage(visible = visible) {
         ChangelogScreen(load = load, onBack = onClose)
     }
 }
 
 @Composable
 private fun ChangelogScreen(load: suspend () -> ChangelogPage, onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
     var attempt by remember { mutableIntStateOf(0) }
     var page by remember { mutableStateOf<ChangelogPage?>(null) }
     var error by remember { mutableStateOf<ApiError?>(null) }
@@ -75,7 +72,7 @@ private fun ChangelogScreen(load: suspend () -> ChangelogPage, onBack: () -> Uni
         }
     }
     val list = rememberLazyListState()
-    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.predictiveBack(onBack = onBack).fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -98,7 +95,7 @@ private fun ChangelogScreen(load: suspend () -> ChangelogPage, onBack: () -> Uni
             val loaded = page
             when {
                 loaded == null && error != null -> Failed(error!!, onRetry = { attempt++ })
-                loaded == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                loaded == null -> SkeletonArticle()
                 loaded.releases.isEmpty() -> Message(stringResource(R.string.changelog_empty))
                 else -> LazyColumn(
                     state = list,

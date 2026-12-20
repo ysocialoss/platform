@@ -1,8 +1,17 @@
 package cc.ysocial.android.relations
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.MaterialTheme
+import cc.ysocial.android.ui.components.PopupMenu
+import cc.ysocial.android.ui.components.ActionMenuItem
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,6 +62,9 @@ class AuthorTap internal constructor(
         }
     }
 
+    val followBadge: Boolean
+        get() = relations != null && relations.canRelateTo(author) && relations.relation(author)?.following == false
+
     private fun decide(following: Boolean) {
         if (following) openProfile() else menuOpen = true
     }
@@ -81,32 +93,52 @@ fun AuthorMenu(tap: AuthorTap) {
     val relations = tap.relations ?: return
     val close = { tap.menuOpen = false }
     if (tap.menuOpen) LaunchedEffect(tap) { relations.load(tap.author) }
-    DropdownMenu(expanded = tap.menuOpen, onDismissRequest = close) {
-        val relation = relations.relation(tap.author)
-        val following = relation?.following == true
-        DropdownMenuItem(
-            // Followed elsewhere in the meantime: then this undoes it.
-            text = { Text(stringResource(if (following) R.string.unfollow else R.string.follow)) },
-            leadingIcon = { MenuIcon(if (following) LucideR.drawable.lucide_ic_user_check else LucideR.drawable.lucide_ic_user_plus) },
-            enabled = relation != null && !relation.sending,
-            onClick = {
-                close()
-                relations.toggleFollow(tap.author)
-            },
-        )
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.open_profile)) },
-            leadingIcon = { MenuIcon(LucideR.drawable.lucide_ic_user_round) },
-            onClick = {
-                close()
-                tap.openProfile()
-            },
-        )
-    }
+    val relation = relations.relation(tap.author)
+    val following = relation?.following == true
+    PopupMenu(
+        expanded = tap.menuOpen,
+        onDismiss = close,
+        items = listOf(
+            ActionMenuItem(
+                stringResource(if (following) R.string.unfollow else R.string.follow),
+                if (following) LucideR.drawable.lucide_ic_user_check else LucideR.drawable.lucide_ic_user_plus,
+                enabled = relation != null && !relation.sending,
+            ) { relations.toggleFollow(tap.author) },
+            ActionMenuItem(stringResource(R.string.open_profile), LucideR.drawable.lucide_ic_user_round) { tap.openProfile() },
+        ),
+        header = {
+            Text(
+                tap.author.displayName.ifBlank { tap.author.handle },
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "@" + tap.author.handle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+    )
 }
 
 @Composable
-private fun MenuIcon(icon: Int) = Icon(painterResource(icon), null, Modifier.size(18.dp))
+fun FollowBadge(modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        modifier
+            .size(18.dp)
+            .border(2.dp, colors.background, CircleShape)
+            .padding(2.dp)
+            .background(colors.primary, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(LucideR.drawable.lucide_ic_plus), null, Modifier.size(10.dp), tint = colors.onPrimary)
+    }
+}
 
 /** The handle of the profile being shown, if any. */
 val LocalShownProfile = staticCompositionLocalOf<String?> { null }

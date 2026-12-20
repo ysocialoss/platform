@@ -1,5 +1,7 @@
 package cc.ysocial.android.settings
 
+import cc.ysocial.android.ui.components.AppTextField
+import cc.ysocial.android.ui.theme.Corners
 import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -19,21 +21,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import cc.ysocial.android.ui.components.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
@@ -432,8 +432,8 @@ private fun ProviderTile(label: String, icon: Int, color: Color?, note: String?,
     Row(
         Modifier
             .alpha(if (enabled || busy) 1f else 0.5f)
-            .clip(RoundedCornerShape(12.dp))
-            .border(1.dp, colors.outlineVariant, RoundedCornerShape(12.dp))
+            .clip(Corners.xl)
+            .border(1.dp, colors.outlineVariant, Corners.xl)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .heightIn(min = 48.dp)
             .padding(horizontal = 14.dp, vertical = 6.dp),
@@ -468,10 +468,10 @@ private fun ConnectionCard(
 ) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, colors.outlineVariant, RoundedCornerShape(12.dp))) {
+    Column(Modifier.fillMaxWidth().clip(Corners.xl).border(1.dp, colors.outlineVariant, Corners.xl)) {
         Row(Modifier.padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).background(colors.surfaceVariant),
+                Modifier.size(36.dp).clip(Corners.md).background(colors.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) { Icon(painterResource(icon), null, Modifier.size(20.dp), tint = color ?: colors.onSurface) }
             Column(
@@ -503,7 +503,7 @@ private fun ConnectionCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(stringResource(R.string.connections_display), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                Switch(checked = visible, onCheckedChange = null, enabled = enabled)
+                Switch(checked = visible, onCheckedChange = null, enabled = enabled, colors = settingsSwitchColors())
             }
         }
     }
@@ -530,7 +530,7 @@ private fun TextDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(body)
-                OutlinedTextField(
+                AppTextField(
                     value = typed,
                     onValueChange = { typed = it.take(300) },
                     enabled = !busy,
@@ -655,7 +655,7 @@ private fun RecordField(label: String, value: String) {
                     fontFamily = FontFamily.Monospace,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(Corners.sm)
                         .background(MaterialTheme.colorScheme.surface)
                         .padding(8.dp),
                 )

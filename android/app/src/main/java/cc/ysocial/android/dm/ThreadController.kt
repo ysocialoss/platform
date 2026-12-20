@@ -69,16 +69,18 @@ class ThreadController(
     private val onSent: () -> Unit,
     /** Asked once the conversation is loaded, to share a group's older messages. */
     private val onLoaded: (ConversationContext) -> Unit = {},
+    cached: ThreadSnapshot? = null,
+    private val files: LruCache<String, ByteArray> = fileCache(),
 ) {
-    var context by mutableStateOf<ConversationContext?>(null)
+    var context by mutableStateOf(cached?.context)
         private set
-    var messages by mutableStateOf<List<DmMessage>>(emptyList())
+    var messages by mutableStateOf(cached?.messages.orEmpty())
         private set
-    var loading by mutableStateOf(true)
+    var loading by mutableStateOf(cached == null)
         private set
     var error by mutableStateOf<String?>(null)
         private set
-    var hasOlder by mutableStateOf(false)
+    var hasOlder by mutableStateOf(cached?.hasOlder == true)
         private set
     var loadingOlder by mutableStateOf(false)
         private set
@@ -116,15 +118,18 @@ class ThreadController(
     private var loadJob: Job? = null
     private val previewJobs = HashSet<String>()
 
-    // Decrypted attachments stay in memory only (never written to disk), up to 48 MB.
-    private val files = object : LruCache<String, ByteArray>(48 * 1024 * 1024) {
-        override fun sizeOf(key: String, value: ByteArray) = value.size
-    }
     private val downloads = HashMap<String, Deferred<Result<ByteArray>>>()
 
     val selfId: String get() = session.userId
 
+    fun snapshot(): ThreadSnapshot? = context?.let { ThreadSnapshot(it, messages, hasOlder) }
+
     fun load() {
+        if (context != null && messages.isNotEmpty()) {
+            onChanged()
+            scope.launch { runCatching { markRead() } }
+            return
+        }
         loadJob?.cancel()
         loading = true
         error = null
@@ -415,13 +420,35 @@ class ThreadController(
     }
 
     /** Votes for an option; the current one removes the vote. */
-    fun vote(message: DmMessage, option: Int) = act {
-        val current = message.votes.firstOrNull { it.userId == selfId }?.option
-        val next = if (current == option) null else option
-        session.api.vote(conversationId, message.id, next)
-        val others = message.votes.filter { it.userId != selfId }
-        replace(message.copy(votes = others + listOfNotNull(next?.let { cc.ysocial.shared.dm.PollVote(selfId, it) })))
+    fun vote(message: DmMessage, option: Int) {
+        val shown = messages.firstOrNull { it.id == message.id } ?: message
+        val current = shown.votes.firstOrNull { it.userId == selfId }?.option
+        if (current == option) return
+        replace(shown.copy(votes = shown.votes.filter { it.userId != selfId } + cc.ysocial.shared.dm.PollVote(selfId, option)))
+        wantedVotes[message.id] = option
+        if (!voting.add(message.id)) return
+        scope.launch {
+            try {
+                while (true) {
+                    val next = wantedVotes.remove(message.id) ?: break
+                    session.api.vote(conversationId, message.id, next)
+                }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (failure: Exception) {
+                wantedVotes.remove(message.id)
+                messages.firstOrNull { it.id == message.id }?.let { now ->
+                    replace(now.copy(votes = now.votes.filter { it.userId != selfId } + listOfNotNull(current?.let { cc.ysocial.shared.dm.PollVote(selfId, it) })))
+                }
+                actionError = dmErrorMessage(failure)
+            } finally {
+                voting -= message.id
+            }
+        }
     }
+
+    private val voting = HashSet<String>()
+    private val wantedVotes = HashMap<String, Int>()
 
     private fun replace(message: DmMessage) {
         messages = messages.map { if (it.id == message.id) message else it }
@@ -559,4 +586,10 @@ class ThreadController(
         const val BYTE_LIMIT = DmCrypto.MESSAGE_BYTE_LIMIT
         const val FILE_LIMIT = DmPayload.FILE_SIZE - 16
     }
+}
+
+class ThreadSnapshot(val context: ConversationContext, val messages: List<DmMessage>, val hasOlder: Boolean)
+
+fun fileCache(): LruCache<String, ByteArray> = object : LruCache<String, ByteArray>(48 * 1024 * 1024) {
+    override fun sizeOf(key: String, value: ByteArray) = value.size
 }

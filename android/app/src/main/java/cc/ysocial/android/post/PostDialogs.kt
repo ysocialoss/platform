@@ -6,13 +6,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
+import cc.ysocial.android.ui.components.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,18 +34,6 @@ import com.composables.icons.lucide.R as LucideR
 
 /** The server's limit for a post's text, counted in code points like the web. */
 internal const val MAX_REPLY_LENGTH = 2000
-
-/** Shown when a signed-out viewer taps like, reply or repost. */
-@Composable
-fun SignInPromptDialog(onSignIn: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.sign_in_to_interact_title)) },
-        text = { Text(stringResource(R.string.sign_in_to_interact)) },
-        confirmButton = { TextButton(onClick = onSignIn) { Text(stringResource(R.string.sign_in)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
-}
 
 /** Shown when a waitlisted viewer taps post, like, reply or repost. */
 @Composable

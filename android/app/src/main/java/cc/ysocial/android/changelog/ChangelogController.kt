@@ -2,26 +2,26 @@ package cc.ysocial.android.changelog
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
-import cc.ysocial.shared.api.BuildChangelogApi
 import cc.ysocial.shared.contract.ChangelogPage
 import cc.ysocial.shared.contract.ChangelogRelease
-import cc.ysocial.shared.network.ApiError
+import cc.ysocial.shared.network.decode
+import io.ktor.client.HttpClient
+import io.ktor.client.request.get
+import io.ktor.client.request.parameter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /** What the "What's new" popup shows. [releases] is empty when the changelog has nothing for this build. */
 data class WhatsNew(val releases: List<ChangelogRelease>, val versionName: String)
 
-/**
- * The app's changelog, from `changelog.json` in the releases repo (android-testing-releases),
- * and when to show "What's new": once after each update, until it is confirmed.
- */
 class ChangelogController(
-    private val api: BuildChangelogApi,
+    private val client: HttpClient,
     private val prefs: SharedPreferences,
     private val versionCode: Int,
     private val versionName: String,
@@ -34,28 +34,29 @@ class ChangelogController(
         private set
 
     private var checking = false
+    private var checkedAt = 0L
+    private var newest: Long? = null
 
-    /**
-     * Shows "What's new" if this build is newer than the last one confirmed. Costs nothing
-     * otherwise. If the changelog can't be fetched, the next check tries again.
-     */
     fun check() {
         if (whatsNew != null || checking) return
-        val stored = prefs.getInt(KEY_VERSION, NONE)
-        // Builds before this feature never stored a version: an update over them still counts.
-        val updated = if (stored == NONE) installedAsUpdate else stored < versionCode
-        if (!updated) {
-            // A fresh install has nothing to catch up on.
-            if (stored == NONE) prefs.edit { putInt(KEY_VERSION, versionCode) }
-            return
-        }
+        if (checkedAt != 0L && SystemClock.elapsedRealtime() - checkedAt < RECHECK_MS) return
         checking = true
         scope.launch {
             try {
-                val changelog = api.fetch(System.currentTimeMillis())
-                whatsNew = WhatsNew(changelog.whatsNew(stored.takeIf { it != NONE }, versionCode), versionName)
-            } catch (_: ApiError) {
-                // Offline or the file is broken: try again on the next return to the app.
+                val page = page(null)
+                checkedAt = SystemClock.elapsedRealtime()
+                val latest = page.newestMillis ?: return@launch
+                val seen = prefs.getLong(KEY_SEEN, NONE).takeIf { it != NONE }
+                when {
+                    seen == null && !installedAsUpdate -> prefs.edit { putLong(KEY_SEEN, latest) }
+                    seen == null || latest > seen -> {
+                        newest = latest
+                        whatsNew = WhatsNew(page.whatsNewSince(seen), versionName)
+                    }
+                }
+            } catch (cause: CancellationException) {
+                throw cause
+            } catch (_: Exception) {
             } finally {
                 checking = false
             }
@@ -65,20 +66,32 @@ class ChangelogController(
     /** The popup was read to its end and confirmed. */
     fun confirm() {
         whatsNew = null
-        prefs.edit { putInt(KEY_VERSION, versionCode) }
+        newest?.let { prefs.edit { putLong(KEY_SEEN, it) } }
     }
 
     /** Every build up to this one, newest first, for the full changelog. */
-    suspend fun history(): ChangelogPage = api.fetch(System.currentTimeMillis()).toPage(versionCode)
+    suspend fun history(): ChangelogPage {
+        var page = page(null)
+        while (page.nextCursor != null && page.releases.size < HISTORY_LIMIT) page = page.plus(page(page.nextCursor))
+        return page
+    }
+
+    private suspend fun page(before: String?): ChangelogPage = client.get("api/changelog") {
+        parameter("app", "android")
+        parameter("build", versionCode)
+        before?.let { parameter("before", it) }
+    }.decode()
 
     companion object {
-        private const val KEY_VERSION = "acknowledged_version_code"
-        private const val NONE = -1
+        private const val KEY_SEEN = "acknowledged_release_at"
+        private const val NONE = -1L
+        private const val RECHECK_MS = 15 * 60 * 1000L
+        private const val HISTORY_LIMIT = 100
 
-        fun create(context: Context, api: BuildChangelogApi, versionCode: Int, versionName: String, scope: CoroutineScope): ChangelogController {
+        fun create(context: Context, client: HttpClient, versionCode: Int, versionName: String, scope: CoroutineScope): ChangelogController {
             val info = context.packageManager.getPackageInfo(context.packageName, 0)
             return ChangelogController(
-                api = api,
+                client = client,
                 prefs = context.getSharedPreferences("changelog", Context.MODE_PRIVATE),
                 versionCode = versionCode,
                 versionName = versionName,

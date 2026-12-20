@@ -1,7 +1,7 @@
 package cc.ysocial.android.profile
 
+import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,7 +34,7 @@ fun ProfileStat(count: Int, label: String, onClick: (() -> Unit)? = null) {
             Modifier
         } else {
             Modifier
-                .clip(RoundedCornerShape(6.dp))
+                .clip(Corners.sm)
                 .clickable(role = Role.Button, onClick = onClick)
         },
     )

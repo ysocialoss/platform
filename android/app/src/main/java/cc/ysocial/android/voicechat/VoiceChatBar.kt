@@ -1,5 +1,6 @@
 package cc.ysocial.android.voicechat
 
+import cc.ysocial.android.ui.theme.Corners
 import android.content.pm.PackageManager
 import android.Manifest
 import android.os.Build
@@ -9,7 +10,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,9 +28,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import cc.ysocial.android.ui.components.AlertDialog
 import androidx.compose.material3.Badge
-import androidx.compose.material3.Button
+import cc.ysocial.android.ui.components.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,7 +44,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -59,7 +59,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -104,8 +107,6 @@ fun VoiceChatHost(controller: VoiceChatController, viewerId: String?, onOpenProf
         if (requested == null) return@LaunchedEffect
         val missing = listOfNotNull(
             Manifest.permission.RECORD_AUDIO,
-            // For headsets.
-            Manifest.permission.BLUETOOTH_CONNECT.takeIf { Build.VERSION.SDK_INT >= 31 },
             // For the notification with the controls.
             Manifest.permission.POST_NOTIFICATIONS.takeIf { Build.VERSION.SDK_INT >= 33 },
         ).filter { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }
@@ -149,13 +150,17 @@ fun VoiceChatHost(controller: VoiceChatController, viewerId: String?, onOpenProf
 private fun VoiceChatBar(session: VoiceChatSession, controller: VoiceChatController, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val active = session.status.active
     val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
     Surface(
-        color = colors.surfaceContainer,
-        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-        border = BorderStroke(1.dp, colors.outlineVariant),
+        color = colors.background,
+        shape = shape,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.navigationBarsPadding()) {
+        Column(
+            Modifier
+                .background(Brush.linearGradient(listOf(lerp(colors.background, Talking, 0.2f), colors.background), end = Offset(Float.POSITIVE_INFINITY, 0f)))
+                .navigationBarsPadding(),
+        ) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -164,7 +169,7 @@ private fun VoiceChatBar(session: VoiceChatSession, controller: VoiceChatControl
                 Row(
                     Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(Corners.xl)
                         .clickable(enabled = active, role = Role.Button, onClickLabel = stringResource(R.string.voice_chat_show_people), onClick = onOpen)
                         .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -195,13 +200,16 @@ private fun VoiceChatBar(session: VoiceChatSession, controller: VoiceChatControl
                             )
                             if (session.streams.isNotEmpty()) LiveBadge()
                         }
-                        Text(
-                            statusLine(session),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (session.status == VoiceChatStatus.Failed) colors.error else colors.onSurfaceVariant,
-                            maxLines = if (active) 1 else 3,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        val status = statusLine(session)
+                        if (status.isNotEmpty()) {
+                            Text(
+                                status,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (session.status == VoiceChatStatus.Failed) colors.error else colors.onSurfaceVariant,
+                                maxLines = if (active) 1 else 3,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
                 if (active) {
@@ -239,7 +247,7 @@ private fun statusLine(session: VoiceChatSession): String = when (session.status
     VoiceChatStatus.Ended -> stringResource(if (session.target.isCall) R.string.call_ended else R.string.post_voice_chat_ended)
     VoiceChatStatus.Failed -> session.error ?: stringResource(R.string.voice_chat_lost)
     VoiceChatStatus.Live -> listOfNotNull(
-        pluralStringResource(if (session.target.isCall) R.plurals.call_people else R.plurals.voice_chat_people_in, session.people.size, session.people.size),
+        if (session.target.isCall) null else pluralStringResource(R.plurals.voice_chat_people_in, session.people.size, session.people.size),
         when {
             session.deafened -> stringResource(R.string.voice_chat_you_deafened)
             session.hostMuted -> stringResource(R.string.voice_chat_you_host_muted)
@@ -292,7 +300,7 @@ private fun SpeakerAvatar(person: VoiceChatPerson, size: Dp) {
             .border(2.dp, ring, shape)
             .padding(3.dp)
             .alpha(if (person.deafened) 0.6f else 1f),
-    ) { UserAvatar(url = person.avatarUrl, modifier = Modifier.fillMaxSize(), hat = false) }
+    ) { UserAvatar(url = person.avatarUrl, modifier = Modifier.fillMaxSize(), hat = false, name = person.name.ifBlank { person.handle }) }
 }
 
 /** Everyone in the chat; a tap on someone shows what can be done about them. */
@@ -319,12 +327,15 @@ private fun VoiceChatPeople(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(horizontal = 12.dp),
             )
-            Text(
-                statusLine(session),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
-            )
+            val status = statusLine(session)
+            if (status.isNotEmpty()) {
+                Text(
+                    status,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+                )
+            }
             session.error?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 12.dp))
             }
@@ -394,7 +405,7 @@ private fun PersonRow(person: VoiceChatPerson, session: VoiceChatSession, onClic
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(Corners.xl)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -415,7 +426,7 @@ private fun PersonRow(person: VoiceChatPerson, session: VoiceChatSession, onClic
                     Text(stringResource(R.string.voice_chat_host), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
             }
-            val voted = person.kickVoters.isNotEmpty() && needed != null
+            val voted = person.kickVoters.isNotEmpty() && needed != null && !session.target.isCall
             Text(
                 when {
                     voted -> stringResource(R.string.voice_chat_kick_progress, person.kickVoters.size, needed)
@@ -515,7 +526,7 @@ private fun PersonControls(
                 destructive = true,
                 onClick = { if (confirmKick) controller.remove(person.id) else confirmKick = true },
             )
-        } else if (needed != null) {
+        } else if (needed != null && !session.target.isCall) {
             val voted = session.people.any { it.local && it.id in person.kickVoters }
             ControlRow(
                 icon = LucideR.drawable.lucide_ic_gavel,
@@ -541,7 +552,7 @@ private fun ControlRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(Corners.lg)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .alpha(if (enabled) 1f else 0.5f)
             .heightIn(min = 48.dp)

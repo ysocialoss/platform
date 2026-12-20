@@ -1,5 +1,16 @@
 package cc.ysocial.android.post.menu
 
+import cc.ysocial.android.ui.components.AppTextField
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import cc.ysocial.android.ui.components.ActionMenuSheet
+import cc.ysocial.android.ui.components.ActionMenuItem
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
+import cc.ysocial.android.ui.theme.Corners
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -11,19 +22,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -103,7 +108,7 @@ internal fun ReportSheet(controller: PostMenuController, report: Report) {
                     stringResource(if (illegal) R.string.report_why_illegal else R.string.report_details),
                     optional = !illegal && report.reason != ReportReason.Other,
                 )
-                OutlinedTextField(
+                AppTextField(
                     value = report.details,
                     onValueChange = { report.details = it.take(ReportInput.DETAILS_MAX) },
                     enabled = !report.sending,
@@ -117,7 +122,6 @@ internal fun ReportSheet(controller: PostMenuController, report: Report) {
                     maxLines = 8,
                     textStyle = MaterialTheme.typography.bodyMedium,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -154,11 +158,11 @@ internal fun ReportSheet(controller: PostMenuController, report: Report) {
 }
 
 @Composable
-private fun CheckRow(text: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+internal fun CheckRow(text: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(Corners.lg)
             .toggleable(checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange)
             .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -181,7 +185,7 @@ private fun ReasonRow(reason: ReportReason, selected: Boolean, enabled: Boolean,
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(Corners.lg)
             .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
             .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect)
             .padding(horizontal = 8.dp, vertical = 10.dp),
@@ -196,7 +200,7 @@ private fun ReasonRow(reason: ReportReason, selected: Boolean, enabled: Boolean,
 }
 
 @Composable
-private fun FieldLabel(text: String, optional: Boolean) {
+internal fun FieldLabel(text: String, optional: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
         if (optional) {
@@ -210,36 +214,48 @@ private fun FieldLabel(text: String, optional: Boolean) {
 }
 
 /** Which law it breaks; "Not sure" (null) is fine. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LegalGroundField(value: LegalCategory?, enabled: Boolean, onChange: (LegalCategory?) -> Unit) {
+internal fun LegalGroundField(value: LegalCategory?, enabled: Boolean, onChange: (LegalCategory?) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         FieldLabel(stringResource(R.string.report_legal_ground), optional = true)
-        ExposedDropdownMenuBox(expanded = open, onExpandedChange = { if (enabled) open = it }) {
-            OutlinedTextField(
-                value = stringResource(value.label),
-                onValueChange = {},
-                readOnly = true,
-                enabled = enabled,
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium,
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = open) },
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .clip(Corners.lg)
+                .border(1.dp, MaterialTheme.colorScheme.outline, Corners.lg)
+                .clickable(enabled = enabled, role = Role.Button) { open = true }
+                .padding(horizontal = 16.dp),
+        ) {
+            Text(
+                stringResource(value.label),
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
-            ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                (listOf(null) + LegalCategory.entries).forEach { category ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(category.label), style = MaterialTheme.typography.bodyMedium) },
-                        onClick = {
-                            onChange(category)
-                            open = false
-                        },
-                    )
-                }
-            }
+            Icon(painterResource(LucideR.drawable.lucide_ic_chevron_down), null, Modifier.size(18.dp))
         }
+    }
+    if (open) {
+        ActionMenuSheet(
+            items = (listOf(null) + LegalCategory.entries).map { category ->
+                ActionMenuItem(
+                    stringResource(category.label),
+                    LucideR.drawable.lucide_ic_scale,
+                    trailing = if (category == value) {
+                        { Icon(painterResource(LucideR.drawable.lucide_ic_check), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary) }
+                    } else {
+                        null
+                    },
+                ) { onChange(category) }
+            },
+            onDismiss = { open = false },
+            title = stringResource(R.string.report_legal_ground),
+            mutedIcons = true,
+        )
     }
 }
 

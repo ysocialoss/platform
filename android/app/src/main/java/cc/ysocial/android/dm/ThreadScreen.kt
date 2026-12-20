@@ -1,7 +1,52 @@
 package cc.ysocial.android.dm
 
-import android.Manifest
-import android.content.pm.PackageManager
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.AnimatedContent
+import kotlin.math.sign
+import kotlin.math.exp
+import androidx.compose.animation.core.Spring
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import kotlin.math.abs
+import cc.ysocial.android.ui.components.ringColor
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawBehind
+import cc.ysocial.shared.contract.EveStar
+import cc.ysocial.shared.contract.Paint
+import java.time.ZoneId
+import java.time.Instant
+import cc.ysocial.android.ui.components.Bone
+import cc.ysocial.android.ui.components.Skeleton
+import cc.ysocial.shared.dm.Receipt
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Animatable
+import cc.ysocial.android.ui.theme.Corners
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -31,10 +76,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import cc.ysocial.android.ui.components.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -43,20 +85,16 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,13 +111,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import cc.ysocial.android.R
 import cc.ysocial.android.ui.components.GroupAvatar
 import cc.ysocial.android.ui.components.UserAvatar
 import cc.ysocial.shared.dm.ConversationContext
 import cc.ysocial.shared.dm.DmMessage
-import cc.ysocial.shared.dm.DmPayload
 import cc.ysocial.shared.dm.DmSession
 import cc.ysocial.shared.dm.InviteStatus
 import cc.ysocial.shared.dm.LocalDevice
@@ -99,18 +135,10 @@ import androidx.compose.ui.graphics.Color
 import cc.ysocial.android.post.MessageTextView
 import cc.ysocial.shared.contract.PostMention
 import kotlinx.coroutines.delay
-import android.text.format.Formatter
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
-import cc.ysocial.android.post.composer.ImageCropDialog
-import cc.ysocial.android.post.composer.MentionSuggestions
 import cc.ysocial.android.post.menu.LocalPostMenu
 import cc.ysocial.android.post.menu.PostMenuController
 import cc.ysocial.android.ui.components.EmojiPickerSheet
-import cc.ysocial.shared.composer.MentionQuery
-import coil3.compose.AsyncImage
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.rememberUpdatedState
@@ -143,8 +171,18 @@ fun ThreadScreen(
     val scope = rememberCoroutineScope()
     val appContext = LocalContext.current
     val thread = remember(conversationId, device.id) {
-        ThreadController(session, device, conversationId, scope, onSent = dm::loadConversations, onLoaded = dm::shareHistory)
+        ThreadController(
+            session,
+            device,
+            conversationId,
+            scope,
+            onSent = dm::loadConversations,
+            onLoaded = dm::shareHistory,
+            cached = dm.cachedThread(conversationId),
+            files = dm.files,
+        )
     }
+    DisposableEffect(thread) { onDispose { thread.snapshot()?.let { dm.keepThread(conversationId, it) } } }
     LaunchedEffect(thread) {
         thread.load()
         dm.changes.filter { it.id == null || it.id == conversationId }.collect { thread.onChanged(it.messageId) }
@@ -213,7 +251,7 @@ fun ThreadScreen(
             if (context != null) CallBanner(conversationId, threadTitle(context))
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 when {
-                    thread.loading && context == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                    thread.loading && context == null -> ThreadSkeleton()
                     thread.error != null && context == null -> Column(
                         modifier = Modifier.align(Alignment.Center).padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -233,7 +271,7 @@ fun ThreadScreen(
                     )
                 }
                 if (search != null && search.active && context != null) {
-                    ThreadSearchResults(search, context, thread.selfId, onPick = {
+                    ThreadSearchResults(search, context, thread.selfId, media, onPick = {
                         thread.closeSearch()
                         thread.jump(it)
                     })
@@ -282,7 +320,7 @@ fun ThreadScreen(
         )
     }
     viewing?.let { file ->
-        PhotoViewer(file, thread, onSave = { media.onSave(file) }, onDismiss = { viewing = null })
+        PhotoViewer(file, thread, onDismiss = { viewing = null })
     }
     if (infoOpen && context != null) {
         ConversationInfoScreen(thread, context, dm, onBack = { infoOpen = false })
@@ -297,7 +335,7 @@ private fun ThreadHeader(context: ConversationContext?, onBack: () -> Unit, onSe
         }
         if (context != null) {
             Row(
-                modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(onClick = onInfo).padding(4.dp),
+                modifier = Modifier.weight(1f).clip(Corners.xl).clickable(onClick = onInfo).padding(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ConversationAvatar(context, Modifier.size(36.dp))
@@ -324,6 +362,36 @@ private fun ThreadHeader(context: ConversationContext?, onBack: () -> Unit, onSe
             }
             IconButton(onClick = onInfo) {
                 Icon(painterResource(LucideR.drawable.lucide_ic_info), stringResource(R.string.dm_conversation_info))
+            }
+        } else {
+            Skeleton(Modifier.weight(1f).padding(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Bone(36.dp, 36.dp, shape = RoundedCornerShape(30))
+                    Spacer(Modifier.size(10.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Bone(112.dp, 12.dp)
+                        Bone(72.dp, 10.dp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThreadSkeleton(modifier: Modifier = Modifier) {
+    val rows = listOf(listOf(148, 212), listOf(96), listOf(184, 120), listOf(240))
+    Column(modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 12.dp), verticalArrangement = Arrangement.Bottom) {
+        rows.forEach { lines ->
+            Skeleton(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) {
+                Row {
+                    Bone(AvatarSize, AvatarSize, shape = RoundedCornerShape(30))
+                    Spacer(Modifier.width(10.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Bone(88.dp, 11.dp)
+                        lines.forEach { Bone(it.dp, 13.dp) }
+                    }
+                }
             }
         }
     }
@@ -354,7 +422,7 @@ private fun CallButton(context: ConversationContext) {
 @Composable
 fun ConversationAvatar(context: ConversationContext, modifier: Modifier = Modifier) {
     if (context.isGroup) GroupAvatar(context.others.map { it.avatarUrl }, modifier)
-    else UserAvatar(context.peer.avatarUrl, modifier)
+    else UserAvatar(context.peer.avatarUrl, modifier, name = context.peer.displayName.ifBlank { context.peer.handle })
 }
 
 /** A member's (or former member's) avatar URL. */
@@ -381,12 +449,36 @@ internal fun messageTime(millis: Long): String {
 }
 
 /** Messages closer than this from the same sender share one avatar, name and time. */
-private const val RUN_GAP_MS = 10 * 60 * 1000L
+private const val RUN_GAP_MS = 5 * 60 * 1000L
 
-/** Whether [newer] directly continues [older]'s run: same sender, no event between, no long pause. */
-private fun sameRun(older: DmMessage?, newer: DmMessage?): Boolean =
-    older != null && newer != null && older.system == null && newer.system == null &&
-        older.senderId == newer.senderId && newer.createdAtMillis - older.createdAtMillis <= RUN_GAP_MS
+private fun sameDay(a: Long, b: Long): Boolean {
+    val zone = ZoneId.systemDefault()
+    return Instant.ofEpochMilli(a).atZone(zone).toLocalDate() == Instant.ofEpochMilli(b).atZone(zone).toLocalDate()
+}
+
+private fun startsGroup(older: DmMessage?, newer: DmMessage): Boolean =
+    newer.system == null && (
+        older == null || older.system != null || older.senderId != newer.senderId ||
+            newer.createdAtMillis - older.createdAtMillis > RUN_GAP_MS ||
+            !sameDay(older.createdAtMillis, newer.createdAtMillis) ||
+            newer.payload?.replyTo != null
+        )
+
+private fun seenMarkers(messages: List<DmMessage>, selfId: String): Map<String, List<Receipt>> {
+    val latest = LinkedHashMap<String, Pair<Int, Receipt>>()
+    messages.forEachIndexed { index, message ->
+        message.readBy.forEach { receipt ->
+            if (receipt.userId != selfId) latest[receipt.userId] = index to receipt
+        }
+        if (message.senderId != selfId && message.system == null) latest[message.senderId] = index to Receipt(message.senderId, "")
+    }
+    val markers = HashMap<String, MutableList<Receipt>>()
+    latest.values.forEach { (index, receipt) ->
+        val message = messages[index]
+        if (message.senderId != receipt.userId) markers.getOrPut(message.id) { mutableListOf() } += receipt
+    }
+    return markers
+}
 
 fun threadTitle(context: ConversationContext): String =
     context.name ?: if (context.isGroup) context.others.joinToString(", ") { it.displayName } else context.peer.displayName
@@ -407,12 +499,10 @@ private fun MessageList(
     val newestId = thread.messages.lastOrNull()?.id
     val pendingCount = thread.outgoing.size
     val byId = remember(thread.messages) { thread.messages.associateBy { it.id } }
-    // Read receipts go under the viewer's newest message someone has read.
     val seen = remember(thread.messages, readReceipts) {
-        if (!readReceipts) null else thread.messages.lastOrNull { message ->
-            message.senderId == thread.selfId && message.readBy.any { it.userId != thread.selfId }
-        }
+        if (!readReceipts) emptyMap() else seenMarkers(thread.messages, thread.selfId)
     }
+    val canWrite = context.inviteStatus == InviteStatus.Accepted || context.isGroup
     LaunchedEffect(newestId, pendingCount) {
         if (listState.firstVisibleItemIndex <= 2) listState.animateScrollToItem(0)
     }
@@ -441,74 +531,78 @@ private fun MessageList(
             .filter { it >= listState.layoutInfo.totalItemsCount - 5 }
             .collect { thread.loadOlder() }
     }
+    val arrivals = remember(thread) { HashMap<String, Animatable<Float, AnimationVector1D>>() }
+    val lift = with(LocalDensity.current) { 28.dp.toPx() }
     LazyColumn(
         state = listState,
         reverseLayout = true,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
     ) {
         if (typing.isNotEmpty()) {
             item(key = "typing") {
                 val name = context.nameOf(typing.first()) ?: stringResource(R.string.someone)
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
-                    // Everyone typing, their avatars stacked like on the web.
-                    Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
-                        typing.take(3).forEach { id -> UserAvatar(context.avatarOf(id), Modifier.size(20.dp)) }
+                val label = stringResource(R.string.is_typing, name)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.animateItem(ItemFade, ItemPlacement, ItemFadeOut).padding(vertical = 6.dp).semantics { contentDescription = label },
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
+                        typing.take(3).forEach { id -> UserAvatar(context.avatarOf(id), Modifier.size(28.dp), userId = id) }
                     }
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        stringResource(R.string.is_typing, name),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Spacer(Modifier.width(10.dp))
+                    TypingDots()
                 }
             }
         }
-        items(thread.outgoing.asReversed(), key = { "out:" + it.id }) { message ->
-            OutgoingRow(message, thread)
+        val confirmedIds = items.mapTo(HashSet()) { it.id }
+        val outgoing = thread.outgoing.asReversed().filter { it.id !in confirmedIds }
+        val newest = items.firstOrNull()
+        val outgoingHeader = newest == null || newest.system != null || newest.senderId != thread.selfId ||
+            System.currentTimeMillis() - newest.createdAtMillis > RUN_GAP_MS
+        itemsIndexed(outgoing, key = { _, message -> message.id }, contentType = { _, _ -> "message" }) { index, message ->
+            val enter = arrivals.getOrPut(message.id) { Animatable(0f) }
+            LaunchedEffect(message.id) { enter.animateTo(1f, ArrivalSpring) }
+            Box(Modifier.animateItem(ItemFade, ItemPlacement, ItemFadeOut).arrival(enter, lift)) {
+                OutgoingRow(message, thread, context, header = outgoingHeader && index == outgoing.lastIndex || message.preview.replyTo != null, quoted = message.preview.replyTo?.let { byId[it] })
+            }
         }
-        itemsIndexed(items, key = { _, message -> message.id }) { index, message ->
-            // Reversed: the next item is the older message. A new sender, or a long pause, starts a
-            // run that gets the avatar (and, in groups, the name), like the web's message headers;
-            // only its last message shows the time.
-            val runStart = !sameRun(items.getOrNull(index + 1), message)
-            val runEnd = !sameRun(message, items.getOrNull(index - 1))
-            val row = @Composable {
+        itemsIndexed(items, key = { _, message -> message.id }, contentType = { _, message -> if (message.system == null) "message" else "event" }) { index, message ->
+            val older = items.getOrNull(index + 1)
+            val enter = arrivals[message.id]
+            if (enter != null) {
+                LaunchedEffect(message.id) {
+                    enter.animateTo(1f, ArrivalSpring)
+                    arrivals.remove(message.id)
+                }
+            }
+            Column(Modifier.animateItem(ItemFade, ItemPlacement, ItemFadeOut).arrival(enter, lift)) {
+                if (older == null || !sameDay(older.createdAtMillis, message.createdAtMillis)) DayDivider(message.createdAtMillis)
+                if (message.id == thread.firstUnread) UnreadSeparator()
                 MessageRow(
                     message = message,
                     context = context,
                     own = message.senderId == thread.selfId,
-                    showName = context.isGroup && runStart,
-                    showAvatar = runStart,
-                    showTime = runEnd,
+                    header = startsGroup(older, message),
                     quoted = message.payload?.replyTo?.let { byId[it] },
                     media = media,
                     mentions = mentions,
                     pointedOut = message.id == pointedOut,
                     selfId = thread.selfId,
-                    readers = if (message.id == seen?.id) seen.readBy.map { it.userId }.filter { it != thread.selfId }.distinct() else emptyList(),
+                    seen = seen[message.id].orEmpty(),
+                    canWrite = canWrite,
                     onActions = { onActions(message) },
                     onInfo = onInfo,
+                    onReply = { thread.replyingTo = message },
+                    onEdit = if (message.senderId == thread.selfId && message.payload?.voice == null) ({ thread.startEditing(message) }) else null,
+                    onHeart = {
+                        if (message.reactions.none { it.userId == thread.selfId && it.emoji == HEART }) thread.react(message, HEART)
+                    },
                 )
-            }
-            if (message.id == thread.firstUnread) {
-                // Reversed only among items: inside one, this comes first.
-                Column {
-                    UnreadSeparator()
-                    Spacer(Modifier.height(4.dp))
-                    row()
-                }
-            } else {
-                row()
             }
         }
         if (thread.loadingOlder) {
-            item(key = "older") {
-                Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(Modifier.size(24.dp))
-                }
-            }
+            items(2, key = { "older$it" }, contentType = { "older" }) { EarlierSkeleton(it) }
         }
         if (items.isEmpty() && thread.outgoing.isEmpty()) {
             item(key = "empty") { Caption(stringResource(R.string.no_messages_yet), own = false, center = true) }
@@ -526,32 +620,104 @@ private fun MessageList(
 }
 
 @Composable
-private fun OutgoingRow(message: OutgoingMessage, thread: ThreadController) {
-    Column(horizontalAlignment = Alignment.End, modifier = Modifier.fillMaxWidth()) {
-        val preview = message.preview
-        val label = when {
-            preview.file != null -> (if (preview.file!!.isImage) stringResource(R.string.dm_photo) else preview.file!!.name)
-            preview.voice != null -> stringResource(R.string.dm_voice_message)
-            preview.gif != null -> "GIF"
-            preview.poll != null -> stringResource(R.string.dm_poll_label, preview.poll!!.title)
-            else -> null
+private fun OutgoingRow(message: OutgoingMessage, thread: ThreadController, context: ConversationContext, header: Boolean, quoted: DmMessage?) {
+    val preview = message.preview
+    val failed = message.failed
+    MessageFrame(
+        header = header,
+        avatar = { UserAvatar(context.self.avatarUrl, Modifier.size(AvatarSize), userId = context.self.id, name = context.self.displayName) },
+        name = context.self.displayName,
+        paint = context.self.paint,
+        star = context.self.eveStar,
+        time = messageClock(System.currentTimeMillis()),
+    ) {
+        if (preview.replyTo != null) {
+            ReplyLine(name = quoted?.let { context.nameOf(it.senderId) }, summary = quoted?.payload?.summary(), onClick = {})
         }
-        label?.let { Bubble(AnnotatedString(it), own = true, faded = true, italic = true) }
-        if (preview.text.isNotBlank()) Bubble(AnnotatedString(preview.text), own = true, faded = true)
-        val failed = message.failed
-        when {
-            failed != null -> {
-                Text(stringResource(R.string.message_failed, failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                Row {
-                    TextButton(onClick = { thread.discard(message) }) { Text(stringResource(R.string.discard)) }
-                    TextButton(onClick = { thread.retry(message) }) { Text(stringResource(R.string.retry)) }
+        Column(Modifier.graphicsLayer { alpha = if (failed == null) 0.65f else 1f }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val label = when {
+                preview.file != null -> (if (preview.file!!.isImage) stringResource(R.string.dm_photo) else preview.file!!.name)
+                preview.voice != null -> stringResource(R.string.dm_voice_message)
+                preview.gif != null -> "GIF"
+                preview.poll != null -> stringResource(R.string.dm_poll_label, preview.poll!!.title)
+                else -> null
+            }
+            label?.let { Text(it, style = BodyStyle, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (preview.text.isNotBlank()) Text(preview.text, style = BodyStyle, color = MaterialTheme.colorScheme.onSurface)
+            message.progress?.let {
+                LinearProgressIndicator(progress = { it }, modifier = Modifier.widthIn(max = 160.dp).padding(vertical = 4.dp))
+            }
+        }
+        if (failed != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.message_failed, failed),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                TextButton(onClick = { thread.retry(message) }) { Text(stringResource(R.string.retry)) }
+                TextButton(onClick = { thread.discard(message) }) { Text(stringResource(R.string.discard)) }
+            }
+        }
+    }
+}
+
+private val BodyStyle = TextStyle(fontSize = 14.sp, lineHeight = 22.sp)
+private val ItemFade = tween<Float>(220)
+private val ArrivalSpring = spring<Float>(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
+
+private fun Modifier.arrival(enter: Animatable<Float, AnimationVector1D>?, lift: Float): Modifier =
+    if (enter == null) this else graphicsLayer {
+        translationY = (1f - enter.value) * lift
+        val scale = 0.94f + 0.06f * enter.value
+        scaleX = scale
+        scaleY = scale
+        transformOrigin = TransformOrigin(0f, 1f)
+    }
+private val ItemFadeOut = tween<Float>(160)
+private val ItemPlacement = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold)
+private const val HEART = "\u2764\uFE0F"
+
+@Composable
+private fun messageClock(millis: Long): String = DateUtils.formatDateTime(LocalContext.current, millis, DateUtils.FORMAT_SHOW_TIME)
+
+@Composable
+private fun MessageFrame(
+    header: Boolean,
+    avatar: @Composable () -> Unit,
+    name: String,
+    paint: Paint?,
+    star: EveStar?,
+    time: String,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .padding(top = if (header) 8.dp else 0.dp)
+            .padding(horizontal = 8.dp, vertical = if (header) 6.dp else 2.dp),
+    ) {
+        Box(Modifier.width(AvatarSize)) { if (header) avatar() }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            if (header) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 1.dp)) {
+                    PaintedName(
+                        name,
+                        paint?.definition,
+                        star = star,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(time, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
             }
-            message.progress != null -> LinearProgressIndicator(
-                progress = { message.progress },
-                modifier = Modifier.widthIn(max = 160.dp).padding(vertical = 4.dp),
-            )
-            else -> Caption(stringResource(R.string.message_sending), own = true)
+            content()
         }
     }
 }
@@ -561,22 +727,19 @@ private fun MessageRow(
     message: DmMessage,
     context: ConversationContext,
     own: Boolean,
-    showName: Boolean,
-    /** Others' messages: the first of a run shows the sender's avatar, the rest leave its space. */
-    showAvatar: Boolean,
-    /** The last message of a run shows when it was sent; the others only "edited" or receipts. */
-    showTime: Boolean,
+    header: Boolean,
     quoted: DmMessage?,
     media: MessageMedia,
     mentions: List<PostMention>,
-    /** Just jumped to. */
     pointedOut: Boolean,
     selfId: String,
-    /** Who has read this message (the viewer's newest read one); empty everywhere else. */
-    readers: List<String>,
+    seen: List<Receipt>,
+    canWrite: Boolean,
     onActions: () -> Unit,
-    /** Opens the conversation info with everyone's security code. */
     onInfo: () -> Unit,
+    onReply: () -> Unit,
+    onEdit: (() -> Unit)?,
+    onHeart: () -> Unit,
 ) {
     val system = message.system
     if (system?.type == SystemEvent.IDENTITY_CHANGED) {
@@ -588,112 +751,344 @@ private fun MessageRow(
         else Caption(systemText(system, context), own = false, center = true)
         return
     }
+    val colors = MaterialTheme.colorScheme
+    val haptics = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val payload = message.payload
+    val sender = context.userOf(message.senderId)
+    val mentionsMe = !own && payload?.text?.contains("@" + context.self.handle, ignoreCase = true) == true
     val glow by animateColorAsState(
-        if (pointedOut) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else Color.Transparent,
+        when {
+            pointedOut -> colors.primary.copy(alpha = 0.22f)
+            mentionsMe -> MentionTint
+            else -> Color.Transparent
+        },
         tween(if (pointedOut) 150 else 700),
         label = "pointed out",
     )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = if (showAvatar && !own) 6.dp else 0.dp)
-            .background(glow, RoundedCornerShape(14.dp))
-            .then(if (message.payload != null) Modifier.holdAnywhere(stringResource(R.string.dm_message_actions), onActions) else Modifier),
-    ) {
-        if (!own) {
-            if (showAvatar) UserAvatar(context.avatarOf(message.senderId), Modifier.size(AvatarSize))
-            else Spacer(Modifier.width(AvatarSize))
-            Spacer(Modifier.width(8.dp))
+    val settle = remember { Animatable(0f) }
+    val maxPx = with(density) { 44.dp.toPx() }
+    var pulled by remember { mutableFloatStateOf(0f) }
+    var dragging by remember { mutableStateOf(false) }
+    var armed by remember { mutableStateOf(false) }
+    var ticks by remember { mutableIntStateOf(0) }
+    val offset = if (dragging) rubberBand(pulled, maxPx) else settle.value
+    val swipe = rememberDraggableState { delta ->
+        pulled = (pulled + delta).coerceIn(if (onEdit != null) -maxPx * 4 else 0f, maxPx * 4)
+        val shown = abs(rubberBand(pulled, maxPx))
+        val step = (shown / maxPx * 3).toInt().coerceAtMost(3)
+        val ready = shown >= maxPx
+        when {
+            ready && !armed -> haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+            !ready && armed -> haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            step > ticks && !ready -> haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
         }
-        Column(
-            horizontalAlignment = if (own) Alignment.End else Alignment.Start,
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-            modifier = Modifier.weight(1f),
-        ) {
-            if (showName && !own) {
-                val sender = context.userOf(message.senderId)
-                PaintedName(
-                    sender?.displayName ?: stringResource(R.string.someone),
-                    sender?.paint?.definition,
-                    star = sender?.eveStar,
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 12.dp, top = 4.dp),
+        ticks = step
+        armed = ready
+    }
+    Box(Modifier.fillMaxWidth()) {
+        val progress = (offset / maxPx).coerceIn(0f, 1f)
+        val editProgress = (-offset / maxPx).coerceIn(0f, 1f)
+        if (editProgress > 0f) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 4.dp)
+                    .size(28.dp)
+                    .graphicsLayer { alpha = editProgress }
+                    .clip(CircleShape)
+                    .background(if (armed) colors.primary else colors.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(LucideR.drawable.lucide_ic_pencil),
+                    null,
+                    Modifier.size(16.dp),
+                    tint = if (armed) colors.onPrimary else colors.onSurfaceVariant,
                 )
             }
-            val payload = message.payload
+        }
+        if (progress > 0f) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 4.dp)
+                    .size(28.dp)
+                    .graphicsLayer { alpha = progress }
+                    .clip(CircleShape)
+                    .background(if (armed) colors.primary else colors.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(LucideR.drawable.lucide_ic_corner_up_left),
+                    null,
+                    Modifier.size(16.dp),
+                    tint = if (armed) colors.onPrimary else colors.onSurfaceVariant,
+                )
+            }
+        }
+        MessageFrame(
+            header = header,
+            avatar = { UserAvatar(context.avatarOf(message.senderId), Modifier.size(AvatarSize), userId = message.senderId, name = sender?.displayName) },
+            name = sender?.displayName ?: stringResource(R.string.someone),
+            paint = sender?.paint,
+            star = sender?.eveStar,
+            time = messageClock(message.createdAtMillis),
+            modifier = Modifier
+                .graphicsLayer { translationX = offset }
+                .clip(RoundedCornerShape(6.dp))
+                .background(glow)
+                .drawBehind { if (mentionsMe) drawRect(MentionBar, size = Size(2.dp.toPx(), size.height)) }
+                .then(
+                    if (payload != null && canWrite) {
+                        Modifier
+                            .draggable(
+                                state = swipe,
+                                orientation = Orientation.Horizontal,
+                                onDragStarted = {
+                                    settle.stop()
+                                    pulled = 0f
+                                    ticks = 0
+                                    armed = false
+                                    dragging = true
+                                },
+                                onDragStopped = { velocity ->
+                                    val from = rubberBand(pulled, maxPx)
+                                    val act = armed
+                                    dragging = false
+                                    armed = false
+                                    pulled = 0f
+                                    ticks = 0
+                                    settle.snapTo(from)
+                                    if (act) if (from > 0f) onReply() else onEdit?.invoke()
+                                    settle.animateTo(0f, spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow), initialVelocity = velocity)
+                                },
+                            )
+                            .pointerInput(message.id) {
+                                detectTapGestures(onDoubleTap = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                    onHeart()
+                                })
+                            }
+                    } else {
+                        Modifier
+                    },
+                )
+                .then(if (payload != null) Modifier.holdAnywhere(stringResource(R.string.dm_message_actions), onActions) else Modifier),
+        ) {
             if (payload == null) {
-                Bubble(AnnotatedString(stringResource(R.string.message_unreadable)), own = own, italic = true)
+                Text(stringResource(R.string.message_unreadable), style = BodyStyle, fontStyle = FontStyle.Italic, color = colors.onSurfaceVariant)
             } else {
                 if (payload.replyTo != null) {
-                    ReplyQuote(
-                        name = quoted?.let { context.nameOf(it.senderId) } ?: stringResource(R.string.someone),
-                        author = quoted?.let { context.userOf(it.senderId) },
-                        summary = quoted?.payload?.summary().orEmpty(),
-                        modifier = Modifier.widthIn(max = 260.dp).clickable { media.thread.jump(payload.replyTo!!) },
+                    ReplyLine(
+                        name = quoted?.let { context.nameOf(it.senderId) },
+                        summary = quoted?.payload?.summary(),
+                        onClick = { media.thread.jump(payload.replyTo!!) },
                     )
                 }
-                MessageAttachments(message, payload, own, media, selfId)
-                if (payload.text.isNotBlank() && !isOnlyCard(payload.text)) {
-                    if (isEmojiOnly(payload.text)) {
-                        Bubble(AnnotatedString(payload.text), own = own, emojiOnly = true)
-                    } else {
-                        TextBubble(own) { tint -> MessageTextView(message.id, payload.text, mentions, MaterialTheme.typography.bodyLarge, tint) }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (payload.text.isNotBlank() && !isOnlyCard(payload.text)) {
+                        MessageTextView(message.id, payload.text, mentions, BodyStyle, colors.onSurface)
+                    }
+                    MessageAttachments(message, payload, false, media, selfId)
+                    if (payload.text.isNotBlank()) MessageEmbedCards(payload.text, media.thread)
+                    if (message.edited) {
+                        Text(stringResource(R.string.dm_edited_mark), fontSize = 10.5.sp, color = colors.onSurfaceVariant)
                     }
                 }
-                // Like on the web: cards for the text's links, under it.
-                if (payload.text.isNotBlank()) MessageEmbedCards(payload.text, media.thread)
             }
-            val reactions = message.reactions.groupingBy { it.emoji }.eachCount()
-            if (reactions.isNotEmpty()) {
-                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.clickable(onClick = onActions)) {
-                    Text(
-                        reactions.entries.joinToString(" ") { (emoji, count) -> if (count > 1) "$emoji $count" else emoji },
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            if (message.reactions.isNotEmpty()) {
+                Reactions(message, selfId, canWrite, onReact = { media.thread.react(message, it) }, onMore = onActions)
+            }
+            if (seen.isNotEmpty()) SeenBy(seen, context)
+        }
+    }
+}
+
+private val MentionTint = Color(0x26FACC15)
+private val MentionBar = Color(0xFFFACC15)
+
+@Composable
+private fun ReplyLine(name: String?, summary: String?, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .padding(bottom = 2.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .clickable(enabled = summary != null, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(painterResource(LucideR.drawable.lucide_ic_corner_up_left), null, Modifier.size(14.dp), tint = colors.onSurfaceVariant)
+        if (summary != null) {
+            Text(name ?: stringResource(R.string.someone), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = colors.onSurface.copy(alpha = 0.8f), maxLines = 1)
+            Text(
+                summary.replace(Regex("\\s+"), " ").trim().take(140),
+                fontSize = 12.sp,
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        } else {
+            Text(stringResource(R.string.dm_original_unavailable), fontSize = 12.sp, fontStyle = FontStyle.Italic, color = colors.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun Reactions(message: DmMessage, selfId: String, canWrite: Boolean, onReact: (String) -> Unit, onMore: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val haptics = LocalHapticFeedback.current
+    val groups = message.reactions.groupBy { it.emoji }
+    val initial = remember(message.id) { groups.keys.toSet() }
+    FlowRow(
+        Modifier.padding(top = 4.dp).animateContentSize(spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        groups.forEach { (emoji, people) ->
+            val mine = people.any { it.userId == selfId }
+            val pop = remember(emoji) { Animatable(if (emoji in initial) 1f else 0.3f) }
+            LaunchedEffect(emoji) { pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 520f)) }
+            val ring by animateColorAsState(if (mine) ringColor() else colors.outlineVariant, tween(200), label = "ring")
+            Row(
+                Modifier
+                    .graphicsLayer {
+                        scaleX = pop.value
+                        scaleY = pop.value
+                        alpha = pop.value.coerceIn(0f, 1f)
+                    }
+                    .height(28.dp)
+                    .clip(CircleShape)
+                    .background(colors.background)
+                    .border(1.dp, ring, CircleShape)
+                    .clickable(enabled = canWrite) {
+                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                        onReact(emoji)
+                    }
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(emoji, fontSize = 14.sp)
+                AnimatedContent(
+                    targetState = people.size,
+                    transitionSpec = {
+                        val up = targetState > initialState
+                        (slideInVertically(spring(stiffness = Spring.StiffnessMedium)) { if (up) it else -it } + fadeIn(tween(150))) togetherWith
+                            (slideOutVertically(spring(stiffness = Spring.StiffnessMedium)) { if (up) -it else it } + fadeOut(tween(120))) using SizeTransform(clip = false)
+                    },
+                    label = "count",
+                ) { count ->
+                    Text("$count", fontSize = 12.sp, color = if (mine) colors.onSurface else colors.onSurfaceVariant)
+                }
+            }
+        }
+        if (canWrite) {
+            Box(
+                Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .border(1.dp, colors.outlineVariant, CircleShape)
+                    .clickable(onClick = onMore),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(painterResource(LucideR.drawable.lucide_ic_smile_plus), stringResource(R.string.dm_add_reaction), Modifier.size(14.dp), tint = colors.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeenBy(receipts: List<Receipt>, context: ConversationContext) {
+    val colors = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxWidth().padding(top = 2.dp), contentAlignment = Alignment.CenterEnd) {
+        if (!context.isGroup) {
+            val at = receipts.first().readAt.takeIf { it.isNotEmpty() }?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
+            Text(
+                if (at != null) stringResource(R.string.dm_seen_at, messageClock(at)) else stringResource(R.string.dm_seen),
+                fontSize = 11.sp,
+                color = colors.onSurfaceVariant,
+            )
+        } else {
+            val label = stringResource(R.string.dm_seen_by, receipts.joinToString(", ") { context.nameOf(it.userId) ?: "?" })
+            Row(
+                horizontalArrangement = Arrangement.spacedBy((-4).dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.clearAndSetSemantics { contentDescription = label },
+            ) {
+                receipts.take(MAX_READER_AVATARS).forEach { receipt ->
+                    UserAvatar(
+                        context.avatarOf(receipt.userId),
+                        Modifier.size(16.dp).border(1.dp, colors.background, RoundedCornerShape(30)),
                     )
                 }
-            }
-            val time = listOfNotNull(
-                messageTime(message.createdAtMillis).takeIf { showTime },
-                stringResource(R.string.dm_edited).takeIf { message.edited },
-            ).joinToString(" · ")
-            if (context.isGroup && readers.isNotEmpty()) {
-                // Groups show who read it as small stacked avatars, like the web.
-                val label = stringResource(R.string.dm_seen_by, readers.joinToString(", ") { context.nameOf(it) ?: "?" })
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)) {
-                    if (time.isNotEmpty()) {
-                        Text(time, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.width(6.dp))
-                    }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy((-4).dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.clearAndSetSemantics { contentDescription = label },
-                    ) {
-                        readers.take(MAX_READER_AVATARS).forEach { id ->
-                            UserAvatar(
-                                context.avatarOf(id),
-                                Modifier
-                                    .size(16.dp)
-                                    .border(1.dp, MaterialTheme.colorScheme.background, RoundedCornerShape(30)),
-                            )
-                        }
-                        if (readers.size > MAX_READER_AVATARS) {
-                            Text(
-                                "+${readers.size - MAX_READER_AVATARS}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(start = 8.dp),
-                            )
-                        }
-                    }
+                if (receipts.size > MAX_READER_AVATARS) {
+                    Text("+${receipts.size - MAX_READER_AVATARS}", fontSize = 10.sp, color = colors.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
                 }
-            } else {
-                val receipt = if (readers.isNotEmpty()) stringResource(R.string.dm_seen) else null
-                val caption = listOfNotNull(time.ifEmpty { null }, receipt).joinToString(" · ")
-                if (caption.isNotEmpty()) Caption(caption, own = own)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TypingDots() {
+    val transition = rememberInfiniteTransition(label = "typing")
+    val phase by transition.animateFloat(0f, 3f, infiniteRepeatable(tween(1_200, easing = LinearEasing)), label = "dots")
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(3) { index ->
+            val distance = ((phase - index + 3f) % 3f).let { if (it > 1.5f) 3f - it else it }
+            val lift = (1f - distance).coerceIn(0f, 1f)
+            Box(
+                Modifier
+                    .size(7.dp)
+                    .graphicsLayer {
+                        translationY = -lift * 3.dp.toPx()
+                        alpha = 0.4f + lift * 0.6f
+                    }
+                    .clip(CircleShape)
+                    .background(color),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DayDivider(millis: Long) {
+    val label = DateUtils.formatDateTime(
+        LocalContext.current,
+        millis,
+        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_ABBREV_WEEKDAY,
+    )
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
+        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
+@Composable
+private fun EarlierSkeleton(index: Int) {
+    Skeleton(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Bone(36.dp, 36.dp, shape = CircleShape)
+            Spacer(Modifier.width(10.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Bone(if (index == 0) 64.dp else 96.dp, 10.dp)
+                Bone(if (index == 0) 192.dp else 144.dp, 12.dp)
             }
         }
     }
@@ -738,14 +1133,8 @@ private fun Modifier.holdAnywhere(label: String, onHold: () -> Unit): Modifier {
         }
 }
 
-private val AvatarSize = 32.dp
+private val AvatarSize = 36.dp
 private const val MAX_READER_AVATARS = 6
-
-private fun isEmojiOnly(text: String): Boolean {
-    val trimmed = text.trim()
-    if (trimmed.isEmpty() || trimmed.length > 16) return false
-    return trimmed.codePoints().allMatch { Character.getType(it) == Character.OTHER_SYMBOL.toInt() || it == 0x200D || it == 0xFE0F || Character.isSurrogate(it.toChar()) || (it in 0x1F3FB..0x1F3FF) || Character.isWhitespace(it) }
-}
 
 @Composable
 private fun systemText(event: SystemEvent, context: ConversationContext): String {
@@ -810,55 +1199,18 @@ private fun CallNote(event: SystemEvent, text: String, selfId: String) {
     }
 }
 
-@Composable
-private fun Bubble(text: AnnotatedString, own: Boolean, faded: Boolean = false, italic: Boolean = false, emojiOnly: Boolean = false) {
-    if (emojiOnly) {
-        Text(text, fontSize = 40.sp, lineHeight = 46.sp, modifier = Modifier.padding(horizontal = 4.dp))
-        return
-    }
-    val background = if (own) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
-    val foreground = if (own) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = if (faded) background.copy(alpha = 0.6f) else background,
-        modifier = Modifier.widthIn(max = 300.dp),
-    ) {
-        Text(
-            text = text,
-            color = foreground,
-            style = MaterialTheme.typography.bodyLarge,
-            fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-        )
-    }
-}
-
-/** A bubble around a message's formatted text, in the colour it gets. */
-@Composable
-private fun TextBubble(own: Boolean, content: @Composable (Color) -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = if (own) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.widthIn(max = 300.dp),
-    ) {
-        Box(Modifier.padding(horizontal = 14.dp, vertical = 9.dp)) {
-            content(if (own) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
-        }
-    }
-}
-
 /** Above the first message that was unread when the chat was opened. */
 @Composable
 private fun UnreadSeparator() {
     val color = MaterialTheme.colorScheme.primary
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        HorizontalDivider(Modifier.weight(1f), color = color.copy(alpha = 0.5f))
-        Text(stringResource(R.string.dm_new_messages), style = MaterialTheme.typography.labelMedium, color = color)
-        HorizontalDivider(Modifier.weight(1f), color = color.copy(alpha = 0.5f))
+        HorizontalDivider(Modifier.weight(1f), color = color.copy(alpha = 0.4f))
+        Text(stringResource(R.string.dm_new_messages), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = color)
+        HorizontalDivider(Modifier.weight(1f), color = color.copy(alpha = 0.4f))
     }
 }
 
@@ -867,7 +1219,7 @@ private fun UnreadSeparator() {
 private fun SecurityCodeNote(text: String, onClick: () -> Unit) {
     Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = Corners.xl,
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
             onClick = onClick,
             modifier = Modifier.widthIn(max = 320.dp),
@@ -1011,7 +1363,7 @@ private fun MessageActionsSheet(
         }
     }
     if (confirmDelete) {
-        androidx.compose.material3.AlertDialog(
+        cc.ysocial.android.ui.components.AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text(stringResource(R.string.dm_delete_title)) },
             text = { Text(stringResource(R.string.dm_delete_body)) },
@@ -1070,284 +1422,7 @@ private fun Banner(text: String, actions: @Composable () -> Unit = {}) {
     }
 }
 
-@Composable
-private fun Composer(thread: ThreadController, context: ConversationContext, dm: DmController, onTyping: () -> Unit) {
-    val appContext = LocalContext.current
-    val scope = rememberCoroutineScope()
-    // What was typed stays when the chat is left.
-    val draft = remember(context.id) { dm.draft(context.id) }
-    var field by rememberSaveable(context.id, stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(TextFieldValue(draft.text, TextRange(draft.text.length)))
-    }
-    val text = field.text
-    val attached = draft.file
-    var cropping by remember { mutableStateOf(false) }
-    fun write(value: String) {
-        field = TextFieldValue(value, TextRange(value.length))
-    }
-    var lastTyping by remember { mutableLongStateOf(0L) }
-    var menu by remember { mutableStateOf(false) }
-    var gifs by remember { mutableStateOf(false) }
-    var poll by remember { mutableStateOf(false) }
-    var recorder by remember { mutableStateOf<VoiceRecorder?>(null) }
-    var pickError by remember { mutableStateOf<String?>(null) }
-    val editing = thread.editing
-    val replying = thread.replyingTo
-
-    // Editing puts the message's text in the field.
-    LaunchedEffect(editing?.id) {
-        // Leaving the edit brings the draft back.
-        if (editing != null) write(editing.payload?.text.orEmpty()) else if (text != draft.text) write(draft.text)
-    }
-
-    fun pick(uri: android.net.Uri?, asPhoto: Boolean) {
-        if (uri == null) return
-        scope.launch {
-            try {
-                val file = DmMedia.read(appContext, uri, asPhoto)
-                pickError = null
-                draft.file = file
-            } catch (cancel: CancellationException) {
-                throw cancel
-            } catch (failure: Exception) {
-                pickError = failure.message ?: appContext.getString(R.string.dm_file_unreadable)
-            }
-        }
-    }
-    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { pick(it, asPhoto = true) }
-    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { pick(it, asPhoto = false) }
-
-    fun startRecording() {
-        try {
-            recorder = VoiceRecorder(appContext).also { it.start() }
-            pickError = null
-        } catch (_: Exception) {
-            recorder = null
-            pickError = appContext.getString(R.string.dm_recording_failed)
-        }
-    }
-    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) startRecording() else pickError = appContext.getString(R.string.dm_microphone_needed)
-    }
-    // Leaving the thread mid-recording throws it away.
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { recorder?.cancel() } }
-
-    // The limit counts the encoded message, reply and attachment included.
-    val encoded = (editing?.payload?.copy(text = text.trim()) ?: DmPayload(text.trim(), replying?.id)).encode()
-    val tooLong = encoded.encodeToByteArray().size > ThreadController.BYTE_LIMIT
-    val canSend = !tooLong &&
-        (text.isNotBlank() || (if (editing == null) attached != null else editing.payload?.copy(text = "")?.hasContent == true))
-    val active = recorder
-
-    Column(Modifier.fillMaxWidth()) {
-        pickError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp)) }
-        when {
-            editing != null -> ReplyQuote(
-                name = stringResource(R.string.dm_editing),
-                summary = editing.payload?.summary().orEmpty(),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                onClose = thread::stopEditing,
-            )
-            replying != null -> ReplyQuote(
-                name = context.nameOf(replying.senderId) ?: stringResource(R.string.someone),
-                author = context.userOf(replying.senderId),
-                replying = true,
-                summary = replying.payload?.summary().orEmpty(),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                onClose = { thread.replyingTo = null },
-            )
-        }
-        if (active != null) {
-            RecordingBar(
-                recorder = active,
-                onCancel = {
-                    active.cancel()
-                    recorder = null
-                },
-                onSend = {
-                    val voice = active.finish()
-                    recorder = null
-                    if (voice != null) thread.sendVoice(voice) else pickError = appContext.getString(R.string.dm_recording_failed)
-                },
-            )
-            return@Column
-        }
-        if (attached != null && editing == null) {
-            AttachedFile(attached, onCrop = { cropping = true }, onRemove = { draft.file = null })
-        }
-        // Who "@…" could mean, in groups.
-        val mention = if (context.isGroup && field.selection.collapsed) MentionQuery.at(text, field.selection.start) else null
-        val people = if (mention == null) emptyList() else context.others.map { it.toUser() }.filter { person ->
-            person.handle.startsWith(mention.query, ignoreCase = true) ||
-                person.displayName.split(' ').any { it.startsWith(mention.query, ignoreCase = true) }
-        }
-        if (mention != null && people.isNotEmpty()) {
-            Box(Modifier.padding(horizontal = 8.dp)) {
-                MentionSuggestions(people, onPick = { person ->
-                    val done = mention.complete(text, person.handle)
-                    field = TextFieldValue(done.text, TextRange(done.caret))
-                    if (editing == null) draft.text = done.text
-                })
-            }
-        }
-        Row(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.Bottom) {
-            if (editing == null) {
-                Box {
-                    IconButton(onClick = { menu = true }, modifier = Modifier.padding(bottom = 4.dp)) {
-                        Icon(painterResource(LucideR.drawable.lucide_ic_plus), stringResource(R.string.dm_attach))
-                    }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.dm_photo)) },
-                            leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_image), null) },
-                            onClick = {
-                                menu = false
-                                photoPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.dm_file)) },
-                            leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_paperclip), null) },
-                            onClick = {
-                                menu = false
-                                filePicker.launch("*/*")
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("GIF") },
-                            leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_sticker), null) },
-                            onClick = {
-                                menu = false
-                                gifs = true
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.dm_poll)) },
-                            leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_chart_no_axes_column), null) },
-                            onClick = {
-                                menu = false
-                                poll = true
-                            },
-                        )
-                    }
-                }
-            }
-            OutlinedTextField(
-                value = field,
-                onValueChange = { value ->
-                    val it = value.text
-                    field = value
-                    if (editing == null) draft.text = it
-                    // The server takes one typing frame every two seconds.
-                    val now = System.currentTimeMillis()
-                    if (editing == null && it.isNotBlank() && now - lastTyping > 2_500) {
-                        lastTyping = now
-                        onTyping()
-                    }
-                },
-                placeholder = { Text(stringResource(R.string.message_placeholder)) },
-                isError = tooLong,
-                maxLines = 6,
-                shape = RoundedCornerShape(24.dp),
-                modifier = Modifier.weight(1f),
-            )
-            if (text.isBlank() && editing == null && attached == null) {
-                IconButton(
-                    onClick = {
-                        val granted = ContextCompat.checkSelfPermission(appContext, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                        if (granted) startRecording() else micPermission.launch(Manifest.permission.RECORD_AUDIO)
-                    },
-                    modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
-                ) {
-                    Icon(painterResource(LucideR.drawable.lucide_ic_mic), stringResource(R.string.dm_record_voice))
-                }
-            } else {
-                IconButton(
-                    onClick = {
-                        if (editing != null) {
-                            thread.sendText(text)
-                        } else {
-                            if (attached != null) thread.sendFile(attached, caption = text) else thread.sendText(text)
-                            draft.file = null
-                            draft.text = ""
-                            write("")
-                        }
-                        lastTyping = 0
-                    },
-                    enabled = canSend && !thread.busy,
-                    modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
-                ) {
-                    Icon(
-                        painterResource(if (editing != null) LucideR.drawable.lucide_ic_check else LucideR.drawable.lucide_ic_send_horizontal),
-                        stringResource(if (editing != null) R.string.dm_save_edit else R.string.send),
-                    )
-                }
-            }
-        }
-    }
-    if (cropping && attached != null) {
-        ImageCropDialog(
-            load = { withContext(Dispatchers.Default) { DmMedia.decode(attached.bytes) } },
-            onSave = { bitmap ->
-                cropping = false
-                scope.launch { DmMedia.cropped(bitmap, attached.name)?.let { draft.file = it } }
-            },
-            onDismiss = { cropping = false },
-        )
-    }
-    if (gifs) {
-        GifPickerSheet(dm.gifs, dm.baseUrl, onPick = {
-            gifs = false
-            thread.sendGif(it)
-        }, onDismiss = { gifs = false })
-    }
-    if (poll) {
-        PollDialog(onCreate = {
-            poll = false
-            thread.sendPoll(it)
-        }, onDismiss = { poll = false })
-    }
-}
-
-/** A picked file above the composer, to look at before it's sent: photos can be cropped. */
-@Composable
-private fun AttachedFile(file: PreparedFile, onCrop: () -> Unit, onRemove: () -> Unit) {
-    val photo = file.mime.startsWith("image/")
-    val appContext = LocalContext.current
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
-            .padding(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (photo) {
-            AsyncImage(
-                model = file.bytes,
-                contentDescription = stringResource(R.string.dm_photo),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(72.dp).clip(RoundedCornerShape(10.dp)),
-            )
-        } else {
-            Box(
-                Modifier.size(44.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp)),
-                contentAlignment = Alignment.Center,
-            ) { Icon(painterResource(LucideR.drawable.lucide_ic_file_text), null) }
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(file.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                Formatter.formatShortFileSize(appContext, file.bytes.size.toLong()),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (photo && file.mime != "image/gif" && file.mime != "image/svg+xml") {
-            IconButton(onClick = onCrop) { Icon(painterResource(LucideR.drawable.lucide_ic_crop), stringResource(R.string.crop_image), Modifier.size(20.dp)) }
-        }
-        IconButton(onClick = onRemove) { Icon(painterResource(LucideR.drawable.lucide_ic_x), stringResource(R.string.dm_attachment_remove), Modifier.size(20.dp)) }
-    }
+private fun rubberBand(pulled: Float, threshold: Float): Float {
+    val cap = threshold * 1.4f
+    return sign(pulled) * cap * (1f - exp(-abs(pulled) / cap))
 }

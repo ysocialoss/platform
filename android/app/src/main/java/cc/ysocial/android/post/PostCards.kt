@@ -1,5 +1,20 @@
 package cc.ysocial.android.post
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import cc.ysocial.android.ui.theme.Corners
+import cc.ysocial.android.ui.theme.Radius
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -58,6 +73,7 @@ import cc.ysocial.android.ui.theme.VoiceChatDeep
 import cc.ysocial.android.ui.theme.VoiceChatGreen
 import cc.ysocial.shared.contract.PostPoll
 import cc.ysocial.shared.contract.PostQuote
+import cc.ysocial.shared.contract.QuotedPost
 import cc.ysocial.shared.contract.PostVoiceChat
 import cc.ysocial.shared.contract.WebsitePreview
 import coil3.compose.AsyncImage
@@ -83,6 +99,7 @@ private val Muted @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
 @Composable
 internal fun PollCard(poll: PostPoll, modifier: Modifier = Modifier, onVote: ((Int) -> Unit)? = null) {
     val total = poll.totalVotes
+    val haptics = LocalHapticFeedback.current
     Column(
         modifier
             .fillMaxWidth()
@@ -104,24 +121,45 @@ internal fun PollCard(poll: PostPoll, modifier: Modifier = Modifier, onVote: ((I
         }
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             poll.options.forEachIndexed { index, option ->
-                val share by animateFloatAsState(poll.share(option), tween(500), label = "share")
+                val share by animateFloatAsState(poll.share(option), spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessLow), label = "share")
                 val selected = poll.selectedOption == index
                 val votes = pluralStringResource(R.plurals.post_votes, option.votes, option.votes)
                 val percent = "${(poll.share(option) * 100).roundToInt()}%"
                 val yourVote = stringResource(R.string.post_poll_your_vote)
-                val fill = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
+                val fill by animateColorAsState(
+                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
+                    tween(260),
+                    label = "fill",
+                )
+                val press = remember { Animatable(1f) }
+                val shown = remember { BooleanArray(1) }
+                LaunchedEffect(selected) {
+                    val bounce = selected && shown[0]
+                    shown[0] = true
+                    if (bounce) {
+                        press.snapTo(0.97f)
+                        press.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 600f))
+                    }
+                }
                 Row(
                     Modifier
+                        .graphicsLayer {
+                            scaleX = press.value
+                            scaleY = press.value
+                        }
                         .fillMaxWidth()
                         .heightIn(min = 44.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(Corners.lg)
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
                         .drawBehind {
-                            if (share > 0f) drawRoundRect(fill, size = size.copy(width = size.width * share), cornerRadius = CornerRadius(8.dp.toPx()))
+                            if (share > 0f) drawRoundRect(fill, size = size.copy(width = size.width * share), cornerRadius = CornerRadius(Radius.lg.toPx()))
                         }
                         .then(
                             if (onVote == null) Modifier
-                            else Modifier.selectable(selected = selected, role = Role.RadioButton) { onVote(index) },
+                            else Modifier.selectable(selected = selected, role = Role.RadioButton) {
+                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                onVote(index)
+                            },
                         )
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                         .semantics(mergeDescendants = true) {
@@ -141,7 +179,11 @@ internal fun PollCard(poll: PostPoll, modifier: Modifier = Modifier, onVote: ((I
                         fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
                         modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                     )
-                    if (selected) {
+                    AnimatedVisibility(
+                        visible = selected,
+                        enter = scaleIn(spring(dampingRatio = 0.45f, stiffness = 500f)) + fadeIn(tween(150)),
+                        exit = scaleOut(tween(140)) + fadeOut(tween(140)),
+                    ) {
                         Icon(painterResource(LucideR.drawable.lucide_ic_check), null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
                     }
                 }
@@ -189,7 +231,7 @@ internal fun QuotedPostCard(quote: PostQuote, modifier: Modifier = Modifier) {
             .padding(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            UserAvatar(url = quoted.author.avatarUrl, modifier = Modifier.size(20.dp))
+            UserAvatar(url = quoted.author.avatarUrl, modifier = Modifier.size(20.dp), name = quoted.author.displayName.ifBlank { quoted.author.handle })
             PaintedName(
                 quoted.author.displayName,
                 quoted.author.paint?.definition,
@@ -325,7 +367,7 @@ internal fun VoiceChatCard(chat: PostVoiceChat, modifier: Modifier = Modifier, t
                     .clickable(role = Role.Button) {
                         when {
                             joined -> voiceChat.leave()
-                            interactions?.canReply == false -> interactions.promptForAccess()
+                            interactions?.canReply == false -> interactions.promptForAccess(LoginPromptKind.Voice)
                             else -> voiceChat.request(target)
                         }
                     }
@@ -343,7 +385,7 @@ internal fun WebsiteCard(postId: String, preview: WebsitePreview, modifier: Modi
     val open = { runCatching { uriHandler.openUri(preview.href) } }
     val image = preview.imageKey?.let { media.linkPreviewImage(postId, it) }
     var imageFailed by remember(image) { mutableStateOf(false) }
-    val shape = RoundedCornerShape(8.dp)
+    val shape = Corners.lg
     if (preview.isImage) {
         if (image == null) return
         AutoSizedImage(
@@ -396,7 +438,10 @@ internal fun WebsiteCard(postId: String, preview: WebsitePreview, modifier: Modi
 /** A card for a link to a post: its author, time, text and media, or "View post" when it can't be shown. */
 @Composable
 internal fun PostEmbedCard(href: String, post: ApiPost?, modifier: Modifier = Modifier) {
-    val openPost = LocalOpenPost.current
+    if (post != null) {
+        QuotedPostCard(PostQuote(post.asQuoted()), modifier.padding(top = 8.dp))
+        return
+    }
     val uriHandler = LocalUriHandler.current
     Box(
         modifier
@@ -405,71 +450,40 @@ internal fun PostEmbedCard(href: String, post: ApiPost?, modifier: Modifier = Mo
             .clip(AttachmentShape)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, AttachmentShape)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f))
-            .clickable {
-                if (post != null && openPost != null) openPost(post.id) else runCatching { uriHandler.openUri(href) }
-            }
+            .clickable { runCatching { uriHandler.openUri(href) } }
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
-        if (post == null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.post_embed_view_post), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                    Text(stringResource(R.string.post_embed_unavailable), style = SmallText, color = Muted)
-                }
-                Icon(painterResource(LucideR.drawable.lucide_ic_arrow_up_right), null, Modifier.size(16.dp), tint = Muted)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.post_embed_view_post), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.post_embed_unavailable), style = SmallText, color = Muted)
             }
-            return@Box
-        }
-        Row {
-            UserAvatar(post.author.avatarUrl, Modifier.size(28.dp))
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    PaintedName(
-                        post.author.displayName,
-                        post.author.paint?.definition,
-                        star = post.author.eveStar,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    Text(
-                        "@${post.author.handle}",
-                        style = SmallText,
-                        color = Muted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    Text(timeAgo(post.createdAtMillis), style = SmallText, color = Muted, maxLines = 1)
-                }
-                if (post.content.isNotEmpty()) {
-                    Text(post.content, style = PostTextStyle, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                }
-                post.poll?.let { EmbedNote(LucideR.drawable.lucide_ic_list_checks, it.title, lines = 2) }
-                post.gif?.let { GifAttachment(it, maxHeight = CompactImageHeight) }
-                post.song?.let { EmbedNote(LucideR.drawable.lucide_ic_disc_3, stringResource(R.string.post_song_by, it.title, it.artist)) }
-                if (post.images.isNotEmpty()) PostImages(post.images, compact = true)
-            }
+            Icon(painterResource(LucideR.drawable.lucide_ic_arrow_up_right), null, Modifier.size(16.dp), tint = Muted)
         }
     }
 }
 
-@Composable
-private fun EmbedNote(icon: Int, text: String, lines: Int = 1) {
-    Row(verticalAlignment = Alignment.Top) {
-        Icon(painterResource(icon), null, Modifier.padding(top = 2.dp).size(16.dp), tint = Muted)
-        Spacer(Modifier.width(6.dp))
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = Muted, maxLines = lines, overflow = TextOverflow.Ellipsis)
-    }
-}
+private fun ApiPost.asQuoted() = QuotedPost(
+    id = id,
+    author = author,
+    content = content,
+    createdAt = createdAt,
+    editedAt = editedAt,
+    parentId = parentId,
+    imageIds = imageIds,
+    imageDetails = imageDetails,
+    gif = gif,
+    song = song,
+    pollTitle = poll?.title,
+    isQuote = quote != null,
+    mentions = mentions,
+)
 
 /** The outline of the card that's loading under the text. */
 @Composable
 internal fun EmbedSkeleton(website: Boolean) {
     val block = MaterialTheme.colorScheme.surfaceVariant
-    val shape = if (website) RoundedCornerShape(8.dp) else AttachmentShape
+    val shape = if (website) Corners.lg else AttachmentShape
     Column(
         Modifier
             .padding(top = if (website) 12.dp else 8.dp)

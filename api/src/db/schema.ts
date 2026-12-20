@@ -85,6 +85,8 @@ export const users = pgTable(
     presenceStatus: text("presence_status").$type<PresenceStatus>().notNull().default("online"),
     presenceSeenAt: timestamp("presence_seen_at", { withTimezone: true }),
     presenceAway: boolean("presence_away").notNull().default(false),
+    presenceMobileSeenAt: timestamp("presence_mobile_seen_at", { withTimezone: true }),
+    presenceMobileAway: boolean("presence_mobile_away").notNull().default(false),
     mutedNotificationKinds: text("muted_notification_kinds").$type<(typeof notificationKind.enumValues)[number]>().array().notNull().default(sql`'{}'::text[]`),
     navigation: text().array(),
     avatarKey: text("avatar_key"),
@@ -1260,10 +1262,12 @@ export const releases = pgTable("releases", {
   id: uuid().defaultRandom().primaryKey(),
   app: text().$type<(typeof changelogApps)[number]>().notNull(),
   tag: text().notNull(),
+  build: bigint({ mode: "number" }),
   createdAt: timestamp("created_at", { withTimezone: true, precision: 3 }).notNull().defaultNow(),
 }, (table) => [
   unique("releases_app_tag_unique").on(table.app, table.tag),
   index("releases_created_idx").on(table.createdAt),
+  index("releases_app_build_idx").on(table.app, table.build),
 ]);
 
 export const changelogEntries = pgTable("changelog_entries", {

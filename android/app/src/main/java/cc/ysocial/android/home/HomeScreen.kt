@@ -1,5 +1,20 @@
 package cc.ysocial.android.home
 
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import cc.ysocial.android.navigation.LocalRevealNav
+import cc.ysocial.android.ui.components.pullOffset
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
+import cc.ysocial.android.ui.components.SkeletonPost
+import cc.ysocial.android.ui.components.rememberPullState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
+import cc.ysocial.android.ui.components.PullToRefresh
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -22,23 +37,20 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -75,16 +87,9 @@ import com.composables.icons.lucide.R as LucideR
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import cc.ysocial.android.celebrations.LocalCelebrations
-import cc.ysocial.android.celebrations.Wordmark
-import cc.ysocial.android.celebrations.Branding
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
-import android.widget.Toast
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 
 // The web's mobile header is 4rem tall (min-h-16); compact, it shrinks like the nav (80%).
+
 private val HeaderHeight = 64.dp
 private val CompactHeaderHeight = 48.dp
 private val TabsHeight = 44.dp
@@ -106,26 +111,41 @@ fun HomeScreen(
     /** A feed: page 0 is the latest posts, 1 is Following. [top] is how much of it the header covers. */
     feed: @Composable (page: Int, top: Dp) -> Unit = { _, top -> FeedList(top = top) },
 ) {
+    val headerPull = remember { HeaderPull() }
+    CompositionLocalProvider(LocalHeaderPull provides headerPull) {
     Box(modifier = modifier.fillMaxSize()) {
         val top = if (following) HeaderHeight + TabsHeight else HeaderHeight
         if (following) {
-            HorizontalPager(state = pagerState, beyondViewportPageCount = 1, modifier = Modifier.fillMaxSize()) { page -> feed(page, top) }
+            val reveal = LocalRevealNav.current
+            val swiping by pagerState.interactionSource.collectIsDraggedAsState()
+            LaunchedEffect(swiping) { if (swiping) reveal() }
+            HorizontalPager(state = pagerState, beyondViewportPageCount = 1, modifier = Modifier.fillMaxSize()) { page ->
+                feed(page, top)
+            }
         } else {
             feed(0, top)
         }
         Column(Modifier.align(Alignment.TopCenter).background(MaterialTheme.colorScheme.background)) {
-            HomeHeader(compact = compact, onMenuClick = onMenuClick, onSearchClick = onSearchClick)
+            HomeHeader(compact = compact, pull = headerPull, onMenuClick = onMenuClick, onSearchClick = onSearchClick)
             if (following) {
                 val scope = rememberCoroutineScope()
-                ProfileTabs(
-                    labels = listOf(stringResource(R.string.feed_latest), stringResource(R.string.feed_following)),
-                    selected = pagerState.currentPage,
-                    position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
-                    onSelect = { scope.launch { pagerState.animateScrollToPage(it) } },
-                )
+                AnimatedVisibility(
+                    visible = !compact,
+                    enter = expandVertically(tween(500, easing = NavEasing)) + fadeIn(tween(300)),
+                    exit = shrinkVertically(tween(500, easing = NavEasing)) + fadeOut(tween(200)),
+                    modifier = Modifier.graphicsLayer { translationY = pullOffset(headerPull.active, 1) },
+                ) {
+                    ProfileTabs(
+                        labels = listOf(stringResource(R.string.feed_latest), stringResource(R.string.feed_following)),
+                        selected = pagerState.currentPage,
+                        position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
+                        onSelect = { scope.launch { pagerState.animateScrollToPage(it) } },
+                    )
+                }
             }
         }
     }
+}
 }
 
 /**
@@ -162,11 +182,31 @@ fun FeedList(
     /** Scroll here once, then call [onRestored]. */
     restore: FeedPosition? = null,
     onRestored: () -> Unit = {},
+    composer: (@Composable () -> Unit)? = null,
+    onComposerHidden: ((Boolean) -> Unit)? = null,
+    listState: LazyListState = rememberLazyListState(),
+    between: (@Composable (position: Int) -> Unit)? = null,
 ) {
-    val listState = rememberLazyListState()
+    var composerHeight by remember { mutableIntStateOf(0) }
+    val composerHidden by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset >= composerHeight }
+    }
+    if (composer != null && onComposerHidden != null) {
+        val report by rememberUpdatedState(onComposerHidden)
+        LaunchedEffect(composerHidden, onComposerHidden) { report(composerHidden) }
+        DisposableEffect(Unit) { onDispose { report(false) } }
+    }
     val scope = rememberCoroutineScope()
+    val pullState = rememberPullState()
+    val headerPull = LocalHeaderPull.current
+    val stretch = { rank: Int -> if (headerPull == null) 0f else pullOffset(pullState, rank) }
+    DisposableEffect(headerPull, pullState) {
+        headerPull?.states?.add(pullState)
+        onDispose { headerPull?.states?.remove(pullState) }
+    }
     val topPx = with(LocalDensity.current) { top.roundToPx() }
-    LaunchedEffect(scrollToTopKey) { if (scrollToTopKey != null) listState.animateScrollToItem(0) }
+    val initialTopKey = remember { scrollToTopKey }
+    LaunchedEffect(scrollToTopKey) { if (scrollToTopKey != null && scrollToTopKey != initialTopKey) listState.animateScrollToItem(0) }
     val currentFeed by rememberUpdatedState(feed)
     LaunchedEffect(restore, feed.isEmpty()) {
         if (restore == null || feed.isEmpty()) return@LaunchedEffect
@@ -199,20 +239,15 @@ fun FeedList(
     LaunchedEffect(nearEnd, canLoadMore, feed.size) {
         if (nearEnd && canLoadMore && loadMoreError == null) onLoadMore()
     }
-    val pullState = rememberPullToRefreshState()
     Box(Modifier.fillMaxSize()) {
-        PullToRefreshBox(
-            isRefreshing = refreshing,
+        PullToRefresh(
+            isRefreshing = refreshing || loading && feed.isEmpty(),
             onRefresh = onRefresh,
-            state = pullState,
             modifier = Modifier.fillMaxSize(),
-            indicator = {
-                PullToRefreshDefaults.Indicator(
-                    state = pullState,
-                    isRefreshing = refreshing,
-                    modifier = Modifier.align(Alignment.TopCenter).padding(top = top),
-                )
-            },
+            state = pullState,
+            indicatorTop = top,
+            indicator = { if (headerPull == null) WordmarkPull(it) },
+            translateContent = headerPull == null,
         ) {
             LazyColumn(
                 state = listState,
@@ -220,8 +255,25 @@ fun FeedList(
                 contentPadding = PaddingValues(top = top, bottom = LocalFloatingNavPadding.current),
             ) {
                 // Always there, so a list that's at the top stays there when posts are added.
-                item(key = "header") { Box(Modifier.fillMaxWidth().heightIn(min = 1.dp)) { header() } }
+                item(key = "header") {
+                    Column(Modifier.fillMaxWidth().heightIn(min = 1.dp)) {
+                        if (composer != null) {
+                            Box(
+                                Modifier
+                                    .graphicsLayer {
+                                        translationY = stretch(2)
+                                    }
+                                    .padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                                    .onSizeChanged { composerHeight = it.height },
+                            ) { composer() }
+                            Spacer(Modifier.height(12.dp))
+                        }
+                        Box(Modifier.graphicsLayer { translationY = stretch(if (composer != null) 3 else 2) }) { header() }
+                    }
+                }
                 itemsIndexed(feed, key = { _, it -> "${it.post.id}-${it.repostedBy?.handle}" }) { index, item ->
+                    val rank = index + if (composer != null) 4 else 3
+                    Column(Modifier.graphicsLayer { translationY = stretch(rank) }) {
                     PostPosition(index) {
                         FeedPost(
                             post = item.post,
@@ -230,9 +282,11 @@ fun FeedList(
                         )
                     }
                     ProfileDivider()
+                    between?.invoke(index)
+                    }
                 }
                 when {
-                    loading -> item(key = "loading") { FeedStatus { CircularProgressIndicator() } }
+                    loading -> items(4, key = { "skeleton$it" }, contentType = { "skeleton" }) { SkeletonPost() }
                     errorMessage != null -> item(key = "error") { FeedError(errorMessage, onRetry) }
                     feed.isEmpty() -> item(key = "empty") {
                         FeedStatus {
@@ -245,7 +299,7 @@ fun FeedList(
                         }
                     }
                     loadMoreError != null -> item(key = "load-more-error") { FeedError(loadMoreError, onLoadMore) }
-                    loadingMore -> item(key = "loading-more") { FeedStatus { CircularProgressIndicator() } }
+                    loadingMore -> item(key = "loading-more") { SkeletonPost() }
                 }
             }
         }
@@ -323,38 +377,29 @@ private fun FeedError(message: String, onRetry: () -> Unit) {
     }
 }
 
-/** The wordmark. On a special day a tap says what it's about. */
-@Composable
-private fun HomeLogo(modifier: Modifier = Modifier) {
-    val branding = LocalCelebrations.current?.branding
-    val context = LocalContext.current
-    val uriHandler = LocalUriHandler.current
-    val anniversary = stringResource(R.string.branding_anniversary_message)
-    val onClick: (() -> Unit)? = when {
-        branding == Branding.Anniversary -> {
-            { Toast.makeText(context, anniversary, Toast.LENGTH_LONG).show() }
-        }
-        branding?.url != null -> {
-            { uriHandler.openUri(branding.url) }
-        }
-        else -> null
-    }
-    Wordmark(
-        branding,
-        modifier.then(
-            if (onClick == null) Modifier
-            else Modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = branding?.let { stringResource(it.label) }, onClick = onClick),
-        ),
-    )
-}
 
 /**
  * Full-width header in the background colour: menu on the left, wordmark centred, search on the
  * right. After scrolling down it gets shorter and its content scales to 80%, like the nav.
  */
 @Composable
+fun HomeLoadingShell(modifier: Modifier = Modifier) {
+    Column(
+        modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.statusBars),
+    ) {
+        Box(Modifier.fillMaxWidth().height(HeaderHeight), contentAlignment = Alignment.Center) {
+            HeaderWordmark(pull = null, busy = true)
+        }
+    }
+}
+
+@Composable
 private fun HomeHeader(
     compact: Boolean,
+    pull: HeaderPull,
     onMenuClick: () -> Unit,
     onSearchClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -381,7 +426,7 @@ private fun HomeHeader(
                 contentDescription = stringResource(R.string.menu),
             )
         }
-        HomeLogo(contentScale)
+        HeaderWordmark(pull, contentScale)
         IconButton(onClick = onSearchClick, modifier = Modifier.align(Alignment.CenterEnd).then(contentScale)) {
             Icon(
                 painter = painterResource(LucideR.drawable.lucide_ic_search),

@@ -80,7 +80,7 @@ private fun Section(title: String, icon: Int) {
 @Composable
 private fun PersonLine(person: User, time: String?) {
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        UserAvatar(person.avatarUrl, Modifier.size(36.dp))
+        UserAvatar(person.avatarUrl, Modifier.size(36.dp), name = person.displayName.ifBlank { person.handle })
         Spacer(Modifier.width(12.dp))
         PaintedName(
             person.displayName,

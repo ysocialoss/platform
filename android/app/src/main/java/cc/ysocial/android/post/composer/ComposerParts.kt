@@ -1,5 +1,7 @@
 package cc.ysocial.android.post.composer
 
+import cc.ysocial.android.ui.components.AppTextField
+import cc.ysocial.android.ui.theme.Corners
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
@@ -29,10 +31,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -152,19 +153,18 @@ internal fun PollFields(poll: DraftPoll, onChange: (DraftPoll) -> Unit, onRemove
                 Icon(painterResource(LucideR.drawable.lucide_ic_x), stringResource(R.string.composer_remove_poll), Modifier.size(16.dp))
             }
         }
-        OutlinedTextField(
+        AppTextField(
             value = poll.title,
             onValueChange = { onChange(poll.copy(title = it.take(PostComposer.POLL_TITLE_MAX))) },
             placeholder = { Text(stringResource(R.string.composer_poll_title)) },
             singleLine = true,
             enabled = enabled,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth(),
         )
         poll.options.forEachIndexed { index, option ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
+                AppTextField(
                     value = option,
                     onValueChange = { value ->
                         onChange(poll.copy(options = poll.options.toMutableList().also { it[index] = value.take(PostComposer.POLL_OPTION_MAX) }))
@@ -174,7 +174,6 @@ internal fun PollFields(poll: DraftPoll, onChange: (DraftPoll) -> Unit, onRemove
                     enabled = enabled,
                     isError = index in duplicates,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f),
                 )
                 if (index >= PostComposer.POLL_MIN_OPTIONS && index == poll.options.lastIndex) {
@@ -202,7 +201,7 @@ internal fun PollFields(poll: DraftPoll, onChange: (DraftPoll) -> Unit, onRemove
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
+                .clip(Corners.md)
                 .clickable(enabled = enabled) { onChange(poll.copy(anonymous = !poll.anonymous)) },
         ) {
             Checkbox(checked = poll.anonymous, onCheckedChange = null, enabled = enabled, modifier = Modifier.padding(8.dp))
@@ -222,7 +221,7 @@ internal fun ComposerImages(images: List<ComposerImage>, onRemove: (ComposerImag
             Box(
                 Modifier
                     .size(80.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(Corners.xl)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 AsyncImage(
@@ -283,7 +282,7 @@ internal fun TopicSuggestions(topics: List<TopicCount>, onPick: (String) -> Unit
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(Corners.xl)
                     .clickable { onPick(topic.name) }
                     .heightIn(min = 44.dp)
                     .padding(horizontal = 12.dp),
@@ -314,12 +313,12 @@ internal fun MentionSuggestions(users: List<User>, onPick: (User) -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(Corners.xl)
                     .clickable { onPick(user) }
                     .heightIn(min = 48.dp)
                     .padding(horizontal = 12.dp, vertical = 6.dp),
             ) {
-                UserAvatar(url = user.avatarUrl, modifier = Modifier.size(32.dp))
+                UserAvatar(url = user.avatarUrl, modifier = Modifier.size(32.dp), name = user.displayName.ifBlank { user.handle })
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     PaintedName(user.displayName, user.paint?.definition, star = user.eveStar, style = MaterialTheme.typography.bodyMedium, maxLines = 1,)
@@ -358,7 +357,7 @@ internal fun ComposerReplyContext(post: Post, modifier: Modifier = Modifier) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            UserAvatar(url = post.author.avatarUrl, modifier = Modifier.size(24.dp))
+            UserAvatar(url = post.author.avatarUrl, modifier = Modifier.size(24.dp), name = post.author.displayName.ifBlank { post.author.handle })
             Spacer(Modifier.width(8.dp))
             PaintedName(
                 post.author.displayName,

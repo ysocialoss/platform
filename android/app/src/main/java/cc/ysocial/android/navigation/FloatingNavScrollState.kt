@@ -27,6 +27,7 @@ class FloatingNavScrollState(private val compactAfterPx: Float, private val dire
         override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
             val delta = -consumed.y // positive when content moves up (scrolling down)
             if (delta == 0f) return Offset.Zero
+            if (source != NestedScrollSource.UserInput && source != NestedScrollSource.SideEffect) return Offset.Zero
             scrolled = (scrolled + delta).coerceAtLeast(0f)
             if (scrolled < compactAfterPx) {
                 travel = 0f

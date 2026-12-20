@@ -1,5 +1,6 @@
 package cc.ysocial.android.advent
 
+import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
@@ -161,7 +162,7 @@ internal fun Door(
         time.animateTo(DOOR_OPEN, tween((DOOR_OPEN * 1000).toInt(), easing = LinearEasing))
         onOpened()
     }
-    val shape = RoundedCornerShape(12.dp)
+    val shape = Corners.xl
     val outline = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
     Box(
         modifier
@@ -214,7 +215,7 @@ private fun BoxScope.DoorFace(day: Int, weekday: String, state: DoorState, star:
         else -> Color.Transparent
     }
     val struck = if (state == DoorState.Missed) TextDecoration.LineThrough else null
-    Box(modifier.matchParentSize().background(background).border(1.dp, ring, RoundedCornerShape(12.dp))) {
+    Box(modifier.matchParentSize().background(background).border(1.dp, ring, Corners.xl)) {
         if (eve) EveSparkles(if (dark) Color(0xB3FDA4AF) else DoorRed.copy(alpha = 0.5f))
         if (eve && state == DoorState.Opened && star != null) EveStarArt(star, Modifier.align(Alignment.TopEnd).padding(10.dp).size(34.dp))
         if (big) {

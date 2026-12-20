@@ -1,11 +1,19 @@
 package cc.ysocial.android.search
 
-import androidx.activity.compose.BackHandler
+import cc.ysocial.android.ui.components.SlidingPage
+import cc.ysocial.android.ui.components.caretBrush
+import cc.ysocial.android.ui.components.PredictiveBackPage
+import cc.ysocial.android.navigation.LocalSearchFocus
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
+import cc.ysocial.android.ui.theme.Corners
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,7 +24,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -25,10 +32,9 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -79,8 +85,8 @@ enum class SearchTab(@StringRes val label: Int) {
 /** Search, sliding in over the app. What's found opens on top of it. */
 @Composable
 fun SearchOverlay(visible: Boolean, api: SearchApi, recent: RecentSearches, onClose: () -> Unit) {
-    AnimatedVisibility(visible = visible, enter = slideInHorizontally { it }, exit = slideOutHorizontally { it }) {
-        SearchScreen(api = api, recent = recent, onBack = onClose)
+    SlidingPage(visible = visible) {
+        PredictiveBackPage(onBack = onClose) { SearchScreen(api = api, recent = recent, onBack = onClose) }
     }
 }
 
@@ -90,7 +96,6 @@ fun SearchOverlay(visible: Boolean, api: SearchApi, recent: RecentSearches, onCl
  */
 @Composable
 internal fun SearchScreen(api: SearchApi, recent: RecentSearches, onBack: (() -> Unit)?) {
-    if (onBack != null) BackHandler(onBack = onBack)
     var field by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
     var query by rememberSaveable { mutableStateOf("") }
     var chosenTab by rememberSaveable { mutableStateOf(SearchTab.All) }
@@ -99,6 +104,8 @@ internal fun SearchScreen(api: SearchApi, recent: RecentSearches, onBack: (() ->
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     LaunchedEffect(Unit) { if (onBack != null && field.text.isEmpty()) focus.requestFocus() }
+    val focusKey = LocalSearchFocus.current
+    LaunchedEffect(focusKey) { if (focusKey > 0) focus.requestFocus() }
     LaunchedEffect(field.text) {
         if (field.text.trim() == query) return@LaunchedEffect
         delay(DEBOUNCE_MS)
@@ -193,43 +200,88 @@ private fun SearchField(
     onFilters: (() -> Unit)?,
     modifier: Modifier,
 ) {
-    OutlinedTextField(
+    val interaction = remember { MutableInteractionSource() }
+    val colors = OutlinedTextFieldDefaults.colors(
+        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+        focusedBorderColor = MaterialTheme.colorScheme.outline,
+    )
+    BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        placeholder = { Text(stringResource(R.string.search_placeholder), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_search), null, Modifier.size(18.dp)) },
-        trailingIcon = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (value.text.isNotEmpty()) {
-                    IconButton(onClick = onClear, modifier = Modifier.size(40.dp)) {
-                        Icon(painterResource(LucideR.drawable.lucide_ic_x), stringResource(R.string.search_clear), Modifier.size(18.dp))
-                    }
-                }
-                if (onFilters != null) {
-                    IconButton(onClick = onFilters, modifier = Modifier.size(44.dp)) {
-                        BadgedBox(badge = { if (filterCount > 0) Badge { Text("$filterCount") } }) {
-                            Icon(
-                                painterResource(LucideR.drawable.lucide_ic_sliders_horizontal),
-                                stringResource(R.string.search_filters),
-                                Modifier.size(18.dp),
-                            )
-                        }
-                    }
-                }
-            }
-        },
         singleLine = true,
-        shape = RoundedCornerShape(14.dp),
-        textStyle = MaterialTheme.typography.bodyLarge,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+        cursorBrush = caretBrush(),
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.None,
             autoCorrectEnabled = false,
             imeAction = ImeAction.Search,
         ),
         keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-        modifier = modifier,
-    )
+        interactionSource = interaction,
+        modifier = modifier.height(SearchFieldHeight),
+    ) { inner ->
+        OutlinedTextFieldDefaults.DecorationBox(
+            value = value.text,
+            innerTextField = inner,
+            enabled = true,
+            singleLine = true,
+            visualTransformation = VisualTransformation.None,
+            interactionSource = interaction,
+            placeholder = {
+                Text(
+                    stringResource(R.string.search_placeholder),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    painterResource(LucideR.drawable.lucide_ic_search),
+                    null,
+                    Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            trailingIcon = {
+                Row(Modifier.padding(end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (value.text.isNotEmpty()) {
+                        IconButton(onClick = onClear, modifier = Modifier.size(36.dp)) {
+                            Icon(painterResource(LucideR.drawable.lucide_ic_x), stringResource(R.string.search_clear), Modifier.size(16.dp))
+                        }
+                    }
+                    if (onFilters != null) {
+                        IconButton(onClick = onFilters, modifier = Modifier.size(36.dp)) {
+                            BadgedBox(badge = { if (filterCount > 0) Badge { Text("$filterCount") } }) {
+                                Icon(
+                                    painterResource(LucideR.drawable.lucide_ic_list_filter),
+                                    stringResource(R.string.search_filters),
+                                    Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            colors = colors,
+            contentPadding = PaddingValues(0.dp),
+            container = {
+                OutlinedTextFieldDefaults.Container(
+                    enabled = true,
+                    isError = false,
+                    interactionSource = interaction,
+                    colors = colors,
+                    shape = Corners.xl,
+                    focusedBorderThickness = 1.dp,
+                    unfocusedBorderThickness = 1.dp,
+                )
+            },
+        )
+    }
 }
+
+private val SearchFieldHeight = 44.dp
 
 /** What can be searched for, and the last searches. */
 @Composable
@@ -253,7 +305,7 @@ private fun SearchStart(typed: Boolean, recent: RecentSearches, onPick: (String)
         }
         recent.searches.forEach { query ->
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { onPick(query) },
+                Modifier.fillMaxWidth().clip(Corners.lg).clickable(role = Role.Button) { onPick(query) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(painterResource(LucideR.drawable.lucide_ic_clock), null, Modifier.padding(start = 4.dp, end = 12.dp).size(18.dp), tint = muted)

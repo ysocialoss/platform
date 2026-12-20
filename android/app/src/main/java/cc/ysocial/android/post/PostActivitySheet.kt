@@ -1,9 +1,9 @@
 package cc.ysocial.android.post
 
+import cc.ysocial.android.ui.components.SkeletonRow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -22,15 +22,14 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
+import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -123,13 +122,7 @@ private fun PostActivitySheet(post: Post, api: PostsApi, onDismiss: () -> Unit) 
                 stringResource(R.string.post_activity),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-            Text(
-                stringResource(if (voterOptions != null) R.string.post_activity_hint_poll else R.string.post_activity_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
             )
             ProfileTabs(
                 labels = tabs.map { stringResource(it.label) },
@@ -245,11 +238,7 @@ private fun ActivityList(load: suspend (cursor: String?) -> PostActivityPage, em
                     OutlinedButton(onClick = { attempt++ }) { Text(stringResource(R.string.try_again)) }
                 }
             }
-            loading -> item(key = "loading") {
-                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(Modifier.size(if (users.isEmpty()) 40.dp else 24.dp))
-                }
-            }
+            loading -> items(if (users.isEmpty()) 5 else 1, key = { "loading-$it" }) { SkeletonRow(avatar = 40.dp) }
             users.isEmpty() -> item(key = "empty") {
                 Text(
                     stringResource(empty),
@@ -270,7 +259,7 @@ private fun ActivityRow(user: PostActivityUser, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        UserAvatar(user.avatarUrl, Modifier.size(36.dp))
+        UserAvatar(user.avatarUrl, Modifier.size(36.dp), name = user.displayName.ifBlank { user.handle })
         Column(Modifier.weight(1f)) {
             PaintedName(
                 user.displayName.ifBlank { user.handle },

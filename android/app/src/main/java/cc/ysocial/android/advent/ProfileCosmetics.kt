@@ -20,9 +20,7 @@ import cc.ysocial.android.celebrations.Snow
 import cc.ysocial.android.celebrations.SnowTone
 import kotlin.math.roundToInt
 
-/** Room for the garland around a banner, which would stick out of the screen otherwise. */
-val BannerFrameMargin = 28.dp
-val BannerFrameTop = 20.dp
+val BannerFrameTop = 32.dp
 
 // Where the banner lies in the picture of the garland.
 private const val FRAME_WIDTH = 1810f

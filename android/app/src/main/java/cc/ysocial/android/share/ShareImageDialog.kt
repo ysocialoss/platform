@@ -1,5 +1,6 @@
 package cc.ysocial.android.share
 
+import cc.ysocial.android.ui.theme.Corners
 import android.graphics.Bitmap
 import android.os.Build
 import android.widget.Toast
@@ -32,14 +33,13 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import cc.ysocial.android.ui.components.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -219,7 +219,7 @@ fun ShareImageDialog(post: Post, onDismiss: () -> Unit) {
                             Box(
                                 Modifier
                                     .width(width)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(Corners.xl)
                                     .clickable(
                                         enabled = !center,
                                         interactionSource = remember { MutableInteractionSource() },
@@ -276,7 +276,7 @@ fun ShareImageDialog(post: Post, onDismiss: () -> Unit) {
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(Corners.md)
                                 .toggleable(value = stats, role = Role.Switch) { stats = it }
                                 .heightIn(min = 48.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -367,7 +367,7 @@ private fun FormatButton(label: String, selected: Boolean, onClick: () -> Unit) 
         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         color = if (selected) colors.onSurface else colors.onSurfaceVariant,
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(Corners.md)
             .background(if (selected) colors.surfaceVariant else Color.Transparent)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 9.dp, vertical = 8.dp),

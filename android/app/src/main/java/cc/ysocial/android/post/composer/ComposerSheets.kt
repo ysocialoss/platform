@@ -1,5 +1,7 @@
 package cc.ysocial.android.post.composer
 
+import cc.ysocial.android.ui.components.AppTextField
+import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,7 +27,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -108,13 +109,12 @@ internal fun SongPickerSheet(controller: PostComposerController, onDismiss: () -
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-            OutlinedTextField(
+            AppTextField(
                 value = query,
                 onValueChange = { query = it.take(100) },
                 placeholder = { Text(stringResource(R.string.composer_search_songs)) },
                 leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_search), null, Modifier.size(18.dp)) },
                 singleLine = true,
-                shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
             error?.let { MessageText(it, Modifier.padding(8.dp)) }
@@ -127,7 +127,7 @@ internal fun SongPickerSheet(controller: PostComposerController, onDismiss: () -
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(Corners.xl)
                             .clickable(enabled = picking == null) {
                                 picking = item.id
                                 controller.pickSong(item) { picked ->
@@ -213,13 +213,12 @@ internal fun DraftsSheet(controller: PostComposerController, onDismiss: () -> Un
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Text(stringResource(R.string.composer_drafts), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 12.dp))
             if (controller.drafts.size > 3) {
-                OutlinedTextField(
+                AppTextField(
                     value = query,
                     onValueChange = { query = it },
                     placeholder = { Text(stringResource(R.string.composer_drafts_search)) },
                     leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_search), null, Modifier.size(18.dp)) },
                     singleLine = true,
-                    shape = RoundedCornerShape(24.dp),
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 )
             }
@@ -314,7 +313,7 @@ private fun DraftRow(draft: PostDraft, baseUrl: String, image: (String) -> Any, 
                         model = image(id),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+                        modifier = Modifier.size(64.dp).clip(Corners.md).background(MaterialTheme.colorScheme.surfaceVariant),
                     )
                 }
             }
@@ -324,7 +323,7 @@ private fun DraftRow(draft: PostDraft, baseUrl: String, image: (String) -> Any, 
                 model = MediaUrl.gif(baseUrl, gif.previewUrl),
                 contentDescription = gif.title,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.padding(top = 8.dp).heightIn(max = 120.dp).clip(RoundedCornerShape(8.dp)),
+                modifier = Modifier.padding(top = 8.dp).heightIn(max = 120.dp).clip(Corners.md),
             )
         }
         draft.song?.let { song ->

@@ -1,5 +1,7 @@
 package cc.ysocial.android.search
 
+import cc.ysocial.android.ui.components.SkeletonRow
+import cc.ysocial.android.ui.components.SkeletonPost
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,12 +24,11 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
@@ -134,7 +135,7 @@ internal fun PostResults(
                 ProfileDivider()
             }
         }
-        pageStatus(posts, empty = shown.isEmpty()) { stringResource(R.string.search_no_posts) }
+        pageStatus(posts, empty = shown.isEmpty(), posts = true) { stringResource(R.string.search_no_posts) }
     }
 }
 
@@ -175,18 +176,14 @@ private fun ResultList(state: LazyListState, content: LazyListScope.() -> Unit) 
     )
 }
 
-private fun LazyListScope.pageStatus(paged: PagedList<*>, empty: Boolean, emptyText: @Composable () -> String) {
+private fun LazyListScope.pageStatus(paged: PagedList<*>, empty: Boolean, posts: Boolean = false, emptyText: @Composable () -> String) {
     val error = paged.error
     when {
         error != null -> item(key = "error") {
             val scope = rememberCoroutineScope()
             Failure(null, error) { scope.launch { paged.loadMore() } }
         }
-        !paged.complete -> item(key = "loading") {
-            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(Modifier.size(28.dp))
-            }
-        }
+        !paged.complete -> items(if (empty) 5 else 1, key = { "loading-$it" }) { if (posts) SkeletonPost() else SkeletonRow(avatar = 40.dp) }
         empty -> item(key = "empty") {
             Text(
                 emptyText(),
@@ -231,7 +228,7 @@ private fun SearchUserRow(user: SearchUser, onClick: () -> Unit) {
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        UserAvatar(user.avatarUrl, Modifier.size(40.dp))
+        UserAvatar(user.avatarUrl, Modifier.size(40.dp), name = user.displayName.ifBlank { user.handle })
         Column(Modifier.weight(1f)) {
             PaintedName(
                 user.displayName.ifBlank { user.handle },

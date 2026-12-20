@@ -1,5 +1,15 @@
 package cc.ysocial.android.navigation
 
+import cc.ysocial.android.advent.LocalAdvent
+import cc.ysocial.android.ui.components.LocalSidebarPresence
+import cc.ysocial.shared.contract.EveStar
+import cc.ysocial.shared.contract.PaintDefinition
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,17 +21,17 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -32,7 +42,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.tooling.preview.Preview
 import com.composables.icons.lucide.R as LucideR
-import cc.ysocial.android.home.HomeMenuDrawer
+import cc.ysocial.android.home.Sidebar
+import cc.ysocial.android.home.rememberSidebarState
+import cc.ysocial.android.home.MoreOverlay
 import cc.ysocial.android.home.HomeMenuItem
 import cc.ysocial.android.home.HomeScreen
 import cc.ysocial.android.profile.ProfileScreen
@@ -90,21 +102,32 @@ fun MainScreen(
     // Settings about the account, by section. Previews show none.
     settingsContent: @Composable ColumnScope.(SettingsSection) -> Unit = {},
     // The Profile tab: the account's profile, or sign-in when signed out. Previews show the sample.
-    profileContent: @Composable (onSettingsClick: () -> Unit) -> Unit = { onSettingsClick ->
-        ProfileScreen(onSettingsClick = onSettingsClick)
+    profileContent: @Composable (onSettingsClick: () -> Unit) -> Unit = {
+        ProfileScreen()
     },
+    onSignIn: () -> Unit = {},
+    onStatusClick: (() -> Unit)? = null,
+    onSavedPosts: () -> Unit = {},
+    onBlockedAccounts: () -> Unit = {},
+    guestContent: (@Composable () -> Unit)? = null,
 ) {
     // A hidden tab that was opened comes after the others, where the button for them is.
     var opened by rememberSaveable { mutableStateOf<BottomNavTab?>(null) }
     val extra = opened?.takeIf { it in hiddenTabs }
     val pages = remember(tabs, extra) { tabs + listOfNotNull(extra) }.ifEmpty { listOf(BottomNavTab.Home) }
+    var searchFocus by remember { mutableIntStateOf(0) }
+    var homeTop by remember { mutableIntStateOf(0) }
+    var messagesTop by remember { mutableIntStateOf(0) }
     val start = remember { maxOf(0, tabs.indexOf(BottomNavTab.Home)) }
     val pagerState = rememberPagerState(initialPage = start, pageCount = { pages.size })
     var hiddenOpen by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
-
-    val menu = rememberDrawerState(DrawerValue.Closed)
+    var moreOpen by rememberSaveable { mutableStateOf(false) }
+    val newPostShown = remember { mutableStateMapOf<BottomNavTab, Boolean>() }
+    val menu = rememberSidebarState()
+    val sidebarPresence = LocalSidebarPresence.current
+    LaunchedEffect(menu) { snapshotFlow { menu.isOpen }.collect { sidebarPresence.open = it } }
     val navScroll = rememberFloatingNavScrollState()
     // The screens are the haze source; the nav's glass and the bottom blur sample them.
     val hazeState = rememberHazeState()
@@ -127,13 +150,59 @@ fun MainScreen(
     LaunchedEffect(showTab) {
         if (showTab != null) {
             settingsOpen = false
+            if (menu.isVisible) menu.close()
             goTo(showTab.tab)
         }
     }
 
-    HomeMenuDrawer(state = menu, onSelect = onMenuItem) {
-        Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    val openMenuSwipe = remember(menu, pagerState) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.UserInput || !menu.isVisible || available.x >= 0f) return Offset.Zero
+                menu.dragBy(available.x)
+                return Offset(available.x, 0f)
+            }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.UserInput || available.x <= 0f || pagerState.currentPage != 0) return Offset.Zero
+                menu.dragBy(available.x)
+                return Offset(available.x, 0f)
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (!menu.isVisible) return Velocity.Zero
+                menu.settle(available.x)
+                return available
+            }
+        }
+    }
+
+    Box(modifier.fillMaxSize()) {
+    Sidebar(
+        state = menu,
+        enabled = guestContent == null,
+        sidebar = {
+            AccountMenu(
+                account = account,
+                close = menu::close,
+                onProfile = { scope.launch { goTo(BottomNavTab.Profile) } },
+                onStatus = onStatusClick,
+                onSavedPosts = onSavedPosts,
+                onAccountSettings = { settingsOpen = true },
+                onBlockedAccounts = onBlockedAccounts,
+                onMore = { moreOpen = true },
+                onAdvent = if (LocalAdvent.current?.available == true) ({ onMenuItem(HomeMenuItem.Advent) }) else null,
+                onContact = { onMenuItem(HomeMenuItem.Contact) },
+                onSignIn = onSignIn,
+                onSignOut = onSignOut,
+            )
+        },
+    ) {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Box(modifier = Modifier.fillMaxSize()) {
+                if (guestContent != null) {
+                    guestContent()
+                } else {
                 // Content runs to the bottom of the screen behind the floating bar; scrolling screens add
                 // LocalFloatingNavPadding at their end so nothing stays hidden under it.
                 Column(modifier = Modifier.fillMaxSize()) {
@@ -144,6 +213,7 @@ fun MainScreen(
                         HorizontalPager(
                             state = pagerState,
                             modifier = Modifier
+                                .then(if (guestContent == null) Modifier.nestedScroll(openMenuSwipe) else Modifier)
                                 .weight(1f)
                                 .fillMaxWidth()
                                 .hazeSource(hazeState)
@@ -164,16 +234,22 @@ fun MainScreen(
                             beyondViewportPageCount = 1,
                             key = { pages.getOrElse(it) { _ -> it } },
                         ) { page ->
+                            val tab = pages.getOrNull(page)
+                            val reportNewPost = remember(tab) { { show: Boolean -> if (tab != null) newPostShown[tab] = show } }
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                when (pages.getOrNull(page)) {
-                                    BottomNavTab.Home -> homeContent(navScroll.compact, pagerState.settledPage == page && !settingsOpen) { scope.launch { menu.open() } }
+                                CompositionLocalProvider(LocalNewPostTarget provides reportNewPost) {
+                                when (tab) {
+                                    BottomNavTab.Home -> CompositionLocalProvider(LocalHomeTop provides homeTop, LocalRevealNav provides navScroll::reset) {
+                                        homeContent(navScroll.compact, pagerState.settledPage == page && !settingsOpen) { menu.open() }
+                                    }
                                     BottomNavTab.Following -> followingContent(pagerState.settledPage == page && !settingsOpen)
-                                    BottomNavTab.Search -> searchContent()
+                                    BottomNavTab.Search -> CompositionLocalProvider(LocalSearchFocus provides searchFocus) { searchContent() }
                                     BottomNavTab.Saved -> savedContent(pagerState.settledPage == page && !settingsOpen)
-                                    BottomNavTab.Messages -> messagesContent()
+                                    BottomNavTab.Messages -> CompositionLocalProvider(LocalMessagesTop provides messagesTop) { messagesContent() }
                                     BottomNavTab.Activity -> activityContent(pagerState.settledPage == page && !settingsOpen)
                                     BottomNavTab.Profile -> profileContent { settingsOpen = true }
                                     null -> Unit
+                                }
                                 }
                             }
                         }
@@ -191,16 +267,24 @@ fun MainScreen(
                         else -> 0
                     }
                 }
-                // The way to the settings is on the profile, so there's always one to that.
                 val hiddenButton = hiddenTabs.isNotEmpty() && (showHidden || extra != null || BottomNavTab.Profile in hiddenTabs)
                 FloatingNavigation(
                     tabs = tabs,
                     selected = pagerState.currentPage,
                     position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
-                    onSelect = { scope.launch { pagerState.animateScrollToPage(it) } },
+                    onSelect = { index ->
+                        if (index == pagerState.targetPage && pages.getOrNull(index) == BottomNavTab.Search) searchFocus++
+                        if (pages.getOrNull(index) == BottomNavTab.Messages) messagesTop++
+                        if (index == pagerState.targetPage && pages.getOrNull(index) == BottomNavTab.Home) {
+                            homeTop++
+                            navScroll.reset()
+                        }
+                        scope.launch { pagerState.animateScrollToPage(index) }
+                    },
                     onProfileHold = onProfileTabHold,
                     compact = navScroll.compact,
                     onNewPostClick = onNewPostClick,
+                    newPostVisible = pages.getOrNull(pagerState.currentPage)?.let { newPostShown[it] } == true,
                     hazeState = hazeState,
                     modifier = Modifier.align(Alignment.BottomCenter),
                     badges = badges,
@@ -218,16 +302,18 @@ fun MainScreen(
                         onDismiss = { hiddenOpen = false },
                     )
                 }
-                // Settings covers the whole app, nav bar included.
-                SettingsOverlay(
-                    visible = settingsOpen,
-                    onClose = { settingsOpen = false },
-                    appearance = appearance,
-                    onSignOut = onSignOut?.let { signOut -> { settingsOpen = false; signOut() } },
-                    sectionContent = settingsContent,
-                )
+                }
             }
         }
+    }
+    MoreOverlay(visible = moreOpen && guestContent == null, onSelect = onMenuItem, onClose = { moreOpen = false })
+    SettingsOverlay(
+        visible = settingsOpen,
+        onClose = { settingsOpen = false },
+        appearance = appearance,
+        onSignOut = onSignOut?.let { signOut -> { settingsOpen = false; menu.close(); signOut() } },
+        sectionContent = settingsContent,
+    )
     }
 }
 
@@ -235,7 +321,14 @@ fun MainScreen(
 class ShowTab(val tab: BottomNavTab)
 
 /** Who is signed in, as far as the main screen shows it. */
-data class SignedInAccount(val displayName: String, val handle: String, val pronouns: String = "", val avatarUrl: String? = null)
+data class SignedInAccount(
+    val displayName: String,
+    val handle: String,
+    val pronouns: String = "",
+    val avatarUrl: String? = null,
+    val paint: PaintDefinition? = null,
+    val star: EveStar? = null,
+)
 
 /** For previews, which have no activity to create the real settings. */
 @Composable
@@ -264,3 +357,4 @@ fun MainScreenSignedOutPreview() {
         MainScreen(account = null)
     }
 }
+

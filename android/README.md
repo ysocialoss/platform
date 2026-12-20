@@ -41,14 +41,18 @@ Build and install a debug build on a connected device:
 ./gradlew :app:installDebug
 ```
 
-Debug builds use `http://localhost:3100`. To reach the API running on your computer from a USB or wireless adb device, forward the port:
+Debug and release builds use the production API at `https://ysocial.cc`. To use the API running on your computer instead, add it to `local.properties`:
+
+```properties
+ysocial.apiUrl=http://localhost:3100
+```
+
+Then forward the ports from a USB or wireless adb device:
 
 ```sh
 adb reverse tcp:3100 tcp:3100
 adb reverse tcp:3000 tcp:3100   # APP_ORIGIN, used by the sign-in redirect
 ```
-
-To use another API, set `ysocial.apiUrl=` in `local.properties`.
 
 
 ## Installation

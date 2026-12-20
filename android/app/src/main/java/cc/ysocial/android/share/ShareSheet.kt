@@ -1,5 +1,7 @@
 package cc.ysocial.android.share
 
+import cc.ysocial.android.ui.components.AppTextField
+import cc.ysocial.android.ui.theme.Corners
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
@@ -19,16 +21,14 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import cc.ysocial.android.ui.components.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -272,7 +272,7 @@ fun ShareSheet(
                             onClick = { toggle(recipient) },
                         ) {
                             when (recipient) {
-                                is Recipient.Person -> UserAvatar(recipient.user.avatarUrl, Modifier.size(48.dp), CircleShape)
+                                is Recipient.Person -> UserAvatar(recipient.user.avatarUrl, Modifier.size(48.dp), CircleShape, name = recipient.user.displayName.ifBlank { recipient.user.handle })
                                 is Recipient.Group -> GroupAvatar(
                                     recipient.chat.members.filter { it.id != device?.userId }.map { it.avatarUrl },
                                     Modifier.size(48.dp).clip(CircleShape),
@@ -316,13 +316,12 @@ fun ShareSheet(
             }
             error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             if (recent != null) {
-                OutlinedTextField(
+                AppTextField(
                     value = note,
                     onValueChange = { note = it.take(DmSession.SHARE_NOTE_MAX) },
                     placeholder = { Text(stringResource(R.string.share_note)) },
                     enabled = !sending,
                     maxLines = 3,
-                    shape = RoundedCornerShape(12.dp),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth(),
                 )

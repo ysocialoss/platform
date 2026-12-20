@@ -1,5 +1,25 @@
 package cc.ysocial.android.dm
 
+import cc.ysocial.android.navigation.LocalMessagesTop
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.lazy.rememberLazyListState
+import java.time.format.FormatStyle
+import java.time.format.DateTimeFormatter
+import java.time.ZoneId
+import java.time.LocalDate
+import java.time.Instant
+import cc.ysocial.shared.dm.DmSession
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import cc.ysocial.android.ui.components.Bone
+import cc.ysocial.android.ui.components.Skeleton
+import cc.ysocial.android.ui.components.JellyCount
+import cc.ysocial.android.ui.components.JellyRadio
+import androidx.annotation.DrawableRes
+import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,17 +40,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import cc.ysocial.android.ui.components.AlertDialog
+import cc.ysocial.android.ui.components.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,6 +99,18 @@ import androidx.compose.ui.res.pluralStringResource
 import android.content.Context
 import androidx.compose.ui.platform.LocalContext
 
+@Composable
+private fun HeaderAction(@DrawableRes icon: Int, label: String, muted: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(40.dp)) {
+        Icon(
+            painterResource(icon),
+            label,
+            Modifier.size(16.dp),
+            tint = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
 /** Why the Messages tab can't show conversations, if it can't. */
 enum class MessagesAccess { SignedOut, Waitlisted, Allowed }
 
@@ -94,27 +126,27 @@ fun MessagesScreen(
     val ready = controller.ready
     Column(modifier = modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth().height(56.dp).padding(start = 20.dp, end = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = 16.dp, bottom = 12.dp).heightIn(min = 40.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = stringResource(R.string.messages_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
             )
             if (access == MessagesAccess.Allowed && ready != null) {
+                HeaderAction(LucideR.drawable.lucide_ic_settings, stringResource(R.string.dm_settings_title), muted = true, onClick = controller::openSettings)
                 if (controller.canReadAll) {
-                    IconButton(onClick = controller::readAll, enabled = !controller.busy) {
-                        Icon(painterResource(LucideR.drawable.lucide_ic_check_check), stringResource(R.string.dm_read_all))
-                    }
+                    HeaderAction(
+                        LucideR.drawable.lucide_ic_check_check,
+                        stringResource(R.string.dm_read_all),
+                        muted = true,
+                        enabled = !controller.busy,
+                        onClick = controller::readAll,
+                    )
                 }
-                IconButton(onClick = controller::openSettings) {
-                    Icon(painterResource(LucideR.drawable.lucide_ic_settings), stringResource(R.string.dm_settings_title))
-                }
-                IconButton(onClick = { composing = true }) {
-                    Icon(painterResource(LucideR.drawable.lucide_ic_square_pen), stringResource(R.string.new_message))
-                }
+                HeaderAction(LucideR.drawable.lucide_ic_plus, stringResource(R.string.new_message), onClick = { composing = true })
             }
         }
         when {
@@ -129,9 +161,7 @@ fun MessagesScreen(
                 body = stringResource(R.string.messages_waitlist),
             )
             else -> when (val state = controller.state) {
-                DmState.Off, DmState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
+                DmState.Off, DmState.Loading -> InboxSkeleton()
                 is DmState.Failed -> Notice(icon = LucideR.drawable.lucide_ic_circle_alert, body = state.message) {
                     OutlinedButton(onClick = { controller.refresh() }) { Text(stringResource(R.string.retry)) }
                 }
@@ -237,22 +267,31 @@ private fun ConversationList(controller: DmController, ready: DeviceState.Ready,
     var filter by rememberSaveable { mutableStateOf(ChatFilter.All) }
     var held by remember { mutableStateOf<String?>(null) }
     val shown = controller.conversations.filter { it.shownIn(filter, selfId) }
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        ChatFilter.entries.forEach { entry ->
-            val count = when (entry) {
-                ChatFilter.All -> 0
-                ChatFilter.Requests -> controller.conversations.count { it.isRequestFor(selfId) }
-                ChatFilter.Unread -> controller.conversations.count { it.isUnreadFor(selfId) }
-            }
-            FilterPill(stringResource(entry.label), count, selected = entry == filter) { filter = entry }
+    val listState = rememberLazyListState()
+    val toTop = LocalMessagesTop.current
+    LaunchedEffect(toTop) { if (toTop > 0) listState.animateScrollToItem(0) }
+    JellyRadio(
+        items = ChatFilter.entries,
+        selected = filter,
+        onSelect = { filter = it },
+        modifier = Modifier.padding(start = 2.dp, bottom = 6.dp),
+    ) { entry, on ->
+        val count = when (entry) {
+            ChatFilter.All -> 0
+            ChatFilter.Requests -> controller.conversations.count { it.isRequestFor(selfId) }
+            ChatFilter.Unread -> controller.conversations.count { it.isUnreadFor(selfId) }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(entry.label))
+            if (count > 0) JellyCount(count, on)
         }
     }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 4.dp, bottom = LocalFloatingNavPadding.current),
+        contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 8.dp, bottom = LocalFloatingNavPadding.current),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         items(ready.requests, key = { "request:" + it.device.id }) { request ->
             DeviceRequestCard(request, onApprove = { approving = request })
@@ -268,30 +307,38 @@ private fun ConversationList(controller: DmController, ready: DeviceState.Ready,
             }
         }
         if (!controller.conversationsLoaded) {
-            item(key = "loading") {
-                Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-            }
+            items(5, key = { "skeleton$it" }, contentType = { "skeleton" }) { ConversationSkeleton(it) }
         } else if (shown.isEmpty() && controller.listError == null) {
             item(key = "empty") {
-                Text(
-                    text = stringResource(filter.empty),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().clickable(enabled = filter == ChatFilter.All, onClick = onCompose).padding(32.dp),
-                )
+                Column(
+                    Modifier.fillMaxWidth().clip(Corners.lg).clickable(enabled = filter == ChatFilter.All, onClick = onCompose).padding(horizontal = 16.dp, vertical = 40.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        painterResource(LucideR.drawable.lucide_ic_mail),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Text(
+                        text = stringResource(filter.empty),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
-        items(shown, key = { it.id }) { conversation ->
+        items(shown, key = { it.id }, contentType = { "conversation" }) { conversation ->
             ConversationRow(
                 conversation = conversation,
                 selfId = selfId,
                 typing = controller.typing[conversation.id].orEmpty().isNotEmpty(),
                 onClick = { controller.open(conversation.id) },
                 onHold = { held = conversation.id },
+                modifier = Modifier.animateItem(),
             )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
         }
     }
     controller.conversations.find { it.id == held }?.let { ConversationActions(it, selfId, controller) { held = null } }
@@ -327,39 +374,6 @@ private fun DeviceRequestCard(request: ApprovalRequest, onApprove: () -> Unit) {
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onApprove) { Text(stringResource(R.string.approve)) }
-        }
-    }
-}
-
-@Composable
-private fun FilterPill(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val content = if (selected) colors.surface else colors.onSurfaceVariant
-    Row(
-        Modifier
-            .clip(CircleShape)
-            .background(if (selected) colors.onSurface else colors.surfaceVariant.copy(alpha = 0.6f))
-            .selectable(selected, role = Role.Tab, onClick = onClick)
-            .heightIn(min = 34.dp)
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = content)
-        if (count > 0) {
-            Box(
-                Modifier
-                    .background(if (selected) content.copy(alpha = 0.2f) else colors.primary, CircleShape)
-                    .defaultMinSize(minWidth = 18.dp, minHeight = 18.dp)
-                    .padding(horizontal = 5.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    if (count > 99) "99+" else "$count",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (selected) content else colors.onPrimary,
-                )
-            }
         }
     }
 }
@@ -434,72 +448,163 @@ private fun ConversationRow(
     typing: Boolean,
     onClick: () -> Unit,
     onHold: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val colors = MaterialTheme.colorScheme
+    val haptics = LocalHapticFeedback.current
     val title = conversationTitle(conversation, selfId)
     val inCall = LocalCalls.current?.of(conversation.id)?.participants?.size ?: 0
-    val subtitle = when {
-        inCall > 0 -> pluralStringResource(R.plurals.call_people, inCall, inCall)
+    val unread = conversation.unread
+    val asked = conversation.inviteStatus == InviteStatus.Pending && conversation.invitedBy == selfId
+    val blocked = conversation.isBlockedBy(selfId)
+    val preview = when {
         typing -> stringResource(R.string.typing)
-        conversation.isBlockedBy(selfId) -> stringResource(R.string.dm_blocked)
+        blocked -> stringResource(R.string.dm_blocked)
         conversation.isRequestFor(selfId) -> stringResource(if (conversation.isGroup) R.string.dm_group_invite else R.string.message_request)
-        conversation.inviteStatus == InviteStatus.Pending -> stringResource(R.string.request_sent)
+        asked -> stringResource(R.string.dm_request_progress, conversation.requestSent, DmSession.REQUEST_LIMIT)
         conversation.inviteStatus == InviteStatus.Declined -> stringResource(R.string.dm_request_declined)
-        else -> conversation.lastMessageAtMillis?.let { timeAgo(it) } ?: ""
+        conversation.isGroup -> pluralStringResource(R.plurals.dm_people, conversation.members.size, conversation.members.size)
+        else -> conversation.peer?.handle?.let { "@$it" }.orEmpty()
     }
     Row(
-        modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onHold).padding(horizontal = 20.dp, vertical = 12.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(Corners.lg)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onHold()
+                },
+            )
+            .padding(start = 10.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (conversation.isGroup) {
-            GroupAvatar(conversation.members.filter { it.id != selfId }.map { it.avatarUrl }, Modifier.size(44.dp))
+            GroupAvatar(conversation.members.filter { it.id != selfId }.map { it.avatarUrl }, Modifier.size(40.dp))
         } else {
-            StatusAvatar(conversation.peer?.avatarUrl, conversation.peer?.id, 44.dp)
+            StatusAvatar(conversation.peer?.avatarUrl, conversation.peer?.id, 40.dp)
         }
-        Spacer(Modifier.size(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            PaintedName(
-                title,
-                conversation.peer?.paint?.definition.takeIf { !conversation.isGroup },
-                star = conversation.peer?.eveStar.takeIf { !conversation.isGroup },
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (conversation.unread > 0) FontWeight.Bold else FontWeight.SemiBold,
-                maxLines = 1,
-            )
-            if (subtitle.isNotEmpty()) {
-                Text(
-                    text = subtitle,
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PaintedName(
+                    title,
+                    conversation.peer?.paint?.definition.takeIf { !conversation.isGroup },
+                    star = conversation.peer?.eveStar.takeIf { !conversation.isGroup },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (inCall > 0) CallGreen else if (typing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = if (unread > 0) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
+                if (conversation.muted) {
+                    Icon(
+                        painterResource(LucideR.drawable.lucide_ic_bell_off),
+                        stringResource(R.string.dm_muted),
+                        Modifier.padding(start = 6.dp).size(12.dp),
+                        tint = colors.onSurfaceVariant,
+                    )
+                }
             }
-        }
-        if (conversation.muted) {
-            Icon(
-                painterResource(LucideR.drawable.lucide_ic_bell_off),
-                stringResource(R.string.dm_muted),
-                Modifier.padding(horizontal = 8.dp).size(16.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (conversation.unread > 0) {
-            val label = stringResource(R.string.unread_count, conversation.unread)
-            Box(
-                modifier = Modifier
-                    .widthIn(min = 22.dp)
-                    .height(22.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary)
-                    .padding(horizontal = 6.dp),
-                contentAlignment = Alignment.Center,
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (blocked) {
+                    Icon(painterResource(LucideR.drawable.lucide_ic_ban), null, Modifier.padding(end = 4.dp).size(12.dp), tint = colors.onSurfaceVariant)
+                }
                 Text(
-                    text = conversation.unread.coerceAtMost(99).toString(),
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.semanticsLabel(label),
+                    text = preview,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontStyle = if (typing) FontStyle.Italic else FontStyle.Normal,
+                    color = if (unread > 0 || typing) colors.onSurface else colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+        Spacer(Modifier.width(8.dp))
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            conversation.lastMessageAtMillis?.let {
+                Text(shortTime(it), fontSize = 10.5.sp, color = colors.onSurfaceVariant, maxLines = 1)
+            }
+            if (inCall > 0) {
+                Box(
+                    Modifier.size(20.dp).clip(CircleShape).background(colors.surfaceVariant),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painterResource(LucideR.drawable.lucide_ic_volume_2),
+                        pluralStringResource(R.plurals.call_people, inCall, inCall),
+                        Modifier.size(12.dp),
+                        tint = CallGreen,
+                    )
+                }
+            } else if (unread > 0) {
+                val label = stringResource(R.string.unread_count, unread)
+                Box(
+                    modifier = Modifier
+                        .widthIn(min = 20.dp)
+                        .height(20.dp)
+                        .clip(CircleShape)
+                        .background(colors.primary)
+                        .padding(horizontal = 6.dp)
+                        .semanticsLabel(label),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (unread > 99) "99+" else unread.toString(),
+                        color = colors.onPrimary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val TimeOfDay = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+private val Weekday = DateTimeFormatter.ofPattern("EEE")
+private val MonthDay = DateTimeFormatter.ofPattern("MMM d")
+
+private fun shortTime(millis: Long): String {
+    val zone = ZoneId.systemDefault()
+    val at = Instant.ofEpochMilli(millis).atZone(zone)
+    val today = LocalDate.now(zone)
+    return when {
+        at.toLocalDate() == today -> TimeOfDay.format(at)
+        System.currentTimeMillis() - millis < 6 * 86_400_000L -> Weekday.format(at)
+        else -> MonthDay.format(at)
+    }
+}
+
+@Composable
+private fun ConversationSkeleton(index: Int) {
+    val names = listOf(96.dp, 128.dp, 80.dp, 112.dp, 104.dp)
+    Skeleton(Modifier.fillMaxWidth().padding(start = 10.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Bone(40.dp, 40.dp, shape = RoundedCornerShape(30))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Bone(names[index % names.size], 14.dp)
+                Bone(64.dp, 12.dp)
+            }
+            Bone(28.dp, 10.dp, modifier = Modifier.align(Alignment.Top))
+        }
+    }
+}
+
+@Composable
+private fun InboxSkeleton() {
+    Column(Modifier.fillMaxSize()) {
+        Skeleton(Modifier.padding(start = 16.dp, top = 5.dp, bottom = 11.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Bone(40.dp, 28.dp, shape = CircleShape)
+                Bone(76.dp, 28.dp, shape = CircleShape)
+                Bone(64.dp, 28.dp, shape = CircleShape)
+            }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            repeat(6) { ConversationSkeleton(it) }
         }
     }
 }
@@ -545,7 +650,7 @@ internal fun Notice(
                 style = MaterialTheme.typography.headlineSmall,
                 fontFamily = FontFamily.Monospace,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(Corners.xl)
                     .background(MaterialTheme.colorScheme.surfaceVariant)
                     .padding(horizontal = 16.dp, vertical = 10.dp),
             )

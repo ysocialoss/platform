@@ -320,7 +320,7 @@ class VoiceChatController(
             // Nothing is heard before it's subscribed to: shared screens only are when someone looks.
             next.connect(ticket.url, ticket.token, ConnectOptions(autoSubscribe = false))
             subscribe(next)
-            change { it.copy(status = VoiceChatStatus.Live) }
+            change { it.copy(status = VoiceChatStatus.Live, liveSince = it.liveSince ?: System.currentTimeMillis()) }
             onLive()
             if (session?.watching != null) sendWatching()
             if (first) AppSounds.play(context, R.raw.call_join, AppSounds.Call)

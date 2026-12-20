@@ -1,8 +1,9 @@
 package cc.ysocial.android.post
 
-import androidx.activity.compose.BackHandler
+import cc.ysocial.android.ui.components.SkeletonPost
+import cc.ysocial.android.ui.components.predictiveBack
+import cc.ysocial.android.ui.components.PullToRefresh
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,16 +18,14 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -54,7 +53,6 @@ import com.composables.icons.lucide.R as LucideR
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TopicScreen(topic: String, feed: FeedApi, onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
     val menu = LocalPostMenu.current
     var loaded by remember { mutableStateOf<List<Post>>(emptyList()) }
     var nextCursor by remember { mutableStateOf<String?>(null) }
@@ -105,14 +103,14 @@ fun TopicScreen(topic: String, feed: FeedApi, onBack: () -> Unit) {
         if (nearEnd && request == null) nextCursor?.let { request = it }
     }
 
-    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.predictiveBack(onBack = onBack).fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
                     Icon(painterResource(LucideR.drawable.lucide_ic_arrow_left), stringResource(R.string.back))
                 }
             }
-            PullToRefreshBox(
+            PullToRefresh(
                 isRefreshing = refreshing,
                 onRefresh = {
                     refreshing = true
@@ -160,9 +158,7 @@ fun TopicScreen(topic: String, feed: FeedApi, onBack: () -> Unit) {
                                 OutlinedButton(onClick = { attempt++ }) { Text(stringResource(R.string.try_again)) }
                             }
                         }
-                        loading && !refreshing -> item(key = "loading") {
-                            Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                        }
+                        loading && !refreshing -> items(if (posts.isEmpty()) 5 else 1, key = { "loading-$it" }) { SkeletonPost() }
                         posts.isEmpty() && nextCursor == null && !refreshing -> item(key = "empty") {
                             Text(
                                 stringResource(R.string.topic_empty),

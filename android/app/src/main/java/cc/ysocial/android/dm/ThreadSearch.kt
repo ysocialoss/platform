@@ -1,5 +1,7 @@
 package cc.ysocial.android.dm
 
+import cc.ysocial.android.ui.components.caretBrush
+import cc.ysocial.android.ui.components.SkeletonRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -20,7 +22,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -142,7 +143,7 @@ internal fun ThreadSearchBar(search: ThreadSearch, group: Boolean, peerName: Str
                     onValueChange = { search.query = it.take(200) },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    cursorBrush = caretBrush(),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 )
@@ -193,16 +194,21 @@ private fun Filter(label: String, selected: Boolean, onChange: (Boolean) -> Unit
 
 /** What the search found, over the messages. */
 @Composable
-internal fun ThreadSearchResults(search: ThreadSearch, context: ConversationContext, selfId: String, onPick: (String) -> Unit) {
+internal fun ThreadSearchResults(search: ThreadSearch, context: ConversationContext, selfId: String, media: MessageMedia, onPick: (String) -> Unit) {
     val hits = search.hits
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        if (hits.isEmpty() && search.loading && search.error == null) {
+            Column(Modifier.padding(vertical = 8.dp)) {
+                repeat(4) { SkeletonRow(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), avatar = 36.dp) }
+            }
+            return@Box
+        }
         if (hits.isEmpty()) {
             Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
                 val error = search.error
                 when {
                     error != null -> Text(error, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.error)
-                    search.loading -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     else -> Text(stringResource(R.string.dm_search_empty), textAlign = TextAlign.Center, color = muted)
                 }
             }
@@ -214,7 +220,7 @@ internal fun ThreadSearchResults(search: ThreadSearch, context: ConversationCont
                 Row(
                     Modifier.fillMaxWidth().clickable { onPick(hit.message.id) }.padding(horizontal = 16.dp, vertical = 10.dp),
                 ) {
-                    UserAvatar(sender?.avatarUrl, Modifier.size(36.dp))
+                    UserAvatar(sender?.avatarUrl, Modifier.size(36.dp), name = sender?.let { it.displayName.ifBlank { it.handle } })
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -229,13 +235,22 @@ internal fun ThreadSearchResults(search: ThreadSearch, context: ConversationCont
                             )
                             Text(messageTime(hit.message.createdAtMillis), style = MaterialTheme.typography.labelSmall, color = muted)
                         }
-                        Text(
-                            snippet(hit),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = muted,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        val payload = hit.message.payload
+                        val attached = payload != null && (payload.file != null || payload.gif != null || payload.voice != null)
+                        if (!attached || payload.text.isNotBlank()) {
+                            Text(
+                                snippet(hit),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = muted,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (attached) {
+                            Box(Modifier.padding(top = 6.dp)) {
+                                MessageAttachments(hit.message, payload.copy(poll = null), hit.message.senderId == selfId, media, selfId)
+                            }
+                        }
                     }
                 }
             }

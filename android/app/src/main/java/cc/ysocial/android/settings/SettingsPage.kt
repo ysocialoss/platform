@@ -1,5 +1,20 @@
 package cc.ysocial.android.settings
 
+import kotlinx.coroutines.launch
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.rememberTooltipState
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.RichTooltip
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Box
+import cc.ysocial.android.ui.components.SkeletonSettings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -30,13 +45,11 @@ import androidx.compose.ui.unit.dp
 import cc.ysocial.android.R
 import com.composables.icons.lucide.R as LucideR
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedButton
+import cc.ysocial.android.ui.components.AlertDialog
+import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Switch
-import androidx.compose.material3.TextButton
+import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -74,20 +87,78 @@ internal fun SettingsPage(
 }
 
 @Composable
-internal fun SettingsGroupTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
-    )
+internal fun SettingsGroupTitle(text: String, help: String? = null) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 2.dp).heightIn(min = 32.dp),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        if (help != null) SettingsHelp(title = text, text = help)
+    }
 }
+
+@Composable
+private fun HelpHeadline(title: String, help: String?) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(text = title, modifier = Modifier.weight(1f, fill = false))
+        if (help != null) SettingsHelp(title = title, text = help)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SettingsHelp(title: String, text: String) {
+    val state = rememberTooltipState(isPersistent = true)
+    val scope = rememberCoroutineScope()
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberRichTooltipPositionProvider(),
+        tooltip = {
+            RichTooltip(
+                title = { Text(title) },
+                colors = TooltipDefaults.richTooltipColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+            ) { Text(text) }
+        },
+        state = state,
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .clickable(role = Role.Button) { scope.launch { state.show() } }
+                .semantics { contentDescription = text },
+        ) {
+            Icon(
+                painter = painterResource(LucideR.drawable.lucide_ic_circle_question_mark),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                modifier = Modifier.size(17.dp),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun settingsSwitchColors() = SwitchDefaults.colors(
+    checkedThumbColor = MaterialTheme.colorScheme.surface,
+    checkedTrackColor = MaterialTheme.colorScheme.onSurface,
+    checkedBorderColor = MaterialTheme.colorScheme.onSurface,
+    checkedIconColor = MaterialTheme.colorScheme.onSurface,
+)
 
 @Composable
 internal fun SettingsRow(title: String, icon: Painter, onClick: () -> Unit, description: String? = null) {
     ListItem(
-        headlineContent = { Text(text = title) },
-        supportingContent = description?.let { { Text(text = it) } },
+        headlineContent = { HelpHeadline(title, description) },
         leadingContent = { Icon(painter = icon, contentDescription = null) },
         trailingContent = {
             Icon(
@@ -97,8 +168,8 @@ internal fun SettingsRow(title: String, icon: Painter, onClick: () -> Unit, desc
         },
         colors = ListItemDefaults.colors(
             containerColor = MaterialTheme.colorScheme.background,
-            leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            trailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            leadingIconColor = MaterialTheme.colorScheme.onSurface,
+            trailingIconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
         ),
         modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
     )
@@ -115,10 +186,9 @@ internal fun SettingsSwitch(
     icon: (@Composable () -> Unit)? = null,
 ) {
     ListItem(
-        headlineContent = { Text(text = title) },
-        supportingContent = description?.let { { Text(text = it) } },
+        headlineContent = { HelpHeadline(title, description) },
         leadingContent = icon,
-        trailingContent = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
+        trailingContent = { Switch(checked = checked, onCheckedChange = null, enabled = enabled, colors = settingsSwitchColors()) },
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
         modifier = Modifier
             .alpha(if (enabled) 1f else 0.6f)
@@ -131,8 +201,8 @@ internal fun SettingsSwitch(
 internal fun SettingsNote(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
         modifier = modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
     )
 }
@@ -148,7 +218,7 @@ internal fun SettingsError(message: String, onRetry: (() -> Unit)? = null) {
 
 @Composable
 internal fun SettingsLoading() {
-    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    SkeletonSettings()
 }
 
 /** Asks before something that can't be undone, or not easily. */

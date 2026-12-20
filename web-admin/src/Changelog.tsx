@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Callout, Card, Classes, Dialog, DialogBody, DialogFooter, FormGroup, H1, H3, HTMLSelect, HTMLTable, InputGroup, NonIdealState, Tag, TextArea } from '@blueprintjs/core'
+import { Button, Callout, Card, Checkbox, Classes, Dialog, DialogBody, DialogFooter, FormGroup, H1, H3, HTMLSelect, HTMLTable, InputGroup, NonIdealState, Tag, TextArea } from '@blueprintjs/core'
 import { z } from 'zod'
 import { AdminAccessError, AdminRoleRequiredError, adminRequest } from './adminApi'
 import { LoadingRows } from './LoadingState'
@@ -78,7 +78,7 @@ export default function Changelog({ onAccessLost }: { onAccessLost: () => void }
     <section className="overview">
       <header className="overview-heading"><H1>Changelog</H1></header>
       <Callout intent="primary" icon="info-sign">
-        New entries stay unreleased and show as "coming soon" on staging. Promoting an app to production releases them.
+        New entries stay unreleased until you release them. A web or Android release names the build it shipped in, and each build only shows releases up to its own.
       </Callout>
 
       <Card>
@@ -157,9 +157,20 @@ function EntryTable({ entries, onEdit, onRemove, disabled }: {
   )
 }
 
-const defaultTag = () => 'manual-' + new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-')
+const builds = z.object({ web: z.string().nullable(), android: z.string().nullable() })
+const buildApps: Draft['app'][] = ['web', 'android']
+const buildLabel: Partial<Record<Draft['app'], { label: string, help: string }>> = {
+  web: { label: 'Web build', help: 'The build id from /version.json. Builds from this one on show the release.' },
+  android: { label: 'Version code', help: 'Android builds with this version code and newer show the release.' },
+}
+const stamp = () => 'manual-' + new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-')
+const defaultTag = (app: Draft['app'], build: string) => {
+  if (!build.trim()) return stamp()
+  if (app === 'android') return '0.1.' + build.trim()
+  if (app === 'web') return 'web-' + build.trim()
+  return stamp()
+}
 
-// Same call promote makes, for releasing by hand (hotfixes, or entries that missed a deploy).
 function ReleaseDialog({ unreleased, onClose, onReleased, onAccessLost }: {
   unreleased: Entry[]
   onClose: () => void
@@ -168,16 +179,50 @@ function ReleaseDialog({ unreleased, onClose, onReleased, onAccessLost }: {
 }) {
   const pending = apps.filter(app => unreleased.some(item => item.app === app))
   const [app, setApp] = useState<Draft['app']>(pending[0] ?? 'web')
-  const [tag, setTag] = useState(defaultTag)
+  const [live, setLive] = useState<z.infer<typeof builds> | null>(null)
+  const [buildInput, setBuildInput] = useState<string | null>(null)
+  const [tagInput, setTagInput] = useState<string | null>(null)
+  const [skipped, setSkipped] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const shipping = unreleased.filter(item => item.app === app)
+  const needsBuild = buildApps.includes(app)
+  const candidates = unreleased.filter(item => item.app === app)
+  const shipping = candidates.filter(item => !skipped.has(item.id))
+  const liveBuild = app === 'web' ? live?.web : app === 'android' ? live?.android : null
+  const build = buildInput ?? liveBuild ?? ''
+  const tag = tagInput ?? defaultTag(app, needsBuild ? build : '')
+
+  useEffect(() => {
+    const controller = new AbortController()
+    adminRequest('/api/admin/changelog/builds', controller.signal)
+      .then(value => { if (!controller.signal.aborted) setLive(builds.parse(value)) })
+      .catch(() => { if (!controller.signal.aborted) setLive({ web: null, android: null }) })
+    return () => controller.abort()
+  }, [])
+
+  const pick = (next: Draft['app']) => {
+    setApp(next)
+    setBuildInput(null)
+    setSkipped(new Set())
+  }
+
+  const toggle = (id: string) => setSkipped(current => {
+    const next = new Set(current)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    return next
+  })
 
   async function release() {
     setBusy(true)
     setError('')
     try {
-      await send('/api/admin/changelog/releases', 'POST', { app, tag: tag.trim() })
+      await send('/api/admin/changelog/releases', 'POST', {
+        app,
+        tag: tag.trim(),
+        build: needsBuild ? build.trim() : undefined,
+        entryIds: shipping.map(item => item.id),
+      })
       onReleased()
     } catch (cause) {
       if (cause instanceof AdminAccessError) onAccessLost()
@@ -190,20 +235,26 @@ function ReleaseDialog({ unreleased, onClose, onReleased, onAccessLost }: {
   return (
     <Dialog isOpen title="Release changelog entries" icon="send-to" onClose={busy ? undefined : onClose}>
       <DialogBody>
-        <p>Publishes every unreleased entry for the app below. Normally promote does this when the app goes to production.</p>
+        <p>Publishes the checked entries for the app below.</p>
         <FormGroup label="App" inline>
-          <HTMLSelect value={app} options={pending} onChange={event => setApp(event.currentTarget.value as Draft['app'])} />
+          <HTMLSelect value={app} options={pending} onChange={event => pick(event.currentTarget.value as Draft['app'])} />
         </FormGroup>
-        <FormGroup label="Release tag" labelFor="release-tag" helperText="Usually the image tag that is live, e.g. release-20261125-1030.">
-          <InputGroup id="release-tag" maxLength={128} value={tag} onChange={event => setTag(event.currentTarget.value)} />
+        {needsBuild && <FormGroup label={buildLabel[app]?.label} labelFor="release-build" helperText={buildLabel[app]?.help}>
+          <InputGroup id="release-build" maxLength={32} value={build} placeholder={live ? undefined : 'Loading the live build…'}
+            onChange={event => setBuildInput(event.currentTarget.value)} />
+        </FormGroup>}
+        <FormGroup label="Release tag" labelFor="release-tag">
+          <InputGroup id="release-tag" maxLength={128} value={tag}
+            onChange={event => setTagInput(event.currentTarget.value)} />
         </FormGroup>
-        <p className={Classes.TEXT_MUTED}>{shipping.length} {shipping.length === 1 ? 'entry' : 'entries'} will be released:</p>
-        <ul>{shipping.map(item => <li key={item.id}>{item.category}: {item.title}</li>)}</ul>
+        <p className={Classes.TEXT_MUTED}>{shipping.length} of {candidates.length} {candidates.length === 1 ? 'entry' : 'entries'} will be released:</p>
+        {candidates.map(item => <Checkbox key={item.id} checked={!skipped.has(item.id)} disabled={busy}
+          label={`${item.category}: ${item.title}`} onChange={() => toggle(item.id)} />)}
         {error && <p role="alert" className={Classes.INTENT_DANGER}>{error}</p>}
       </DialogBody>
       <DialogFooter actions={<>
         <Button disabled={busy} onClick={onClose}>Cancel</Button>
-        <Button intent="primary" loading={busy} disabled={!tag.trim() || shipping.length === 0} onClick={release}>Release</Button>
+        <Button intent="primary" loading={busy} disabled={!tag.trim() || shipping.length === 0 || (needsBuild && !build.trim())} onClick={release}>Release</Button>
       </>} />
     </Dialog>
   )

@@ -1,37 +1,32 @@
 package cc.ysocial.android.settings
 
+import cc.ysocial.android.ui.components.AppTextField
 import android.content.Intent
 import androidx.compose.ui.text.style.TextOverflow
 import android.content.ClipboardManager
 import android.content.ClipData
 import android.widget.Toast
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import cc.ysocial.android.ui.components.AlertDialog
+import cc.ysocial.android.ui.components.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
@@ -42,7 +37,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -54,22 +48,16 @@ import androidx.compose.ui.unit.dp
 import cc.ysocial.android.account.AccountApis
 import cc.ysocial.android.BuildConfig
 import cc.ysocial.android.navigation.SignedInAccount
-import cc.ysocial.android.profile.ProfileBanner
 import cc.ysocial.android.R
-import cc.ysocial.android.ui.components.PaintedName
-import cc.ysocial.android.ui.components.UserAvatar
 import cc.ysocial.android.ui.errorMessage
 import cc.ysocial.shared.api.Invite
 import cc.ysocial.shared.api.InviteList
 import cc.ysocial.shared.api.InvitesApi
-import cc.ysocial.shared.contract.Profile
-import cc.ysocial.shared.contract.ProfileCard
 import cc.ysocial.shared.network.ApiError
 import com.composables.icons.lucide.R as LucideR
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 /** The web's Account section: the profile, invites, and deleting the account. [approved] accounts can invite. */
@@ -77,14 +65,11 @@ import kotlinx.coroutines.launch
 internal fun AccountSettings(
     apis: AccountApis,
     account: SignedInAccount,
-    profile: Profile?,
     approved: Boolean,
-    onEditProfile: () -> Unit,
     onDeleted: () -> Unit,
 ) {
     val context = LocalContext.current
     var deleting by rememberSaveable { mutableStateOf(false) }
-    ProfileCard(account, profile, onEditProfile)
     if (approved) InviteSettings(apis.invites)
     SettingsGroupTitle(stringResource(R.string.account_danger))
     SettingsNote(stringResource(R.string.account_delete_body))
@@ -111,57 +96,6 @@ internal fun AccountSettings(
     }
 }
 
-@Composable
-private fun ProfileCard(account: SignedInAccount, profile: Profile?, onEdit: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .border(1.dp, colors.outlineVariant, RoundedCornerShape(16.dp))
-            .padding(12.dp),
-    ) {
-        Box(Modifier.padding(bottom = 36.dp)) {
-            ProfileBanner(modifier = Modifier.fillMaxWidth(), url = profile?.bannerUrl, crop = profile?.bannerCrop)
-            Box(
-                Modifier
-                    .align(Alignment.BottomStart)
-                    .offset(x = 12.dp, y = 36.dp)
-                    .size(72.dp)
-                    .background(colors.background, RoundedCornerShape(30))
-                    .padding(4.dp),
-            ) { UserAvatar(url = profile?.avatarUrl ?: account.avatarUrl, modifier = Modifier.fillMaxSize(), hat = true) }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-            Column(Modifier.weight(1f)) {
-                PaintedName(
-                    (profile?.displayName ?: account.displayName).ifBlank { account.handle },
-                    profile?.paint?.definition,
-                    star = profile?.eveStar,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                )
-                Text(
-                    listOf("@${account.handle}", profile?.pronouns ?: account.pronouns).filter { it.isNotBlank() }.joinToString(" · "),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant,
-                )
-            }
-            Button(onClick = onEdit) { Text(stringResource(R.string.edit_profile)) }
-        }
-        if (profile != null) {
-            Text(
-                profile.bio.ifBlank { stringResource(R.string.account_no_bio) },
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (profile.bio.isBlank()) colors.onSurfaceVariant else colors.onSurface,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
-    }
-}
-
 /** Deleting needs the handle typed out, as on the web. */
 @Composable
 private fun DeleteAccountDialog(handle: String, delete: suspend () -> Unit, onDeleted: () -> Unit, onDismiss: () -> Unit) {
@@ -176,7 +110,7 @@ private fun DeleteAccountDialog(handle: String, delete: suspend () -> Unit, onDe
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.account_delete_body))
-                OutlinedTextField(
+                AppTextField(
                     value = typed,
                     onValueChange = { typed = it.trim() },
                     enabled = !busy,
@@ -248,8 +182,7 @@ private fun InviteSettings(api: InvitesApi) {
         }
     }
 
-    SettingsGroupTitle(stringResource(R.string.invites))
-    SettingsNote(stringResource(R.string.invites_body))
+    SettingsGroupTitle(stringResource(R.string.invites), help = stringResource(R.string.invites_body))
     val loaded = list
     val failure = loadError
     when {

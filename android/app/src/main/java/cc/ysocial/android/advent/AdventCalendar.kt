@@ -1,5 +1,7 @@
 package cc.ysocial.android.advent
 
+import cc.ysocial.android.ui.components.SlidingPage
+import cc.ysocial.android.ui.theme.Corners
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -11,9 +13,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,10 +37,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import cc.ysocial.android.ui.components.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -120,7 +120,7 @@ private val GrowEasing = CubicBezierEasing(0.34f, 1.25f, 0.64f, 1f)
 @Composable
 fun AdventCalendarOverlay(advent: AdventController, viewer: SessionUser?, onStarEarned: () -> Unit) {
     val visible = advent.calendarOpen && advent.available && viewer != null
-    AnimatedVisibility(visible = visible, enter = slideInHorizontally { it }, exit = slideOutHorizontally { it }) {
+    SlidingPage(visible = visible) {
         BackHandler(onBack = advent::closeCalendar)
         if (viewer != null) AdventCalendar(advent, viewer, onStarEarned)
     }
@@ -290,7 +290,7 @@ private fun Countdown(advent: AdventController, today: AdventDate, now: Long, mo
     val colors = MaterialTheme.colorScheme
     val before = today.month != 12
     Row(
-        modifier.clip(RoundedCornerShape(12.dp)).background(colors.surfaceVariant.copy(alpha = 0.65f)).padding(start = 14.dp, end = 10.dp),
+        modifier.clip(Corners.xl).background(colors.surfaceVariant.copy(alpha = 0.65f)).padding(start = 14.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (!before && today.day >= ADVENT_DOORS) {

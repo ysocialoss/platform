@@ -1,10 +1,9 @@
 package cc.ysocial.android.settings
 
+import cc.ysocial.android.ui.components.SlidingPage
+import cc.ysocial.android.ui.theme.Corners
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -16,13 +15,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -63,7 +61,7 @@ fun NavigationSettingsOverlay(
     onChange: (List<BottomNavTab>?) -> Unit,
     onClose: () -> Unit,
 ) {
-    AnimatedVisibility(visible = visible, enter = slideInHorizontally { it }, exit = slideOutHorizontally { it }) {
+    SlidingPage(visible = visible) {
         BackHandler(onBack = onClose)
         SettingsPage(title = stringResource(R.string.navigation_customize), onBack = onClose) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
@@ -139,7 +137,7 @@ private fun VisibleTabs(tabs: List<BottomNavTab>, onChange: (List<BottomNavTab>?
                     Modifier
                         .zIndex(if (lifted) 1f else 0f)
                         .graphicsLayer { translationY = if (lifted) offset else shift }
-                        .shadow(elevation, RoundedCornerShape(14.dp))
+                        .shadow(elevation, Corners.xl)
                         .semantics {
                             customActions = listOfNotNull(
                                 CustomAccessibilityAction(up) { move(index, index - 1); true }.takeIf { index > 0 },
@@ -191,7 +189,7 @@ private fun TabRow(tab: BottomNavTab, modifier: Modifier = Modifier, muted: Bool
         modifier
             .fillMaxWidth()
             .height(RowHeight)
-            .background(colors.surfaceContainerHighest, RoundedCornerShape(14.dp))
+            .background(colors.surfaceContainerHighest, Corners.xl)
             .padding(end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

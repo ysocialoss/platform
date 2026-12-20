@@ -1,6 +1,8 @@
 package cc.ysocial.android.dm
 
-import androidx.activity.compose.BackHandler
+import cc.ysocial.android.ui.components.predictiveBack
+import cc.ysocial.android.ui.components.ActionMenuSheet
+import cc.ysocial.android.ui.components.ActionMenuItem
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -17,22 +19,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import cc.ysocial.android.ui.components.AlertDialog
+import cc.ysocial.android.ui.components.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -181,7 +181,6 @@ fun ResetIdentitySection(dm: DmController) {
 /** Messages settings: preferences, this account's chat devices, the recovery key, the security code. */
 @Composable
 fun DmSettingsScreen(dm: DmController, ready: DeviceState.Ready, onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
     val saveRecovery = rememberRecoverySaver(dm)
     val preferences = dm.preferences
     var renaming by remember { mutableStateOf<DirectoryDevice?>(null) }
@@ -189,7 +188,7 @@ fun DmSettingsScreen(dm: DmController, ready: DeviceState.Ready, onBack: () -> U
     var menuFor by remember { mutableStateOf<String?>(null) }
     var approving by remember { mutableStateOf<cc.ysocial.shared.dm.ApprovalRequest?>(null) }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(modifier = Modifier.predictiveBack(onBack = onBack).fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(painterResource(LucideR.drawable.lucide_ic_arrow_left), stringResource(R.string.back)) }
@@ -255,17 +254,16 @@ fun DmSettingsScreen(dm: DmController, ready: DeviceState.Ready, onBack: () -> U
                                 IconButton(onClick = { menuFor = device.id }) {
                                     Icon(painterResource(LucideR.drawable.lucide_ic_ellipsis_vertical), stringResource(R.string.dm_device_options))
                                 }
-                                DropdownMenu(expanded = menuFor == device.id, onDismissRequest = { menuFor = null }) {
-                                    DropdownMenuItem(text = { Text(stringResource(R.string.dm_rename)) }, onClick = {
-                                        menuFor = null
-                                        renaming = device
-                                    })
-                                    if (!current) {
-                                        DropdownMenuItem(text = { Text(stringResource(R.string.dm_remove), color = MaterialTheme.colorScheme.error) }, onClick = {
-                                            menuFor = null
-                                            removing = device
-                                        })
-                                    }
+                                if (menuFor == device.id) {
+                                    ActionMenuSheet(
+                                        items = buildList {
+                                            add(ActionMenuItem(stringResource(R.string.dm_rename), LucideR.drawable.lucide_ic_pencil) { renaming = device })
+                                            if (!current) {
+                                                add(ActionMenuItem(stringResource(R.string.dm_remove), LucideR.drawable.lucide_ic_trash_2, destructive = true) { removing = device })
+                                            }
+                                        },
+                                        onDismiss = { menuFor = null },
+                                    )
                                 }
                             }
                         },

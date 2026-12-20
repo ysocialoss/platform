@@ -1,5 +1,6 @@
 package cc.ysocial.android.profile.edit
 
+import cc.ysocial.android.ui.theme.Corners
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
@@ -29,10 +30,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
+import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
@@ -378,9 +379,9 @@ private fun PickArea(text: String, hint: String, modifier: Modifier, onClick: ()
     val colors = MaterialTheme.colorScheme
     Column(
         modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(Corners.xl)
             .background(colors.surfaceVariant.copy(alpha = 0.4f))
-            .border(1.dp, colors.outlineVariant, RoundedCornerShape(12.dp))
+            .border(1.dp, colors.outlineVariant, Corners.xl)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

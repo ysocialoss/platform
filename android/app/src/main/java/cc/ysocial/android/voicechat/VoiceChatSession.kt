@@ -65,6 +65,7 @@ data class VoiceChatSession(
     /** Whose screen the viewer watches. */
     val watching: String? = null,
     val streams: List<VoiceChatStream> = emptyList(),
+    val liveSince: Long? = null,
     /** Why something went wrong, also while the chat goes on. */
     val error: String? = null,
 )

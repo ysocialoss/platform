@@ -1,5 +1,7 @@
 package cc.ysocial.android.activity
 
+import cc.ysocial.android.ui.components.SkeletonRow
+import cc.ysocial.android.ui.components.PullToRefresh
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,15 +22,13 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import cc.ysocial.android.ui.components.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -102,13 +102,17 @@ fun ActivityScreen(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
-            if (signedIn && canMarkRead && controller.items.isNotEmpty()) {
+            if (signedIn && canMarkRead) {
                 TextButton(
                     onClick = controller::markAllRead,
-                    enabled = controller.unreadCount > 0 && !controller.markingAll,
+                    enabled = controller.unreadCount > 0 && controller.items.isNotEmpty() && !controller.markingAll,
                 ) {
                     Icon(painterResource(LucideR.drawable.lucide_ic_check_check), null, Modifier.size(16.dp))
-                    Text(stringResource(R.string.activity_mark_all_read), modifier = Modifier.padding(start = 6.dp))
+                    Text(
+                        stringResource(R.string.activity_mark_all_read),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(start = 6.dp),
+                    )
                 }
             }
         }
@@ -121,7 +125,7 @@ fun ActivityScreen(
         controller.actionError?.let { ErrorText(it, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) }
         val list = rememberLazyListState()
         if (active) MarkVisibleAsRead(controller, list)
-        PullToRefreshBox(
+        PullToRefresh(
             isRefreshing = controller.refreshing,
             onRefresh = { controller.refresh(pulled = true) },
             modifier = Modifier.fillMaxSize(),
@@ -206,10 +210,10 @@ private fun NotificationList(controller: NotificationsController, list: LazyList
         val loadMoreError = controller.loadMoreError
         when {
             controller.items.isEmpty() && controller.error != null -> Unit
-            controller.items.isEmpty() && controller.loading -> item(key = "loading") { Loading() }
+            controller.items.isEmpty() && controller.loading -> items(6, key = { "loading-$it" }) { SkeletonRow(avatar = 40.dp) }
             controller.items.isEmpty() -> item(key = "empty") { NoNotifications() }
             loadMoreError != null -> item(key = "more-error") { ErrorWithRetry(loadMoreError, controller::loadMore) }
-            controller.loadingMore -> item(key = "more") { Loading() }
+            controller.loadingMore -> item(key = "more") { SkeletonRow(avatar = 40.dp) }
         }
     }
 }
@@ -241,7 +245,7 @@ private fun NotificationRow(item: SocialNotification, hideContent: Boolean, onOp
                 }
                 .semantics { contentDescription = viewProfile },
         ) {
-            UserAvatar(item.actor.avatarUrl, Modifier.size(40.dp))
+            UserAvatar(item.actor.avatarUrl, Modifier.size(40.dp), name = item.actor.displayName.ifBlank { item.actor.handle })
             KindBadge(item.kind, Modifier.align(Alignment.BottomEnd).offset(x = 5.dp, y = 5.dp))
         }
         Column(Modifier.weight(1f)) {
@@ -295,10 +299,6 @@ private fun KindBadge(kind: NotificationKind, modifier: Modifier = Modifier) {
     }
 }
 
-@Composable
-private fun Loading() {
-    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-}
 
 @Composable
 private fun ErrorText(error: ApiError, modifier: Modifier = Modifier) {

@@ -1,12 +1,10 @@
 package cc.ysocial.android.post
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
+import cc.ysocial.android.ui.components.SlidingPage
+import cc.ysocial.android.ui.components.SkeletonPost
+import cc.ysocial.android.ui.components.PredictiveBackPage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,12 +21,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,15 +55,14 @@ import cc.ysocial.android.navigation.LocalFloatingNavPadding
 /** The viewer's saved posts, sliding in over the app. */
 @Composable
 fun SavedPostsOverlay(visible: Boolean, api: PostsApi, onClose: () -> Unit) {
-    AnimatedVisibility(visible = visible, enter = slideInHorizontally { it }, exit = slideOutHorizontally { it }) {
-        SavedPostsScreen(api = api, onBack = onClose)
+    SlidingPage(visible = visible) {
+        PredictiveBackPage(onBack = onClose) { SavedPostsScreen(api = api, onBack = onClose) }
     }
 }
 
 /** Last saved first. Without [onBack] it's a tab of its own. A post leaves the list as soon as it's unsaved or deleted, or its author blocked. */
 @Composable
 internal fun SavedPostsScreen(api: PostsApi, onBack: (() -> Unit)?) {
-    if (onBack != null) BackHandler(onBack = onBack)
     val menu = LocalPostMenu.current
     val loaded = remember { mutableStateListOf<Post>() }
     var nextCursor by remember { mutableStateOf<String?>(null) }
@@ -155,9 +151,7 @@ internal fun SavedPostsScreen(api: PostsApi, onBack: (() -> Unit)?) {
                             OutlinedButton(onClick = { attempt++ }) { Text(stringResource(R.string.try_again)) }
                         }
                     }
-                    loading -> item(key = "loading") {
-                        Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                    }
+                    loading -> items(if (posts.isEmpty()) 5 else 1, key = { "loading-$it" }) { SkeletonPost() }
                     posts.isEmpty() && nextCursor == null -> item(key = "empty") { NoSavedPosts() }
                 }
             }

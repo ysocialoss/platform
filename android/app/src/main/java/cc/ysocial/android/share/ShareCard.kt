@@ -76,17 +76,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineBreak
@@ -102,6 +99,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import cc.ysocial.android.R
+import cc.ysocial.android.ui.theme.variableFont
 import cc.ysocial.android.post.LocalPostMedia
 import cc.ysocial.android.post.Post
 import cc.ysocial.shared.contract.PostPoll
@@ -122,13 +120,9 @@ import kotlin.math.roundToInt
  * phone's screen and font size.
  */
 
-@OptIn(ExperimentalTextApi::class)
-private fun variable(font: Int, weight: Int, style: FontStyle = FontStyle.Normal) =
-    Font(font, FontWeight(weight), style, variationSettings = FontVariation.Settings(FontVariation.weight(weight)))
-
-private val TextFont = FontFamily(listOf(400, 500, 550, 600, 650, 700, 750).map { variable(R.font.inter, it) })
+private val TextFont = FontFamily(listOf(400, 500, 550, 600, 650, 700, 750).map { variableFont(R.font.inter, it) })
 private val DisplayFont = FontFamily(
-    listOf(700, 800, 900).map { variable(R.font.source_sans_3, it) } + variable(R.font.source_sans_3_italic, 450, FontStyle.Italic),
+    listOf(700, 800, 900).map { variableFont(R.font.source_sans_3, it) } + variableFont(R.font.source_sans_3_italic, 450, FontStyle.Italic),
 )
 
 private fun text(size: Float, weight: Int = 400, leading: Float = 1.3f, font: FontFamily = TextFont, tracking: Float = 0f) = TextStyle(

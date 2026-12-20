@@ -12,10 +12,10 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import cc.ysocial.android.MainActivity
 import cc.ysocial.android.R
-import com.composables.icons.lucide.R as LucideR
 import kotlinx.coroutines.flow.filter
 import org.json.JSONObject
 import android.app.Notification
+import android.graphics.Bitmap
 import android.media.AudioAttributes
 import androidx.core.net.toUri
 import cc.ysocial.shared.api.InvitesApi
@@ -32,6 +32,7 @@ internal data class PushNotification(
     val chatRecipient: String? = null,
     /** Where it happened, if that isn't clear. */
     val subText: String? = null,
+    val picture: Bitmap? = null,
 ) {
     val isMessage get() = path.startsWith("/messages")
 
@@ -48,10 +49,11 @@ internal data class PushNotification(
                 .build(),
         )
         val notification = NotificationCompat.Builder(context, channel)
-            .setSmallIcon(LucideR.drawable.lucide_ic_bell)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(body)
             .setSubText(subText)
+            .setLargeIcon(picture)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setCategory(if (isMessage) NotificationCompat.CATEGORY_MESSAGE else NotificationCompat.CATEGORY_SOCIAL)
             .setContentIntent(open(context, path))
@@ -78,7 +80,7 @@ internal data class PushNotification(
         )
         val show = open(context, path)
         val notification = NotificationCompat.Builder(context, CHANNEL_CALLS)
-            .setSmallIcon(LucideR.drawable.lucide_ic_phone)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(body)
             .setContentText(context.getString(R.string.call_incoming))
             .setCategory(NotificationCompat.CATEGORY_CALL)

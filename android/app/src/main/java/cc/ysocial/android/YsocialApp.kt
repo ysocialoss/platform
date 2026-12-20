@@ -1,5 +1,7 @@
 package cc.ysocial.android
 
+import cc.ysocial.android.support.SupportApi
+import cc.ysocial.android.events.EventsApi
 import android.app.Application
 import android.os.Build
 import cc.ysocial.android.activity.NotificationsController
@@ -24,7 +26,6 @@ import cc.ysocial.android.post.PostTranslations
 import cc.ysocial.android.post.menu.PostMenuController
 import cc.ysocial.android.realtime.RealtimeController
 import cc.ysocial.shared.api.AuthApi
-import cc.ysocial.shared.api.BuildChangelogApi
 import cc.ysocial.android.changelog.ChangelogController
 import cc.ysocial.shared.api.DmSocket
 import cc.ysocial.shared.api.LiveFeed
@@ -46,6 +47,7 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.gif.AnimatedImageDecoder
 import coil3.gif.GifDecoder
+import cc.ysocial.android.update.AppUpdater
 import kotlinx.coroutines.MainScope
 import cc.ysocial.android.account.AccountApis
 import cc.ysocial.android.push.PushController
@@ -81,6 +83,8 @@ class YsocialApp : Application(), SingletonImageLoader.Factory {
 
     /** Work that outlives a screen. */
     val scope = MainScope()
+
+    val updater by lazy { AppUpdater(this, BuildConfig.UPDATE_MANIFEST_URL, BuildConfig.VERSION_CODE, scope) }
 
     lateinit var httpClient: HttpClient
         private set
@@ -123,6 +127,8 @@ class YsocialApp : Application(), SingletonImageLoader.Factory {
 
     /** When to show "What's new" after an update. */
     lateinit var changelog: ChangelogController
+    lateinit var events: EventsApi
+    lateinit var support: SupportApi
         private set
 
     /** The post composers, kept while the app runs. */
@@ -202,9 +208,9 @@ class YsocialApp : Application(), SingletonImageLoader.Factory {
         posts = PostsApi(httpClient, seenAt = feedTracker::header)
         trending = TrendingTopics.create(this, feed, scope)
         profiles = ProfilesApi(httpClient)
-        // Its own client: the changelog is on GitHub, so the session token must not go along.
-        val changelogApi = BuildChangelogApi(HttpClientFactory.create(BuildConfig.CHANGELOG_URL), BuildConfig.CHANGELOG_URL)
-        changelog = ChangelogController.create(this, changelogApi, BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME, scope)
+        changelog = ChangelogController.create(this, httpClient, BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME, scope)
+        events = EventsApi(httpClient, BuildConfig.API_URL)
+        support = SupportApi(httpClient)
         postMedia = PostMedia(BuildConfig.API_URL, httpClient, posts, SongsApi(httpClient), profiles, PostAudioPlayer(this, scope))
         homeFeeds = HomeFeeds(
             latest = HomeFeedController({ cursor, _ -> feed.latest(cursor) }, posts, scope),
@@ -272,7 +278,7 @@ class YsocialApp : Application(), SingletonImageLoader.Factory {
         )
         notifications = NotificationsController(NotificationsApi(httpClient), scope)
         presence = PresenceController(PresenceApi(httpClient), scope)
-        celebrations = CelebrationsController(CelebrationsApi(httpClient), getSharedPreferences("celebrations", MODE_PRIVATE), scope)
+        celebrations = CelebrationsController(CelebrationsApi(httpClient), scope)
         advent = AdventController(AdventApi(httpClient), celebrations, getSharedPreferences("celebrations", MODE_PRIVATE), scope)
         realtime = RealtimeController(
             liveFeed = LiveFeed(httpClient),
@@ -296,7 +302,7 @@ class YsocialApp : Application(), SingletonImageLoader.Factory {
 
             override fun onStop(owner: LifecycleOwner) {
                 realtime.stop()
-                celebrations.stop(this@YsocialApp)
+                celebrations.stop()
                 feedTracker.flush()
                 // Nothing shows what's playing once the app is gone, so it doesn't keep playing.
                 postMedia.audio.pause()

@@ -298,7 +298,28 @@ test("notifications flow from actions to a private inbox and durable push delive
     assert.equal(await shownTo(stranger, owner), "online");
     await request("/api/presence/seen", { method: "POST", user: owner, body: { away: true } });
     assert.equal(await shownTo(stranger, owner), "idle");
-    await pool.query("UPDATE users SET presence_seen_at = now() - interval '10 minutes' WHERE id = $1", [owner.id]);
+    const seenFrom = (client, away) =>
+      request("/api/presence/seen", { method: "POST", user: owner, body: { away, client } });
+    const onMobile = async (viewer, target) =>
+      (await (await request(`/api/presence/users?ids=${target.id}`, { user: viewer, origin: null })).json()).mobile;
+    assert.equal((await seenFrom("watch", false)).status, 400);
+    assert.equal((await seenFrom("mobile", false)).status, 204);
+    assert.equal(await shownTo(stranger, owner), "online");
+    assert.deepEqual(await onMobile(stranger, owner), [owner.id]);
+    assert.deepEqual(await onMobile(owner, owner), []);
+    await seenFrom("web", false);
+    assert.equal(await shownTo(stranger, owner), "online");
+    assert.deepEqual(await onMobile(stranger, owner), []);
+    await seenFrom("web", true);
+    assert.deepEqual(await onMobile(stranger, owner), [owner.id]);
+    await setStatus("dnd");
+    assert.equal(await shownTo(stranger, owner), "dnd");
+    assert.deepEqual(await onMobile(stranger, owner), []);
+    await setStatus("online");
+    await seenFrom("mobile", true);
+    assert.equal(await shownTo(stranger, owner), "idle");
+    assert.deepEqual(await onMobile(stranger, owner), []);
+    await pool.query("UPDATE users SET presence_seen_at = now() - interval '10 minutes', presence_mobile_seen_at = now() - interval '10 minutes' WHERE id = $1", [owner.id]);
     assert.equal(await shownTo(stranger, owner), "offline");
     await pool.query("DELETE FROM user_follows WHERE follower_id IN ($1, $2)", [owner.id, stranger.id]);
     await setStatus("dnd");

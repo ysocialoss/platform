@@ -38,9 +38,11 @@ export function markChangelogSeen() {
   sendRequest("/api/changelog/seen", z.undefined(), "PUT").catch(() => {});
 }
 
+export const changelogQuery = () => "app=web&build=" + encodeURIComponent(__APP_BUILD__);
+
 export async function checkChangelogUnseen(signal?: AbortSignal) {
   const { unseen } = await sendRequest(
-    "/api/changelog/unseen",
+    "/api/changelog/unseen?" + changelogQuery(),
     z.object({ unseen: z.boolean() }),
     "GET",
     undefined,

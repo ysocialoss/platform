@@ -1,5 +1,13 @@
 package cc.ysocial.android.settings
 
+import cc.ysocial.android.ui.components.LocalNamePaintsDisabled
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.ColumnScope
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,14 +36,26 @@ fun SettingsScreen(
     onSignOut: (() -> Unit)? = null,
 ) {
     SettingsPage(title = stringResource(R.string.settings), onBack = onClose, modifier = modifier) {
-        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            SettingsSection.entries.forEach { section ->
-                SettingsRow(
-                    title = stringResource(section.title),
-                    icon = painterResource(section.icon),
-                    onClick = { onSectionClick(section) },
-                )
+        SettingsList(onSectionClick, onSignOut)
+    }
+}
+
+@Composable
+private fun ColumnScope.SettingsList(onSectionClick: (SettingsSection) -> Unit, onSignOut: (() -> Unit)?) {
+    Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        val paintsOff = LocalNamePaintsDisabled.current
+        SettingsGroup.entries.forEach { group ->
+            SettingsCard(stringResource(group.title)) {
+                SettingsSection.entries.filter { it.group == group && (it != SettingsSection.Paint || !paintsOff) }.forEach { section ->
+                    SettingsRow(
+                        title = stringResource(section.title),
+                        icon = painterResource(section.icon),
+                        onClick = { onSectionClick(section) },
+                    )
+                }
             }
+        }
+        SettingsCard(stringResource(R.string.settings_app)) {
             SiteLinksSetting()
             if (onSignOut != null) {
                 SettingsRow(
@@ -45,15 +65,34 @@ fun SettingsScreen(
                 )
             }
         }
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            BuildLabel()
-            SourceCodeLabel()
-        }
     }
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        BuildLabel()
+        SourceCodeLabel()
+    }
+}
+
+@Composable
+private fun SettingsCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Text(
+        title,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Medium,
+        color = colors.onSurfaceVariant,
+        modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 8.dp),
+    )
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .border(1.dp, colors.outlineVariant, RoundedCornerShape(16.dp)),
+        content = content,
+    )
 }
 
 @Preview(name = "Settings", showBackground = true)

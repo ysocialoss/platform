@@ -1,19 +1,17 @@
 package cc.ysocial.android.settings
 
+import cc.ysocial.android.ui.components.SlidingPage
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
+import cc.ysocial.android.ui.components.Button
+import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
@@ -123,8 +121,7 @@ private fun FeedActivitySettings(api: FeedApi) {
         }
     }
 
-    SettingsGroupTitle(stringResource(R.string.feed_activity))
-    SettingsNote(stringResource(R.string.feed_activity_body))
+    SettingsGroupTitle(stringResource(R.string.feed_activity), help = stringResource(R.string.feed_activity_body))
     TextButton(
         onClick = { openInBrowser(context, legalPage("feed")) },
         modifier = Modifier.padding(horizontal = 4.dp),
@@ -185,8 +182,7 @@ private fun YourData(api: AccountApi, onModeration: () -> Unit) {
             }
         }
     }
-    SettingsGroupTitle(stringResource(R.string.your_data))
-    SettingsNote(stringResource(R.string.your_data_body))
+    SettingsGroupTitle(stringResource(R.string.your_data), help = stringResource(R.string.your_data_body))
     Button(
         onClick = {
             busy = true
@@ -218,7 +214,7 @@ private fun YourData(api: AccountApi, onModeration: () -> Unit) {
 /** [BlockedAccounts] as a page of its own. */
 @Composable
 fun BlockedAccountsOverlay(visible: Boolean, relations: RelationsController, onClose: () -> Unit) {
-    AnimatedVisibility(visible = visible, enter = slideInHorizontally { it }, exit = slideOutHorizontally { it }) {
+    SlidingPage(visible = visible) {
         BackHandler(onBack = onClose)
         SettingsPage(title = stringResource(R.string.blocked_accounts), onBack = onClose) { BlockedAccounts(relations) }
     }

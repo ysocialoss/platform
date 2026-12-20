@@ -60,7 +60,7 @@ private fun SnowPreview(viewer: SessionUser, modifier: Modifier) {
             ProfileBanner(Modifier.fillMaxWidth(), viewer.bannerUrl, viewer.bannerCrop)
             Row(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.padding(top = 8.dp).background(colors.surface, RoundedCornerShape(30)).padding(4.dp)) {
-                    UserAvatar(viewer.avatarUrl, Modifier.size(64.dp), hat = true)
+                    UserAvatar(viewer.avatarUrl, Modifier.size(64.dp), hat = true, name = viewer.displayName.ifBlank { viewer.handle })
                 }
                 Column(Modifier.padding(top = 8.dp)) {
                     PaintedName(viewer.displayName.ifBlank { viewer.handle }, viewer.paint?.definition, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -128,7 +128,7 @@ internal fun StarPreview(viewer: SessionUser, tier: EveTier, modifier: Modifier 
         ) {
             ProfileBanner(Modifier.fillMaxWidth().graphicsLayer { alpha = 0.9f }, viewer.bannerUrl, viewer.bannerCrop)
             Column(Modifier.padding(start = 44.dp, top = 64.dp)) {
-                Box(Modifier.background(colors.surface, RoundedCornerShape(30)).padding(5.dp)) { UserAvatar(viewer.avatarUrl, Modifier.size(64.dp), hat = true) }
+                Box(Modifier.background(colors.surface, RoundedCornerShape(30)).padding(5.dp)) { UserAvatar(viewer.avatarUrl, Modifier.size(64.dp), hat = true, name = viewer.displayName.ifBlank { viewer.handle }) }
                 Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PaintedName(
                         viewer.displayName.ifBlank { viewer.handle },

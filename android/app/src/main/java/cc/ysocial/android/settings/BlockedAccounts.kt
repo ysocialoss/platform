@@ -1,9 +1,9 @@
 package cc.ysocial.android.settings
 
+import cc.ysocial.android.ui.components.SkeletonRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,10 +15,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -75,9 +74,7 @@ internal fun BlockedAccounts(relations: RelationsController) {
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
         )
         when {
-            loaded == null && failure == null -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            loaded == null && failure == null -> Column { repeat(4) { SkeletonRow(avatar = 40.dp) } }
             loaded == null -> Column(
                 Modifier.fillMaxWidth().padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -118,7 +115,7 @@ private fun BlockedRow(user: BlockedUser, blocked: Boolean, onClick: (() -> Unit
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        UserAvatar(url = user.avatarUrl, modifier = Modifier.size(36.dp))
+        UserAvatar(url = user.avatarUrl, modifier = Modifier.size(36.dp), name = user.displayName.ifBlank { user.handle })
         Column(Modifier.weight(1f)) {
             PaintedName(
                 user.displayName.ifBlank { user.handle },

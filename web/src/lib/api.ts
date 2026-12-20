@@ -183,6 +183,7 @@ const dmCallSchema = z.object({
 export type DmCall = z.infer<typeof dmCallSchema>;
 export const presenceStatusSchema = z.enum(["online", "idle", "dnd", "offline"]);
 export type PresenceStatus = z.infer<typeof presenceStatusSchema>;
+export type ShownStatus = PresenceStatus | "mobile";
 export type VoiceChatInput = { audience: VoiceChatAudience; inviteeIds: string[] };
 const basePostSchema = z.object({
   mentions: z._default(z
@@ -1501,7 +1502,7 @@ export const api = {
   presenceUsers: (ids: string[], signal?: AbortSignal) =>
     request(
       `/api/presence/users?ids=${ids.join(",")}`,
-      z.object({ statuses: z.record(z.string(), presenceStatusSchema) }),
+      z.object({ statuses: z.record(z.string(), presenceStatusSchema), mobile: z.optional(z.array(z.string())) }),
       "GET",
       undefined,
       signal,

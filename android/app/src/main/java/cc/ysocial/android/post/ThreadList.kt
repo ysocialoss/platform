@@ -1,5 +1,6 @@
 package cc.ysocial.android.post
 
+import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -121,16 +121,6 @@ internal fun ThreadList(
         item(key = "post:" + post.id) {
             FocusedPost(post, connectFromPrev = ancestors.isNotEmpty())
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        }
-        if (replies.isEmpty()) {
-            item(key = "none") {
-                Text(
-                    stringResource(R.string.post_no_replies),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(32.dp),
-                )
-            }
         }
         items(rows, key = { it.key }) { row ->
             Column(Modifier.animateItem()) {
@@ -260,7 +250,7 @@ private fun CollapsedReply(row: ThreadRow.Reply, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(painterResource(LucideR.drawable.lucide_ic_chevrons_up_down), null, Modifier.size(16.dp), tint = muted)
-        UserAvatar(row.post.author.avatarUrl, Modifier.size(20.dp))
+        UserAvatar(row.post.author.avatarUrl, Modifier.size(20.dp), name = row.post.author.displayName.ifBlank { row.post.author.handle })
         PaintedName(
             row.post.author.displayName,
             row.post.author.paint?.definition,
@@ -330,7 +320,7 @@ internal fun SlimButton(icon: Int?, text: String, onClick: () -> Unit, modifier:
     Row(
         modifier
             .heightIn(min = SlimRowHeight)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(Corners.md)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

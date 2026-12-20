@@ -1,5 +1,7 @@
 package cc.ysocial.android.search
 
+import cc.ysocial.android.ui.components.AppTextField
+import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -12,10 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import cc.ysocial.android.ui.components.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -24,7 +25,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.SegmentedButton
@@ -32,7 +32,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
@@ -90,7 +90,7 @@ internal fun SearchFilterSheet(filters: SearchFilters, onChange: (SearchFilters)
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(stringResource(R.string.search_from_user), style = MaterialTheme.typography.labelLarge)
-                OutlinedTextField(
+                AppTextField(
                     value = user,
                     onValueChange = { user = it.take(40) },
                     placeholder = { Text(stringResource(R.string.search_user_placeholder)) },
@@ -99,7 +99,6 @@ internal fun SearchFilterSheet(filters: SearchFilters, onChange: (SearchFilters)
                         { Text(stringResource(R.string.search_user_invalid)) }
                     } else null,
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.None,
                         autoCorrectEnabled = false,
@@ -116,6 +115,7 @@ internal fun SearchFilterSheet(filters: SearchFilters, onChange: (SearchFilters)
                             selected = filters.oldestFirst == oldest,
                             onClick = { onChange(filters.copy(oldestFirst = oldest)) },
                             shape = SegmentedButtonDefaults.itemShape(index, 2),
+                            icon = {},
                         ) { Text(stringResource(label)) }
                     }
                 }
@@ -155,7 +155,7 @@ internal fun SearchFilterSheet(filters: SearchFilters, onChange: (SearchFilters)
                 ) { Text(stringResource(R.string.ok)) }
             },
             dismissButton = { TextButton(onClick = { picking = null }) { Text(stringResource(R.string.cancel)) } },
-        ) { DatePicker(state) }
+        ) { DatePicker(state, showModeToggle = false) }
     }
 }
 
@@ -169,8 +169,8 @@ private fun DayField(label: String, day: Long?, onPick: () -> Unit, onClear: () 
             Modifier
                 .fillMaxWidth()
                 .height(52.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+                .clip(Corners.xl)
+                .border(1.dp, MaterialTheme.colorScheme.outline, Corners.xl)
                 .clickable(role = Role.Button, onClick = onPick)
                 .padding(start = 12.dp),
             verticalAlignment = Alignment.CenterVertically,

@@ -771,6 +771,20 @@
       "when": 1796320800000,
       "tag": "0114_seed_kitty_paint",
       "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1796407200000,
+      "tag": "0115_release_builds",
+      "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1796493600000,
+      "tag": "0116_mobile_presence",
+      "breakpoints": true
     }
   ]
 }

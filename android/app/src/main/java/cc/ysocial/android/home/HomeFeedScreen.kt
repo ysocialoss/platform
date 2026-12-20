@@ -1,6 +1,9 @@
 package cc.ysocial.android.home
 
+import cc.ysocial.android.navigation.LocalHomeTop
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.res.stringResource
@@ -26,6 +29,7 @@ import cc.ysocial.android.advent.AdventGift
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Alignment
 import cc.ysocial.android.navigation.LocalFloatingNavPadding
+import cc.ysocial.android.navigation.LocalNewPostTarget
 
 /**
  * [HomeScreen] showing the [feeds] loaded from the API, with the viewer's [outgoing] posts (still
@@ -42,6 +46,7 @@ fun HomeFeedScreen(
     outgoing: List<Post> = emptyList(),
     onMenuClick: () -> Unit = {},
     onSearchClick: () -> Unit = {},
+    composer: ComposerSlot? = null,
 ) {
     val pager = rememberPagerState { 2 }
     Box(Modifier.fillMaxSize()) {
@@ -55,10 +60,10 @@ fun HomeFeedScreen(
         val shown = active && (!following || pager.settledPage == page)
         if (page == 0) {
             CompositionLocalProvider(LocalFeedPlace provides FeedPlace(FeedSurface.Latest, shown)) {
-                ControlledFeed(feeds.latest, outgoing, top, header = { TrendingStrip(trending, active = shown) })
+                ControlledFeed(feeds.latest, outgoing, top, header = { TrendingStrip(trending, active = shown) }, composer = composer, shown = shown)
             }
         } else {
-            FollowingFeed(feeds, shown, outgoing, top)
+            FollowingFeed(feeds, shown, outgoing, top, composer)
         }
     }
     LocalAdvent.current?.let { AdventGift(it, Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = LocalFloatingNavPadding.current)) }
@@ -67,7 +72,7 @@ fun HomeFeedScreen(
 
 /** The feed of the people the viewer follows on its own, for those who have it in their navigation. */
 @Composable
-fun FollowingScreen(feeds: HomeFeeds, active: Boolean, outgoing: List<Post>) {
+fun FollowingScreen(feeds: HomeFeeds, active: Boolean, outgoing: List<Post>, composer: ComposerSlot? = null) {
     Column(Modifier.fillMaxSize()) {
         Text(
             stringResource(R.string.nav_following),
@@ -76,26 +81,39 @@ fun FollowingScreen(feeds: HomeFeeds, active: Boolean, outgoing: List<Post>) {
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
         )
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-        FollowingFeed(feeds, active, outgoing, 0.dp)
+        FollowingFeed(feeds, active, outgoing, 0.dp, composer)
     }
 }
 
 @Composable
-private fun FollowingFeed(feeds: HomeFeeds, active: Boolean, outgoing: List<Post>, top: Dp) {
+private fun FollowingFeed(feeds: HomeFeeds, active: Boolean, outgoing: List<Post>, top: Dp, composer: ComposerSlot?) {
     CompositionLocalProvider(LocalFeedPlace provides FeedPlace(FeedSurface.Following, active)) {
-        ControlledFeed(feeds.following, outgoing, top, empty = stringResource(R.string.feed_following_empty), onScrolled = feeds::savePosition)
+        ControlledFeed(
+            feeds.following,
+            outgoing,
+            top,
+            empty = stringResource(R.string.feed_following_empty),
+            onScrolled = feeds::savePosition,
+            composer = composer,
+            shown = active,
+        )
     }
 }
 
 @Composable
-private fun ControlledFeed(
+internal fun ControlledFeed(
     controller: HomeFeedController,
     outgoing: List<Post>,
     top: Dp,
     header: @Composable () -> Unit = {},
     empty: String = stringResource(R.string.no_posts),
     onScrolled: (FeedItem?, Int) -> Unit = { _, _ -> },
+    composer: ComposerSlot? = null,
+    shown: Boolean = false,
+    listState: LazyListState = rememberLazyListState(),
+    between: (@Composable (position: Int) -> Unit)? = null,
 ) {
+    val newPostTarget = LocalNewPostTarget.current
     val menu = LocalPostMenu.current
     // A follow-up is shown under its post, not once more on its own.
     val followUps = controller.items.mapNotNullTo(HashSet()) { it.post.selfReply?.id }
@@ -107,8 +125,7 @@ private fun ControlledFeed(
         },
         header = header,
         empty = empty,
-        // A new post of the viewer's: scroll up to it.
-        scrollToTopKey = outgoing.firstOrNull()?.id,
+        scrollToTopKey = LocalHomeTop.current.takeIf { it > 0 },
         loading = controller.loading,
         errorMessage = controller.error?.let { feedError(it) },
         onRetry = { controller.refresh() },
@@ -127,8 +144,14 @@ private fun ControlledFeed(
         },
         restore = controller.restore,
         onRestored = controller::restored,
+        composer = composer?.let { slot -> { val inline = slot.inline; if (inline != null) inline() else InlineComposer(slot.placeholder, slot.onOpen) } },
+        onComposerHidden = if (composer != null && shown) newPostTarget else null,
+        listState = listState,
+        between = between,
     )
 }
 
 @Composable
 private fun feedError(error: ApiError) = "${stringResource(R.string.feed_load_failed)} (${error.traceCode})"
+
+class ComposerSlot(val placeholder: String, val onOpen: () -> Unit, val inline: (@Composable () -> Unit)? = null)

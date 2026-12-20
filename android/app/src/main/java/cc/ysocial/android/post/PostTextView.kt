@@ -1,5 +1,6 @@
 package cc.ysocial.android.post
 
+import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -104,8 +105,8 @@ internal fun PostTextView(
     val ownHosts = media?.ownHosts.orEmpty()
     val blocks = remember(content, mentions, topics, ownHosts) { PostText.parse(content, mentions, topics, ownHosts) }
     val links = remember(content, ownHosts) { PostText.links(content, ownHosts) }
-    val embed = remember(links) { PostText.firstEmbed(links) }
-    val wantsSites = loadDetails && media != null && links.any { it.target == LinkTarget.External && PostText.isWebsite(it.href) }
+    val embed = remember(links) { links.firstOrNull { it.target is LinkTarget.Post || it.target is LinkTarget.Event || it.isSite() } }
+    val wantsSites = loadDetails && media != null && links.any { it.isSite() }
     val linkedIds = remember(links) { links.mapNotNull { (it.target as? LinkTarget.Post)?.postId }.distinct() }
     if (media != null && loadDetails) {
         LaunchedEffect(postId, version, wantsSites) { if (wantsSites) media.loadLinkDetails(postId, version) }
@@ -188,7 +189,7 @@ private fun Block(block: PostBlock, path: String, context: TextContext) {
             modifier = Modifier
                 .padding(vertical = 6.dp)
                 .then(if (context.tint == null) Modifier.fillMaxWidth() else Modifier)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(Corners.lg)
                 .background(context.tint?.copy(alpha = 0.12f) ?: MaterialTheme.colorScheme.surfaceVariant)
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -266,7 +267,7 @@ private fun InlineText(inlines: List<PostInline>, path: String, context: TextCon
                     withStyle(SpanStyle(fontFamily = FontFamily.Monospace, fontSize = 0.88.em)) { append(" ${inline.text} ") }
                 }
                 is PostInline.Mention -> highlight(MENTION) {
-                    val style = SpanStyle(color = tint ?: colors.mention, fontWeight = if (tint == null) FontWeight.Medium else FontWeight.SemiBold)
+                    val style = SpanStyle(color = colors.mention, fontWeight = FontWeight.Medium)
                     if (openProfile != null) {
                         withLink(LinkAnnotation.Clickable("mention:${inline.handle}", TextLinkStyles(style)) { openProfile(inline.handle) }) {
                             withStyle(style) { append(inline.text) }
@@ -305,7 +306,7 @@ private fun InlineText(inlines: List<PostInline>, path: String, context: TextCon
                     withLink(LinkAnnotation.Url(inline.href, TextLinkStyles(SpanStyle(color = tint, textDecoration = TextDecoration.Underline)))) {
                         append(inline.text)
                     }
-                } else highlight(if (context.sitesLoading && inline.target == LinkTarget.External) CHIP_LOADING else CHIP) {
+                } else highlight(if (context.sitesLoading && (inline.target == LinkTarget.External || inline.target == LinkTarget.Owned)) CHIP_LOADING else CHIP) {
                     withLink(LinkAnnotation.Url(inline.href)) {
                         withStyle(SpanStyle(color = colors.linkChip, fontWeight = FontWeight.Medium, fontSize = 0.86.em)) {
                             append(' ')
@@ -326,7 +327,7 @@ private fun InlineText(inlines: List<PostInline>, path: String, context: TextCon
         CODE to scheme.surfaceVariant,
         SPOILER to scheme.onSurfaceVariant.copy(alpha = 0.35f),
         SPOILER_SHOWN to scheme.surfaceVariant,
-    ).mapValues { (kind, color) -> tint?.copy(alpha = if (kind == SPOILER) 0.85f else 0.16f) ?: color }
+    ).mapValues { (kind, color) -> if (kind == MENTION) color else tint?.copy(alpha = if (kind == SPOILER) 0.85f else 0.16f) ?: color }
     val density = LocalDensity.current
     Text(
         text = text,
@@ -361,22 +362,27 @@ private fun AnnotatedString.Builder.chipLabel(
                 icon { ChipIcon(LucideR.drawable.lucide_ic_link_2) }
                 append(shorten(link.text))
             } else {
-                icon { UserAvatar(linked.author.avatarUrl, Modifier.size(16.dp)) }
+                icon { UserAvatar(linked.author.avatarUrl, Modifier.size(16.dp), name = linked.author.displayName.ifBlank { linked.author.handle }) }
                 val name = linked.author.displayName.ifBlank { "@${linked.author.handle}" }
                 withStyle(context.nameSpans(linked.author.paint?.definition, name)) { append(name) }
                 append(" / ")
                 append(shorten(context.summary(linked)))
             }
         }
-        LinkTarget.Owned, is LinkTarget.Event -> {
+        is LinkTarget.Event -> {
             icon { ChipIcon(LucideR.drawable.lucide_ic_link_2) }
             append(shorten(link.text))
         }
-        LinkTarget.External -> {
+        LinkTarget.Owned, LinkTarget.External -> {
             val about = context.details?.about(link.href)
-            val iconUrl = about?.iconKey?.let { media?.linkPreviewIcon(context.postId, it) }
-            icon { SiteIcon(iconUrl) }
-            append(shorten(about?.title ?: link.text))
+            if (link.target == LinkTarget.Owned && about == null) {
+                icon { ChipIcon(LucideR.drawable.lucide_ic_link_2) }
+                append(shorten(link.text))
+            } else {
+                val iconUrl = about?.iconKey?.let { media?.linkPreviewIcon(context.postId, it) }
+                icon { SiteIcon(iconUrl) }
+                append(shorten(about?.title ?: link.text))
+            }
         }
     }
 }
@@ -509,7 +515,7 @@ private fun LinkEmbed(postId: String, link: PostInline.Link, details: LinkDetail
             null -> EmbedSkeleton(website = false)
             else -> PostEmbedCard(link.href, (linked as? LinkedPost.Found)?.post)
         }
-        LinkTarget.External -> when {
+        LinkTarget.External, LinkTarget.Owned -> when {
             sitesLoading -> EmbedSkeleton(website = true)
             else -> details?.card(link.href)?.let { WebsiteCard(postId, it) }
         }
@@ -518,6 +524,8 @@ private fun LinkEmbed(postId: String, link: PostInline.Link, details: LinkDetail
 }
 
 internal val EmbedMaxWidth: Dp = 400.dp
+
+private fun PostInline.Link.isSite() = (target == LinkTarget.External || target == LinkTarget.Owned) && PostText.isWebsite(href)
 private const val MAX_LINES = 6
 private const val CHIP_MAX = 60
 private const val HIGHLIGHT = "highlight"

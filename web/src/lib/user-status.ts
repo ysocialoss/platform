@@ -1,12 +1,12 @@
 import { useContext, useEffect, useSyncExternalStore } from "react";
 import { ViewerIdContext } from "@/lib/viewer";
-import { api, type PresenceStatus } from "./api";
+import { api, type ShownStatus } from "./api";
 import { useShownStatus } from "./presence";
 
 const REFRESH_MS = 60_000;
 const BATCH = 100;
 
-const statuses = new Map<string, PresenceStatus | null>();
+const statuses = new Map<string, ShownStatus | null>();
 const watchers = new Map<string, number>();
 const listeners = new Set<() => void>();
 let interval: ReturnType<typeof setInterval> | undefined;
@@ -22,9 +22,11 @@ async function refresh() {
   for (let index = 0; index < ids.length; index += BATCH) {
     const batch = ids.slice(index, index + BATCH);
     try {
-      const { statuses: next } = await api.presenceUsers(batch);
+      const { statuses: next, mobile } = await api.presenceUsers(batch);
+      const onMobile = new Set(mobile ?? []);
       for (const id of batch) {
-        const status = next[id] ?? null;
+        const found = next[id] ?? null;
+        const status = found === "online" && onMobile.has(id) ? "mobile" : found;
         if (statuses.get(id) !== status) {
           statuses.set(id, status);
           changed = true;
@@ -91,7 +93,7 @@ function subscribe(listener: () => void) {
   };
 }
 
-export function useUserStatus(userId: string): PresenceStatus | undefined {
+export function useUserStatus(userId: string): ShownStatus | undefined {
   const viewerId = useContext(ViewerIdContext);
   const own = useShownStatus();
   const isViewer = userId === viewerId;

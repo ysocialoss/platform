@@ -46,6 +46,35 @@ class PresenceApiTest {
     }
 
     @Test
+    fun tellsWhoIsOnlyOnTheirPhone() = runTest {
+        val api = PresenceApi(client("""{"statuses": {"a": "online", "b": "online", "c": "idle"}, "mobile": ["b", "c"]}"""))
+        val found = api.lookup(listOf("a", "b", "c"))
+        assertEquals(PresenceStatus.Online, found.statuses["b"])
+        assertEquals(setOf("b"), found.mobile)
+        api.seen(away = false, mobile = true)
+        assertEquals("""POST /api/presence/seen {"away":false,"client":"mobile"}""", requests.last())
+    }
+
+    @Test
+    fun anOlderServerStillHearsFromPhones() = runTest {
+        val api = PresenceApi(
+            HttpClientFactory.create(
+                "https://api.example.com",
+                MockEngine { request ->
+                    val body = request.body.toByteArray().decodeToString()
+                    requests += body
+                    if ("client" in body) respond("""{"error": "invalid_presence"}""", HttpStatusCode.BadRequest, headersOf(HttpHeaders.ContentType, "application/json"))
+                    else respond("", HttpStatusCode.NoContent)
+                },
+                RetryPolicy(baseDelayMs = 0),
+            ),
+        )
+        api.seen(away = false, mobile = true)
+        api.seen(away = true, mobile = true)
+        assertEquals(listOf("""{"away":false,"client":"mobile"}""", """{"away":false}""", """{"away":true}"""), requests)
+    }
+
+    @Test
     fun aReportedMessageComesAfterItsContext() = runTest {
         val api = ReportsApi(client("""{"status": "reported", "reference": "r"}"""))
         val target = ReportTarget.message("c", listOf(ReportedMessage("m1", "hi"), ReportedMessage("m2", "bad")))

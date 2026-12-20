@@ -1,5 +1,11 @@
 package cc.ysocial.android.profile
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -45,12 +51,22 @@ fun ProfileTabs(
         Row(modifier = Modifier.fillMaxWidth().selectableGroup()) {
             tabs.forEachIndexed { index, label ->
                 val isSelected = index == selected
+                val interaction = remember { MutableInteractionSource() }
+                val pressed by interaction.collectIsPressedAsState()
+                val scale by animateFloatAsState(if (pressed) 0.95f else 1f, tween(200), label = "tabPress")
+                val color by animateColorAsState(
+                    if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tween(200),
+                    label = "tabColor",
+                )
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp)
                         .selectable(
                             selected = isSelected,
+                            interactionSource = interaction,
+                            indication = null,
                             role = Role.Tab,
                             onClick = { onSelect(index) },
                         ),
@@ -60,10 +76,10 @@ fun ProfileTabs(
                         text = label,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.onSurface
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                        color = color,
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
                         },
                     )
                 }

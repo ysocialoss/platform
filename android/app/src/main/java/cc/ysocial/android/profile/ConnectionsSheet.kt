@@ -1,5 +1,6 @@
 package cc.ysocial.android.profile
 
+import cc.ysocial.android.post.LoginPromptKind
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +21,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
+import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -167,7 +168,7 @@ private fun ConnectionPage(
     val busy = remember(handle, list) { mutableStateListOf<String>() }
     fun toggleFollow(user: ConnectionUser) {
         if (interactions?.signedOut == true) {
-            interactions.promptForAccess()
+            interactions.promptForAccess(LoginPromptKind.Follow, user.displayName.ifBlank { user.handle })
             return
         }
         val next = !user.isFollowing
@@ -244,7 +245,7 @@ private fun ConnectionRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        UserAvatar(url = user.avatarUrl, modifier = Modifier.size(36.dp))
+        UserAvatar(url = user.avatarUrl, modifier = Modifier.size(36.dp), name = user.displayName.ifBlank { user.handle })
         Column(modifier = Modifier.weight(1f)) {
             PaintedName(
                 user.displayName.ifBlank { user.handle },

@@ -290,9 +290,21 @@ class SessionController(
         }
     }
 
+    private suspend fun sessionWithRetries(): Session {
+        for (wait in SESSION_RETRY_DELAYS_MS) {
+            try {
+                return authApi.sessionOnce()
+            } catch (error: ApiError) {
+                if (!error.isTransient) throw error
+            }
+            delay(wait)
+        }
+        return authApi.sessionOnce()
+    }
+
     private suspend fun loadSession() {
         state = try {
-            when (val session = authApi.sessionOnce()) {
+            when (val session = sessionWithRetries()) {
                 Session.Anonymous -> {
                     tokenStore.set(null)
                     AuthState.SignedOut()
@@ -309,6 +321,7 @@ class SessionController(
 
     companion object {
         private const val NAVIGATION_DEBOUNCE_MS = 700L
+        private val SESSION_RETRY_DELAYS_MS = listOf(400L, 1_200L)
         private const val REDIRECT_SCHEME = "ysocial"
         private const val REDIRECT_HOST = "auth"
         private const val REDIRECT_PATH = "/callback"

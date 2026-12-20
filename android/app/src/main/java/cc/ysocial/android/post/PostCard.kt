@@ -1,5 +1,7 @@
 package cc.ysocial.android.post
 
+import androidx.compose.foundation.layout.offset
+import cc.ysocial.android.relations.FollowBadge
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.draw.alpha
@@ -65,6 +67,7 @@ fun PostCard(
     showReplyContext: Boolean = true,
     onProfile: Boolean = false,
     whyShown: WhyShown? = null,
+    focused: Boolean = false,
 ) {
     // Edited, saved or pinned since the list loaded it.
     val menu = LocalPostMenu.current
@@ -72,7 +75,7 @@ fun PostCard(
     @Suppress("NAME_SHADOWING")
     val post = menu?.current(post) ?: post
     TrackedPost(post.id, post.author.handle) {
-        TrackedCard(post, modifier, repostedBy, connectFromPrev, connectToNext, showReplyContext, onProfile, whyShown)
+        TrackedCard(post, modifier, repostedBy, connectFromPrev, connectToNext, showReplyContext, onProfile, whyShown, focused)
     }
 }
 
@@ -86,9 +89,10 @@ private fun TrackedCard(
     showReplyContext: Boolean,
     onProfile: Boolean,
     whyShown: WhyShown?,
+    focused: Boolean,
 ) {
     val lineColor = MaterialTheme.colorScheme.outlineVariant
-    val openPost = LocalOpenPost.current
+    val openPost = LocalOpenPost.current.takeIf { !focused }
     val track = LocalTrackPost.current
     Column(
         modifier = modifier
@@ -98,6 +102,7 @@ private fun TrackedCard(
             .then(if (post.pending) Modifier.alpha(PendingAlpha) else Modifier)
             .then(if (openPost != null && !post.pending) Modifier.clickable {
                 track(FeedEventType.Open, null, null)
+                PostPeek.put(post)
                 openPost(post.id)
             } else Modifier)
             .drawBehind {
@@ -118,8 +123,11 @@ private fun TrackedCard(
             val authorTap = rememberAuthorTap(post.author)
             val toProfile = if (authorTap != null) Modifier.clickable(onClick = authorTap::tap) else Modifier
             Box {
-                UserAvatar(url = post.author.avatarUrl, modifier = Modifier.size(AvatarSize).then(toProfile), userId = post.author.id)
-                if (authorTap != null) AuthorMenu(authorTap)
+                UserAvatar(url = post.author.avatarUrl, modifier = Modifier.size(AvatarSize).then(toProfile), userId = post.author.id, name = post.author.displayName.ifBlank { post.author.handle })
+                if (authorTap != null) {
+                    if (authorTap.followBadge) FollowBadge(Modifier.align(Alignment.BottomEnd).offset(x = 4.dp, y = 4.dp))
+                    AuthorMenu(authorTap)
+                }
             }
             Column(modifier = Modifier.weight(1f)) {
                 Row {
@@ -153,7 +161,7 @@ private fun TrackedCard(
                     PostMenuButton(post, canPin = onProfile, whyShown = whyShown, modifier = Modifier.padding(start = 8.dp))
                 }
                 if (showReplyContext) post.replyTo?.let { ReplyContext(it.handle) }
-                PostBody(post = post, textStyle = PostTextStyle, modifier = Modifier.padding(top = 4.dp))
+                PostBody(post = post, textStyle = if (focused) FocusedPostTextStyle else PostTextStyle, modifier = Modifier.padding(top = 4.dp))
                 PostActions(post = post, modifier = Modifier.padding(top = 6.dp))
             }
         }

@@ -1,5 +1,8 @@
 package cc.ysocial.android.post.menu
 
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import cc.ysocial.android.ui.theme.Corners
 import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
@@ -17,15 +20,15 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import cc.ysocial.android.ui.components.AlertDialog
+import cc.ysocial.android.ui.components.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
+import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -141,6 +144,7 @@ private fun PostMenuSheet(controller: PostMenuController, target: MenuTarget) {
     val mine = controller.isMine(post)
     // As of opening it; the server has the last word on an edit started too late.
     val editable = remember(target) { controller.canEdit(post) }
+    val haptics = LocalHapticFeedback.current
 
     fun choose(action: () -> Unit) {
         scope.launch { sheetState.hide() }.invokeOnCompletion {
@@ -170,7 +174,10 @@ private fun PostMenuSheet(controller: PostMenuController, target: MenuTarget) {
                 if (post.saved) R.drawable.ic_bookmark_off else LucideR.drawable.lucide_ic_bookmark,
                 stringResource(if (post.saved) R.string.unsave_post else R.string.save_post),
                 enabled = !controller.isSaving(post),
-            ) { choose { controller.toggleSaved(post) } }
+            ) {
+                haptics.performHapticFeedback(if (post.saved) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+                choose { controller.toggleSaved(post) }
+            }
             val translations = LocalPostTranslations.current
             if (translations != null && translations.canTranslate(post)) {
                 val translation = translations.state(post)
@@ -252,7 +259,7 @@ internal fun MenuRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(Corners.lg)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .heightIn(min = 48.dp)
             .padding(horizontal = 10.dp),
@@ -315,7 +322,7 @@ private fun WhyShownDialog(why: WhyShown, onDismiss: () -> Unit) {
 
 private const val FEED_EXPLANATION_URL = "${BuildConfig.API_URL}/legal/feed?lang=en"
 
-internal val ButtonShape = RoundedCornerShape(10.dp)
+internal val ButtonShape = Corners.lg
 
 /** The web's destructive button: red on a faint red. */
 @Composable

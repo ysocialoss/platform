@@ -1,5 +1,17 @@
 package cc.ysocial.android
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
+import cc.ysocial.android.support.ReportOverlay
+import cc.ysocial.android.support.ContactOverlay
+import cc.ysocial.android.support.SupportApi
+import cc.ysocial.android.ui.components.SidebarPresence
+import cc.ysocial.android.ui.components.LocalSidebarPresence
+import cc.ysocial.android.home.StartupCurtain
+import cc.ysocial.android.events.EventsOverlay
+import cc.ysocial.android.events.EventsApi
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -20,7 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import cc.ysocial.android.auth.AcceptTermsScreen
-import cc.ysocial.android.auth.AuthLoadingScreen
+import cc.ysocial.android.home.HomeLoadingShell
 import cc.ysocial.android.auth.AuthState
 import cc.ysocial.android.auth.OnboardingScreen
 import cc.ysocial.android.auth.SessionController
@@ -29,6 +41,8 @@ import cc.ysocial.android.auth.UnreachableScreen
 import cc.ysocial.android.home.HomeFeeds
 import cc.ysocial.android.home.HomeFeedScreen
 import cc.ysocial.android.navigation.MainScreen
+import cc.ysocial.android.home.ComposerSlot
+import cc.ysocial.shared.composer.ComposerInspiration
 import cc.ysocial.android.post.LocalPostInteractions
 import cc.ysocial.android.post.PostInteractions
 import cc.ysocial.android.post.LocalOpenPost
@@ -67,10 +81,14 @@ import cc.ysocial.android.share.openInBrowser
 import cc.ysocial.android.post.LocalPostTranslations
 import cc.ysocial.android.post.PostTranslations
 import cc.ysocial.shared.api.SuggestionsApi
+import cc.ysocial.android.post.composer.FeedComposer
+import cc.ysocial.android.post.composer.OutgoingPost
+import cc.ysocial.android.post.composer.PostComposerController
 import cc.ysocial.android.post.composer.PostComposerDialog
 import cc.ysocial.android.post.composer.PostComposers
 import cc.ysocial.android.post.ApprovalPromptDialog
-import cc.ysocial.android.post.SignInPromptDialog
+import cc.ysocial.android.post.LoginPromptDialog
+import cc.ysocial.android.post.LoginPromptKind
 import cc.ysocial.android.post.interactionErrorMessage
 import cc.ysocial.shared.network.ApiError
 import cc.ysocial.android.navigation.SignedInAccount
@@ -92,7 +110,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.res.stringResource
 import cc.ysocial.android.account.AccountApis
-import cc.ysocial.android.profile.edit.EditProfileOverlay
 import cc.ysocial.android.push.OpenTarget
 import cc.ysocial.android.push.PushController
 import cc.ysocial.android.push.PushNotification
@@ -101,7 +118,6 @@ import cc.ysocial.android.search.RecentSearches
 import cc.ysocial.android.search.SearchOverlay
 import cc.ysocial.android.settings.AccountSection
 import cc.ysocial.android.settings.BlockedAccountsOverlay
-import cc.ysocial.android.settings.ConnectionsSettings
 import cc.ysocial.android.ui.components.LocalNamePaintsDisabled
 import cc.ysocial.android.voicechat.LocalVoiceChat
 import cc.ysocial.android.voicechat.VoiceChatController
@@ -153,6 +169,7 @@ import cc.ysocial.shared.network.MediaUrl
 import cc.ysocial.android.celebrations.OwnPicture
 import cc.ysocial.android.advent.AdventCalendarOverlay
 import cc.ysocial.android.home.HomeMenuItem
+import cc.ysocial.android.landing.GuestLanding
 
 // Same scrims enableEdgeToEdge() uses by default for 3-button navigation.
 private val LightNavScrim = android.graphics.Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
@@ -184,44 +201,53 @@ class MainActivity : ComponentActivity() {
             YsocialTheme(darkTheme = dark, oledBlack = appearance.oledDark) {
                 val app = application as YsocialApp
                 OfflineNotice {
-                UpdateGate {
+                UpdateGate(app.updater) {
                     CompositionLocalProvider(
                         LocalPostMedia provides app.postMedia,
                         LocalCelebrations provides app.celebrations,
                         LocalAdvent provides app.advent,
                         LocalEveStarSince provides app.celebrations.today.eveStarSince,
+                        LocalSidebarPresence provides remember { SidebarPresence() },
                     ) {
-                        AuthGate(
-                            session = session,
-                            profiles = app.profiles,
-                            homeFeeds = app.homeFeeds,
-                            interactions = app.postInteractions,
-                            realtime = app.realtime,
-                            dm = app.dm,
-                            notifications = app.notifications,
-                            posts = app.posts,
-                            feed = app.feed,
-                            trending = app.trending,
-                            feedTracker = app.feedTracker,
-                            composers = app.composers,
-                            postMenu = app.postMenu,
-                            relations = app.relations,
-                            appearance = appearance,
-                            changelog = app.changelog,
-                            translations = app.translations,
-                            suggestions = app.suggestions,
-                            search = app.search,
-                            recentSearches = app.recentSearches,
-                            accountApis = app.accountApis,
-                            advent = app.advent,
-                            push = app.push,
-                            voiceChat = app.voiceChat,
-                            presence = app.presence,
-                            calls = app.calls,
-                            opening = opening,
-                            onOpenLink = { opening = it },
-                            onOpened = { opening = null },
-                        )
+                        val startupState = app.session.state
+                        StartupCurtain(
+                            ready = startupState !is AuthState.Loading &&
+                                (startupState !is AuthState.Active || !app.homeFeeds.latest.loading),
+                        ) {
+                            AuthGate(
+                                session = session,
+                                profiles = app.profiles,
+                                homeFeeds = app.homeFeeds,
+                                interactions = app.postInteractions,
+                                realtime = app.realtime,
+                                dm = app.dm,
+                                notifications = app.notifications,
+                                posts = app.posts,
+                                feed = app.feed,
+                                trending = app.trending,
+                                feedTracker = app.feedTracker,
+                                composers = app.composers,
+                                postMenu = app.postMenu,
+                                relations = app.relations,
+                                appearance = appearance,
+                                changelog = app.changelog,
+                                events = app.events,
+                                support = app.support,
+                                translations = app.translations,
+                                suggestions = app.suggestions,
+                                search = app.search,
+                                recentSearches = app.recentSearches,
+                                accountApis = app.accountApis,
+                                advent = app.advent,
+                                push = app.push,
+                                voiceChat = app.voiceChat,
+                                presence = app.presence,
+                                calls = app.calls,
+                                opening = opening,
+                                onOpenLink = { opening = it },
+                                onOpened = { opening = null },
+                            )
+                        }
                     }
                 }
                 }
@@ -270,6 +296,8 @@ private fun AuthGate(
     relations: RelationsController,
     appearance: AppearanceSettings,
     changelog: ChangelogController,
+    events: EventsApi,
+    support: SupportApi,
     translations: PostTranslations,
     suggestions: SuggestionsApi,
     search: SearchApi,
@@ -293,6 +321,8 @@ private fun AuthGate(
             handle = it.user.handle,
             pronouns = it.user.pronouns,
             avatarUrl = it.user.avatarUrl,
+            paint = it.user.paint?.definition,
+            star = it.user.eveStar,
         )
     }
     // Likes, reposts and what's visible depend on who is looking: reload when that changes. Not
@@ -356,7 +386,7 @@ private fun AuthGate(
     val openTopic: (String) -> Unit = { topic -> if (postStack.lastOrNull() != "t:$topic") postStack.add("t:$topic") }
     // Outside a post view, the reply button opens the post's view ready to reply.
     val replyTo: (Post) -> Unit = { post ->
-        if (!interactions.canReply) interactions.promptForAccess() else postStack.add("r:" + post.id)
+        if (!interactions.canReply) interactions.promptForAccess(LoginPromptKind.Reply) else postStack.add("r:" + post.id)
     }
     // The plus button's composer. What's in it outlives closing it, until it's posted or discarded.
     var newPostOpen by rememberSaveable { mutableStateOf(false) }
@@ -365,12 +395,12 @@ private fun AuthGate(
         if (viewerKnown) {
             composers.viewerChanged(composerViewer)
             postMenu.viewerChanged(composerViewer)
-            relations.viewerChanged(composerViewer)
+            relations.viewerChanged(composerViewer, active?.user?.handle)
         }
     }
     // The repost menu's "Quote" opens a composer for a quote of that post.
     val quotePost: (Post) -> Unit = { post ->
-        if (!interactions.canReply) interactions.promptForAccess() else composers.startQuote(post)
+        if (!interactions.canReply) interactions.promptForAccess(LoginPromptKind.Quote) else composers.startQuote(post)
     }
     // The share sheet of a post or profile, while it's open.
     var sharing by remember { mutableStateOf<ShareTarget?>(null) }
@@ -379,12 +409,14 @@ private fun AuthGate(
     var sharingImage by remember { mutableStateOf<Post?>(null) }
     // The full changelog, from the profile's megaphone button.
     var changelogOpen by rememberSaveable { mutableStateOf(false) }
+    var eventsOpen by rememberSaveable { mutableStateOf(false) }
+    var reportOpen by rememberSaveable { mutableStateOf(false) }
+    var contactOpen by rememberSaveable { mutableStateOf(false) }
     // Saved posts, from the profile's bookmark button.
     var savedOpen by rememberSaveable { mutableStateOf(false) }
     // Search, from the home header.
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     // Editing the own profile, from the profile and the settings.
-    var editProfileOpen by rememberSaveable { mutableStateOf(false) }
     var blockedOpen by rememberSaveable { mutableStateOf(false) }
     var moderationOpen by rememberSaveable { mutableStateOf(false) }
     var navigationOpen by rememberSaveable { mutableStateOf(false) }
@@ -448,7 +480,39 @@ private fun AuthGate(
         }
         onOpened()
     }
-    val showHome: () -> Unit = { showTab = ShowTab(BottomNavTab.Home) }
+    val publishNewPost: (PostComposerController, OutgoingPost, () -> Unit) -> Unit = { controller, outgoing, onFailed ->
+        interactions.sendPost(
+            outgoing,
+            onSent = { post ->
+                homeFeeds.addOwnPost(post)
+                post.attachments.voiceChat?.let { voiceChat.request(VoiceChatTarget(post.id, post.text, it.hostId)) }
+                outgoing.draftId?.let(controller::draftPosted)
+            },
+            onFailed = { failed ->
+                controller.restore(failed)
+                onFailed()
+            },
+        )
+    }
+    val composerSlot = composers.newPost?.takeIf { active != null }?.let { controller ->
+        ComposerSlot(
+            placeholder = ComposerInspiration.label(controller.inspiration),
+            onOpen = { if (interactions.canReply) newPostOpen = true else interactions.promptForAccess() },
+            inline = if (interactions.canReply) {
+                {
+                    FeedComposer(
+                        controller = controller,
+                        viewerId = composerViewer,
+                        postError = interactions.postError,
+                        onClearPostError = interactions::clearPostError,
+                        onPublish = { outgoing -> publishNewPost(controller, outgoing) {} },
+                    )
+                }
+            } else {
+                null
+            },
+        )
+    }
     var statusOpen by rememberSaveable { mutableStateOf(false) }
     // Straight into the chat with someone, from their profile. Without this phone set up, Messages says what's missing.
     val messagePerson: (String) -> Unit = { handle ->
@@ -475,7 +539,7 @@ private fun AuthGate(
     }
     // Nothing over the tabs: what's under it isn't being read.
     val tabsVisible = postStack.isEmpty() && dm.openConversationId == null && !dm.settingsOpen && !savedOpen && !searchOpen &&
-        !editProfileOpen && !blockedOpen && !changelogOpen && !newPostOpen && composers.quote == null
+        !blockedOpen && !changelogOpen && !reportOpen && !contactOpen && !newPostOpen && composers.quote == null
     val browser = LocalUriHandler.current
     CompositionLocalProvider(
         LocalUriHandler provides remember(browser) { SiteLinks(browser, onOpenLink) },
@@ -502,7 +566,9 @@ private fun AuthGate(
             LocalPostTranslations provides translations,
             LocalFeedTracker provides feedTracker,
         ) {
+            val searchShift by animateFloatAsState(if (searchOpen && active != null) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "searchShift")
             MainScreen(
+                modifier = Modifier.graphicsLayer { translationX = -searchShift * size.width },
                 appearance = appearance,
                 account = account,
                 banners = buildList {
@@ -544,7 +610,7 @@ private fun AuthGate(
                 tabs = tabs,
                 hiddenTabs = allowedTabs - tabs.toSet(),
                 showHidden = appearance.showHiddenTabs,
-                followingContent = { onTab -> FollowingScreen(homeFeeds, onTab && tabsVisible, interactions.outgoingPosts) },
+                followingContent = { onTab -> FollowingScreen(homeFeeds, onTab && tabsVisible, interactions.outgoingPosts, composerSlot) },
                 searchContent = {
                     CompositionLocalProvider(LocalFeedPlace provides FeedPlace(FeedSurface.Search, active = tabsVisible)) {
                         SearchScreen(api = search, recent = recentSearches, onBack = null)
@@ -559,8 +625,11 @@ private fun AuthGate(
                 onMenuItem = { item ->
                     val url = item.url(BuildConfig.API_URL)
                     when {
+                        item == HomeMenuItem.Report -> reportOpen = true
+                        item == HomeMenuItem.Contact -> contactOpen = true
                         url != null -> openInBrowser(context, url)
                         item == HomeMenuItem.Advent -> advent.openCalendar()
+                        item == HomeMenuItem.Events -> eventsOpen = true
                         else -> changelogOpen = true
                     }
                 },
@@ -574,7 +643,25 @@ private fun AuthGate(
                         outgoing = interactions.outgoingPosts,
                         onMenuClick = onMenuClick,
                         onSearchClick = { searchOpen = true },
+                        composer = composerSlot,
                     )
+                },
+                onSignIn = { session.signIn(context) },
+                onStatusClick = if (dmAllowed) ({ statusOpen = true }) else null,
+                onSavedPosts = { if (interactions.canReply) savedOpen = true else interactions.promptForAccess(LoginPromptKind.Login) },
+                onBlockedAccounts = { blockedOpen = true },
+                guestContent = if (state is AuthState.SignedOut) {
+                    {
+                        GuestLanding(
+                            feeds = homeFeeds,
+                            trending = trending,
+                            active = tabsVisible,
+                            onJoin = { session.signIn(context) },
+                            onLogIn = { session.signIn(context) },
+                        )
+                    }
+                } else {
+                    null
                 },
                 messagesContent = {
                     MessagesScreen(controller = dm, access = messagesAccess, onSignIn = { session.signIn(context) })
@@ -604,7 +691,6 @@ private fun AuthGate(
                         dm = dm,
                         push = push,
                         onSignIn = { session.signIn(context) },
-                        onEditProfile = { editProfileOpen = true },
                         onProfileChanged = profileChanged,
                         onBlockedAccounts = { blockedOpen = true },
                         onModeration = { moderationOpen = true },
@@ -620,10 +706,9 @@ private fun AuthGate(
                         AccountProfileScreen(
                             account = account,
                             api = profiles,
-                            onSettingsClick = openSettings,
-                            onChangelogClick = { changelogOpen = true },
-                            onSavedPostsClick = { if (interactions.canReply) savedOpen = true else interactions.promptForAccess() },
-                            onEditProfileClick = { editProfileOpen = true },
+                            onEditProfileClick = openSettings,
+                            accountApis = accountApis,
+                            onProfileChanged = profileChanged,
                             edits = profileEdits,
                             cache = profileCache,
                         )
@@ -673,19 +758,8 @@ private fun AuthGate(
                 SavedPostsOverlay(visible = savedOpen && active != null, api = posts, onClose = { savedOpen = false })
             }
             BlockedAccountsOverlay(visible = blockedOpen && dmAllowed, relations = relations, onClose = { blockedOpen = false })
-            if (account != null) {
-                EditProfileOverlay(
-                    visible = editProfileOpen,
-                    apis = accountApis,
-                    handle = account.handle,
-                    cached = profileCache[account.handle]?.profile,
-                    connections = if (dmAllowed) ({ ConnectionsSettings(accountApis, onChanged = profileChanged) }) else null,
-                    onChanged = profileChanged,
-                    onClose = { editProfileOpen = false },
-                )
-            }
             CompositionLocalProvider(LocalFeedPlace provides FeedPlace(FeedSurface.Search, active = postStack.isEmpty())) {
-                SearchOverlay(visible = searchOpen, api = search, recent = recentSearches, onClose = { searchOpen = false })
+                SearchOverlay(visible = searchOpen && active != null, api = search, recent = recentSearches, onClose = { searchOpen = false })
             }
             // Keyed by position, so each stacked view keeps its own scroll and loaded thread.
             postStack.forEachIndexed { index, entry ->
@@ -701,13 +775,13 @@ private fun AuthGate(
                         TopicScreen(
                             topic = entry.removePrefix("t:"),
                             feed = feed,
-                            onBack = { postStack.removeAt(postStack.lastIndex) },
+                            onBack = { if (postStack.size == index + 1) postStack.removeAt(index) },
                         )
                     } else if (index == postStack.lastIndex && entry.startsWith("u:")) {
                         UserProfileScreen(
                             handle = entry.removePrefix("u:"),
                             api = profiles,
-                            onBack = { postStack.removeAt(postStack.lastIndex) },
+                            onBack = { if (postStack.size == index + 1) postStack.removeAt(index) },
                             viewerHandle = account?.handle,
                             cache = profileCache,
                             onMessage = if (dmAllowed) messagePerson else null,
@@ -718,8 +792,8 @@ private fun AuthGate(
                             api = posts,
                             focusReply = entry.startsWith("r:"),
                             composers = composers,
-                            avatarUrl = account?.avatarUrl,
-                            onBack = {
+                            onBack = back@{
+                                if (postStack.size != index + 1) return@back
                                 // Its unsent replies go with it, unless the same post is still open further down.
                                 val threadId = entry.removePrefix("r:")
                                 postStack.removeAt(postStack.lastIndex)
@@ -749,6 +823,9 @@ private fun AuthGate(
             onClose = { moderationOpen = false },
         )
         AdventCalendarOverlay(advent = advent, viewer = active?.user, onStarEarned = session::reloadQuietly)
+        EventsOverlay(visible = eventsOpen, api = events, onClose = { eventsOpen = false })
+        ContactOverlay(visible = contactOpen, api = support, onReport = { reportOpen = true }, onClose = { contactOpen = false })
+        ReportOverlay(visible = reportOpen, api = support, onClose = { reportOpen = false })
         ChangelogOverlay(
             visible = changelogOpen,
             load = changelog::history,
@@ -784,22 +861,8 @@ private fun AuthGate(
                 },
                 onPublish = { outgoing ->
                     // Shown at the top of Home at once; the composer closes without waiting.
-                    interactions.sendPost(
-                        outgoing,
-                        onSent = { post ->
-                            homeFeeds.addOwnPost(post)
-                            // The server ends a chat nobody joins.
-                            post.attachments.voiceChat?.let { voiceChat.request(VoiceChatTarget(post.id, post.text, it.hostId)) }
-                            outgoing.draftId?.let(newPost::draftPosted)
-                        },
-                        onFailed = { failed ->
-                            // Back in the composer, with the error, unless a new post was started.
-                            newPost.restore(failed)
-                            newPostOpen = true
-                        },
-                    )
+                    publishNewPost(newPost, outgoing) { newPostOpen = true }
                     newPostOpen = false
-                    showHome()
                 },
             )
         }
@@ -824,15 +887,15 @@ private fun AuthGate(
                             }
                         },
                     )
-                    showHome()
                 },
             )
         }
         if (interactions.approvalPrompt) {
             ApprovalPromptDialog(onDismiss = interactions::dismissApprovalPrompt)
         }
-        if (interactions.signInPrompt) {
-            SignInPromptDialog(
+        interactions.signInPrompt?.let { prompt ->
+            LoginPromptDialog(
+                prompt = prompt,
                 onSignIn = {
                     interactions.dismissSignInPrompt()
                     session.signIn(context)
@@ -841,7 +904,7 @@ private fun AuthGate(
             )
         }
         when (state) {
-            AuthState.Loading -> AuthLoadingScreen()
+            AuthState.Loading -> HomeLoadingShell()
             is AuthState.Unreachable -> UnreachableScreen(
                 error = state.error,
                 onRetry = session::refresh,

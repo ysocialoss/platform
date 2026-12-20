@@ -1,5 +1,8 @@
 package cc.ysocial.android.dm
 
+import cc.ysocial.shared.text.LinkTarget
+import cc.ysocial.shared.text.PostText
+import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,7 +25,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,7 +63,7 @@ import coil3.compose.AsyncImage
 import com.composables.icons.lucide.R as LucideR
 import cc.ysocial.android.ui.components.PaintedName
 
-private val CardShape = RoundedCornerShape(14.dp)
+private val CardShape = Corners.xl
 private val CardWidth = 280.dp
 
 /** The message is only a post or profile link: its card stands in for the text. */
@@ -74,7 +77,14 @@ fun isOnlyCard(text: String): Boolean {
 @Composable
 fun MessageEmbedCards(text: String, thread: ThreadController) {
     val media = LocalPostMedia.current ?: return
-    val embeds = remember(text, media.ownHosts) { MessageEmbeds.of(text, media.ownHosts) }
+    val embeds = remember(text, media.ownHosts) {
+        val found = MessageEmbeds.of(text, media.ownHosts)
+        val asSites = MessageEmbeds.of(text).filterIsInstance<MessageEmbed.Website>().associateBy { it.href }
+        val ownSites = PostText.links(text, media.ownHosts)
+            .filter { link -> link.target == LinkTarget.Owned && found.none { it.href == link.href } }
+            .mapNotNull { asSites[it.href] }
+        (found + ownSites).distinctBy { it.href }.take(MessageEmbeds.MAX)
+    }
     if (embeds.isEmpty()) return
     // Each card brings its own top margin, like the post card and skeletons it shares with the feed.
     Column(Modifier.widthIn(max = CardWidth)) {
@@ -123,7 +133,7 @@ private fun ProfileEmbedCard(embed: MessageEmbed.Profile, linked: LinkedProfile?
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (profile != null) {
-                    UserAvatar(profile.avatarUrl, Modifier.size(40.dp), CircleShape)
+                    UserAvatar(profile.avatarUrl, Modifier.size(40.dp), CircleShape, name = profile.displayName.ifBlank { profile.handle })
                 } else {
                     Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant))
                 }

@@ -1,5 +1,6 @@
 package cc.ysocial.android.post.menu
 
+import cc.ysocial.android.post.LoginPromptKind
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -338,7 +339,7 @@ class PostMenuController(
     fun startReport(post: Post) = startReport(ReportSubject.OfPost(post))
 
     fun startReport(subject: ReportSubject) {
-        if (interactions.canReply) report = Report(subject) else interactions.promptForAccess()
+        if (interactions.canReply) report = Report(subject) else interactions.promptForAccess(LoginPromptKind.Login)
     }
 
     fun closeReport() {

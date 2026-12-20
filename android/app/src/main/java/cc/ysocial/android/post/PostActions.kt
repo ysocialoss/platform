@@ -1,5 +1,10 @@
 package cc.ysocial.android.post
 
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import cc.ysocial.android.ui.components.ActionMenuSheet
+import cc.ysocial.android.ui.components.ActionMenuItem
+import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -10,9 +15,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -112,6 +114,15 @@ private fun PostActionRow(
 ) {
     val liked = state.liked
     val reposted = state.reposted
+    val haptics = LocalHapticFeedback.current
+    val like = {
+        haptics.performHapticFeedback(if (liked) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+        onLike()
+    }
+    val repost = {
+        haptics.performHapticFeedback(if (reposted) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+        onRepost()
+    }
     Row(
         modifier = modifier.offset(x = (-8).dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -124,7 +135,7 @@ private fun PostActionRow(
             count = state.likes,
             active = liked,
             activeColor = LikeRed,
-            onClick = onLike,
+            onClick = like,
         )
         PostAction(
             icon = painterResource(LucideR.drawable.lucide_ic_message_circle),
@@ -139,7 +150,7 @@ private fun PostActionRow(
                 count = state.reposts,
                 active = reposted,
                 activeColor = RepostGreen,
-                onClick = onRepost,
+                onClick = repost,
             )
         } else {
             var menu by remember { mutableStateOf(false) }
@@ -152,24 +163,15 @@ private fun PostActionRow(
                     activeColor = RepostGreen,
                     onClick = { menu = true },
                     onLongClickLabel = stringResource(if (reposted) R.string.undo_repost else R.string.repost),
-                    onLongClick = onRepost,
+                    onLongClick = repost,
                 )
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(if (reposted) R.string.undo_repost else R.string.repost)) },
-                        leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_repeat_2), null, Modifier.size(18.dp)) },
-                        onClick = {
-                            menu = false
-                            onRepost()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.quote)) },
-                        leadingIcon = { Icon(painterResource(LucideR.drawable.lucide_ic_quote), null, Modifier.size(18.dp)) },
-                        onClick = {
-                            menu = false
-                            onQuote()
-                        },
+                if (menu) {
+                    ActionMenuSheet(
+                        items = listOf(
+                            ActionMenuItem(stringResource(if (reposted) R.string.undo_repost else R.string.repost), LucideR.drawable.lucide_ic_repeat_2, onClick = repost),
+                            ActionMenuItem(stringResource(R.string.quote), LucideR.drawable.lucide_ic_quote, onClick = onQuote),
+                        ),
+                        onDismiss = { menu = false },
                     )
                 }
             }
@@ -181,7 +183,7 @@ private fun PostActionRow(
                 contentDescription = label,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(Corners.md)
                     .clickable(role = Role.Button, onClickLabel = label, onClick = onShare)
                     .padding(horizontal = 8.dp, vertical = ActionPadding)
                     .size(14.dp),
@@ -227,7 +229,7 @@ private fun PostAction(
     }
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(Corners.md)
             .then(interaction)
             .padding(horizontal = 8.dp, vertical = ActionPadding),
         verticalAlignment = Alignment.CenterVertically,
