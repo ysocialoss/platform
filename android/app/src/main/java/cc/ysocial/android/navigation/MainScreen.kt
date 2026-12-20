@@ -273,7 +273,10 @@ fun MainScreen(
                     position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
                     onSelect = { index ->
                         if (index == pagerState.targetPage && pages.getOrNull(index) == BottomNavTab.Search) searchFocus++
-                        if (index == pagerState.targetPage && pages.getOrNull(index) == BottomNavTab.Home) homeTop++
+                        if (index == pagerState.targetPage && pages.getOrNull(index) == BottomNavTab.Home) {
+                            homeTop++
+                            navScroll.reset()
+                        }
                         scope.launch { pagerState.animateScrollToPage(index) }
                     },
                     onProfileHold = onProfileTabHold,
