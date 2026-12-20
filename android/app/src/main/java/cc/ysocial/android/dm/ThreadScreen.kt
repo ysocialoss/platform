@@ -1,5 +1,6 @@
 package cc.ysocial.android.dm
 
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.core.VisibilityThreshold
@@ -530,6 +531,8 @@ private fun MessageList(
             .filter { it >= listState.layoutInfo.totalItemsCount - 5 }
             .collect { thread.loadOlder() }
     }
+    val arrivals = remember(thread) { HashMap<String, Animatable<Float, AnimationVector1D>>() }
+    val lift = with(LocalDensity.current) { 28.dp.toPx() }
     LazyColumn(
         state = listState,
         reverseLayout = true,
@@ -557,32 +560,23 @@ private fun MessageList(
         val newest = items.firstOrNull()
         val outgoingHeader = newest == null || newest.system != null || newest.senderId != thread.selfId ||
             System.currentTimeMillis() - newest.createdAtMillis > RUN_GAP_MS
-        itemsIndexed(outgoing, key = { _, message -> message.id }, contentType = { _, _ -> "outgoing" }) { index, message ->
-            val enter = remember { Animatable(0f) }
-            LaunchedEffect(Unit) { enter.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)) }
-            val lift = with(LocalDensity.current) { 28.dp.toPx() }
-            Box(
-                Modifier
-                    .animateItem(ItemFade, ItemPlacement, ItemFadeOut)
-                    .graphicsLayer {
-                        translationY = (1f - enter.value) * lift
-                        val scale = 0.94f + 0.06f * enter.value
-                        scaleX = scale
-                        scaleY = scale
-                        transformOrigin = TransformOrigin(0f, 1f)
-                    },
-            ) {
+        itemsIndexed(outgoing, key = { _, message -> message.id }, contentType = { _, _ -> "message" }) { index, message ->
+            val enter = arrivals.getOrPut(message.id) { Animatable(0f) }
+            LaunchedEffect(message.id) { enter.animateTo(1f, ArrivalSpring) }
+            Box(Modifier.animateItem(ItemFade, ItemPlacement, ItemFadeOut).arrival(enter, lift)) {
                 OutgoingRow(message, thread, context, header = outgoingHeader && index == outgoing.lastIndex || message.preview.replyTo != null, quoted = message.preview.replyTo?.let { byId[it] })
             }
         }
         itemsIndexed(items, key = { _, message -> message.id }, contentType = { _, message -> if (message.system == null) "message" else "event" }) { index, message ->
             val older = items.getOrNull(index + 1)
-            val settle = remember(message.id) { Animatable(if (message.id in thread.justSent) 0.65f else 1f) }
-            LaunchedEffect(message.id) {
-                if (settle.value < 1f) settle.animateTo(1f, tween(320))
-                thread.justSent -= message.id
+            val enter = arrivals[message.id]
+            if (enter != null) {
+                LaunchedEffect(message.id) {
+                    enter.animateTo(1f, ArrivalSpring)
+                    arrivals.remove(message.id)
+                }
             }
-            Column(Modifier.animateItem(ItemFade, ItemPlacement, ItemFadeOut).graphicsLayer { alpha = settle.value }) {
+            Column(Modifier.animateItem(ItemFade, ItemPlacement, ItemFadeOut).arrival(enter, lift)) {
                 if (older == null || !sameDay(older.createdAtMillis, message.createdAtMillis)) DayDivider(message.createdAtMillis)
                 if (message.id == thread.firstUnread) UnreadSeparator()
                 MessageRow(
@@ -671,6 +665,16 @@ private fun OutgoingRow(message: OutgoingMessage, thread: ThreadController, cont
 
 private val BodyStyle = TextStyle(fontSize = 14.sp, lineHeight = 22.sp)
 private val ItemFade = tween<Float>(220)
+private val ArrivalSpring = spring<Float>(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
+
+private fun Modifier.arrival(enter: Animatable<Float, AnimationVector1D>?, lift: Float): Modifier =
+    if (enter == null) this else graphicsLayer {
+        translationY = (1f - enter.value) * lift
+        val scale = 0.94f + 0.06f * enter.value
+        scaleX = scale
+        scaleY = scale
+        transformOrigin = TransformOrigin(0f, 1f)
+    }
 private val ItemFadeOut = tween<Float>(160)
 private val ItemPlacement = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold)
 private const val HEART = "\u2764\uFE0F"

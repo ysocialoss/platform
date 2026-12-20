@@ -2,7 +2,6 @@
 
 package cc.ysocial.android.dm
 
-import androidx.compose.runtime.mutableStateSetOf
 import android.util.LruCache
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -87,7 +86,6 @@ class ThreadController(
         private set
     var outgoing by mutableStateOf<List<OutgoingMessage>>(emptyList())
         private set
-    val justSent = mutableStateSetOf<String>()
     var busy by mutableStateOf(false)
         private set
     var actionError by mutableStateOf<String?>(null)
@@ -272,9 +270,7 @@ class ThreadController(
                     messages = messages
                         .filter { old -> newestPage == null || old.sequence.toLong() < newestPage || old.id in byId }
                         .map { byId[it.id] ?: it } + fresh.filter { it.id !in known }
-                    val confirmed = outgoing.filter { pending -> messages.any { it.id == pending.id } }.map { it.id }
-                    justSent += confirmed
-                    outgoing = outgoing.filter { it.id !in confirmed }
+                    outgoing = outgoing.filter { pending -> messages.none { it.id == pending.id } }
                     if (fresh.isNotEmpty()) markRead()
                 } catch (cancel: CancellationException) {
                     throw cancel
