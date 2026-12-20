@@ -98,6 +98,36 @@ class AppLoginTest {
     }
 
     @Test
+    fun stagingLoginStoresTheToken() = runTest {
+        val store = InMemorySessionTokenStore()
+        val api = app(store) { request ->
+            when (request.url.encodedPath) {
+                "/auth/staging/personas" -> respond(
+                    """{"personas":[{"name":"creator","description":"Writes posts","role":"user","state":"active"}]}""",
+                    HttpStatusCode.OK,
+                    jsonHeaders,
+                )
+                "/auth/staging/login" -> {
+                    assertEquals(
+                        """{"persona":"creator","password":"secret","client":"app"}""",
+                        request.body.toByteArray().decodeToString(),
+                    )
+                    respond(
+                        """{"token":"st4g3","expiresAt":"2026-12-29T00:00:00.000Z","needsOnboarding":false}""",
+                        HttpStatusCode.OK,
+                        jsonHeaders,
+                    )
+                }
+                else -> error("unexpected ${request.url}")
+            }
+        }
+
+        assertEquals(listOf("creator"), api.stagingPersonas().map { it.name })
+        api.stagingLogin("creator", "secret")
+        assertEquals("st4g3", store.get())
+    }
+
+    @Test
     fun rejectedCodeKeepsTheStoreEmpty() = runTest {
         val store = InMemorySessionTokenStore()
         val api = app(store) { respond("""{"error":"invalid_login_code"}""", HttpStatusCode.BadRequest, jsonHeaders) }
