@@ -1,5 +1,8 @@
 package cc.ysocial.android.dm
 
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.animation.scaleIn
@@ -156,6 +159,14 @@ internal fun Composer(thread: ThreadController, context: ConversationContext, dm
     LaunchedEffect(editing?.id) {
         if (editing != null) write(editing.payload?.text.orEmpty()) else if (text != draft.text) write(draft.text)
     }
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(replying?.id, editing?.id) {
+        if (replying != null || editing != null) {
+            runCatching { focus.requestFocus() }
+            keyboard?.show()
+        }
+    }
     LaunchedEffect(holdHint) {
         if (holdHint) {
             delay(2_000)
@@ -301,7 +312,7 @@ internal fun Composer(thread: ThreadController, context: ConversationContext, dm
                         cursorBrush = caretBrush(),
                         maxLines = 6,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                        modifier = Modifier.weight(1f).padding(horizontal = 6.dp, vertical = 14.dp),
+                        modifier = Modifier.weight(1f).focusRequester(focus).padding(horizontal = 6.dp, vertical = 14.dp),
                         decorationBox = { inner ->
                             Box(contentAlignment = Alignment.CenterStart) {
                                 if (text.isEmpty()) {
