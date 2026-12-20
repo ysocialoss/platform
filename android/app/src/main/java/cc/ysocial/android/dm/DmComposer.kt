@@ -1,5 +1,14 @@
 package cc.ysocial.android.dm
 
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
@@ -260,6 +269,7 @@ internal fun Composer(thread: ThreadController, context: ConversationContext, dm
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = 6.dp)
+                .animateContentSize(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow))
                 .clip(BoxShape)
                 .background(colors.surfaceContainerHigh),
         ) {
@@ -330,42 +340,56 @@ internal fun Composer(thread: ThreadController, context: ConversationContext, dm
                     )
                 }
                 val showMic = if (recording != null) !locked else text.isBlank() && editing == null && attached.isEmpty()
-                if (showMic) {
-                    MicButton(
-                        recording = recording != null,
-                        drag = drag,
-                        hint = holdHint,
-                        onTap = {
-                            haptics.performHapticFeedback(HapticFeedbackType.Reject)
-                            holdHint = true
-                        },
-                        onStart = {
-                            holdHint = false
-                            startRecording()
-                        },
-                        onDrag = { drag = it },
-                        onLock = { locked = true },
-                        onCancel = ::discardRecording,
-                        onRelease = ::sendRecording,
-                    )
-                } else if (recording != null) {
-                    SendButton(enabled = true, editing = false, onClick = ::sendRecording)
-                } else {
-                    SendButton(enabled = canSend && !thread.busy, editing = editing != null) {
-                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                        if (editing != null) {
-                            thread.sendText(text)
-                        } else {
-                            if (attached.isEmpty()) {
+                val trailing = when {
+                    showMic -> Trailing.Mic
+                    recording != null -> Trailing.SendRecording
+                    else -> Trailing.Send
+                }
+                AnimatedContent(
+                    targetState = trailing,
+                    transitionSpec = {
+                        (scaleIn(spring(dampingRatio = 0.55f, stiffness = 520f), initialScale = 0.5f) + fadeIn(tween(120))) togetherWith
+                            (scaleOut(tween(110), targetScale = 0.5f) + fadeOut(tween(110))) using SizeTransform(clip = false)
+                    },
+                    label = "trailing",
+                ) { shown ->
+                    if (shown == Trailing.Mic) {
+                        MicButton(
+                            recording = recording != null,
+                            drag = drag,
+                            hint = holdHint,
+                            onTap = {
+                                haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                                holdHint = true
+                            },
+                            onStart = {
+                                holdHint = false
+                                startRecording()
+                            },
+                            onDrag = { drag = it },
+                            onLock = { locked = true },
+                            onCancel = ::discardRecording,
+                            onRelease = ::sendRecording,
+                        )
+                    } else if (shown == Trailing.SendRecording) {
+                        SendButton(enabled = true, editing = false, onClick = ::sendRecording)
+                    } else {
+                        SendButton(enabled = canSend && !thread.busy, editing = editing != null) {
+                            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                            if (editing != null) {
                                 thread.sendText(text)
                             } else {
-                                attached.forEachIndexed { index, file -> thread.sendFile(file, caption = if (index == 0) text else "") }
+                                if (attached.isEmpty()) {
+                                    thread.sendText(text)
+                                } else {
+                                    attached.forEachIndexed { index, file -> thread.sendFile(file, caption = if (index == 0) text else "") }
+                                }
+                                draft.files = emptyList()
+                                draft.text = ""
+                                write("")
                             }
-                            draft.files = emptyList()
-                            draft.text = ""
-                            write("")
+                            lastTyping = 0
                         }
-                        lastTyping = 0
                     }
                 }
             }
@@ -767,7 +791,26 @@ private fun RecordingContent(recorder: VoiceRecorder, locked: Boolean, drag: Off
 
 @Composable
 private fun SendButton(enabled: Boolean, editing: Boolean, onClick: () -> Unit) {
-    FilledIconButton(onClick = onClick, enabled = enabled, shape = CircleShape, modifier = Modifier.padding(start = 2.dp).size(38.dp)) {
+    val scope = rememberCoroutineScope()
+    val bounce = remember { Animatable(1f) }
+    FilledIconButton(
+        onClick = {
+            scope.launch {
+                bounce.snapTo(0.8f)
+                bounce.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 700f))
+            }
+            onClick()
+        },
+        enabled = enabled,
+        shape = CircleShape,
+        modifier = Modifier
+            .padding(start = 2.dp)
+            .size(38.dp)
+            .graphicsLayer {
+                scaleX = bounce.value
+                scaleY = bounce.value
+            },
+    ) {
         Icon(
             painterResource(if (editing) LucideR.drawable.lucide_ic_check else LucideR.drawable.lucide_ic_arrow_up),
             stringResource(if (editing) R.string.dm_save_edit else R.string.send),
@@ -775,3 +818,5 @@ private fun SendButton(enabled: Boolean, editing: Boolean, onClick: () -> Unit) 
         )
     }
 }
+
+private enum class Trailing { Mic, SendRecording, Send }
