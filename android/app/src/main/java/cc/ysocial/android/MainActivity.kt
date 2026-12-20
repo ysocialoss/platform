@@ -146,6 +146,7 @@ import cc.ysocial.android.auth.EnterInviteDialog
 import cc.ysocial.android.auth.FeedChoiceDialog
 import cc.ysocial.android.auth.InviteScreen
 import cc.ysocial.android.auth.InviteViewer
+import cc.ysocial.android.auth.StagingLoginDialog
 import cc.ysocial.android.auth.WelcomeDialog
 import cc.ysocial.android.navigation.TopBanner
 import com.composables.icons.lucide.R as LucideR
@@ -942,6 +943,15 @@ private fun AuthGate(
         }
         active?.ban?.let { ban ->
             if (banOpen && active.termsCurrent != false) BanDialog(ban, onOpenProfile = openProfile, onDismiss = { banOpen = false })
+        }
+        if (session.personaPicker) {
+            StagingLoginDialog(
+                loadPersonas = session::stagingPersonas,
+                busy = session.busy,
+                error = session.actionError,
+                onSignIn = session::signInAsPersona,
+                onDismiss = session::closePersonaPicker,
+            )
         }
         if (enteringInvite) {
             EnterInviteDialog(
