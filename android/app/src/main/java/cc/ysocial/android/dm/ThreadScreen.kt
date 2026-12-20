@@ -1,5 +1,9 @@
 package cc.ysocial.android.dm
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import kotlin.math.abs
@@ -508,17 +512,16 @@ private fun MessageList(
         if (typing.isNotEmpty()) {
             item(key = "typing") {
                 val name = context.nameOf(typing.first()) ?: stringResource(R.string.someone)
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
-                    // Everyone typing, their avatars stacked like on the web.
-                    Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
-                        typing.take(3).forEach { id -> UserAvatar(context.avatarOf(id), Modifier.size(20.dp)) }
+                val label = stringResource(R.string.is_typing, name)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(vertical = 6.dp).semantics { contentDescription = label },
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
+                        typing.take(3).forEach { id -> UserAvatar(context.avatarOf(id), Modifier.size(28.dp), userId = id) }
                     }
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        stringResource(R.string.is_typing, name),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Spacer(Modifier.width(10.dp))
+                    TypingDots()
                 }
             }
         }
@@ -932,6 +935,36 @@ private fun SeenBy(receipts: List<Receipt>, context: ConversationContext) {
                     Text("+${receipts.size - MAX_READER_AVATARS}", fontSize = 10.sp, color = colors.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TypingDots() {
+    val transition = rememberInfiniteTransition(label = "typing")
+    val phase by transition.animateFloat(0f, 3f, infiniteRepeatable(tween(1_200, easing = LinearEasing)), label = "dots")
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(3) { index ->
+            val distance = ((phase - index + 3f) % 3f).let { if (it > 1.5f) 3f - it else it }
+            val lift = (1f - distance).coerceIn(0f, 1f)
+            Box(
+                Modifier
+                    .size(7.dp)
+                    .graphicsLayer {
+                        translationY = -lift * 3.dp.toPx()
+                        alpha = 0.4f + lift * 0.6f
+                    }
+                    .clip(CircleShape)
+                    .background(color),
+            )
         }
     }
 }
