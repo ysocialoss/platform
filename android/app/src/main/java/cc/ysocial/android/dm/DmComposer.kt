@@ -379,7 +379,7 @@ internal fun Composer(thread: ThreadController, context: ConversationContext, dm
         }, onDismiss = { gifs = false })
     }
     if (poll) {
-        PollDialog(onCreate = {
+        PollDialog(group = context.isGroup, onCreate = {
             poll = false
             thread.sendPoll(it)
         }, onDismiss = { poll = false })

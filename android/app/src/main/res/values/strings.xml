@@ -334,6 +334,12 @@
     <string name="dm_poll_label">Poll: %1$s</string>
     <string name="dm_poll_option">Option %1$d</string>
     <string name="dm_poll_question">Question</string>
+    <string name="dm_poll_create">Create a poll</string>
+    <string name="dm_poll_hint">Both of you can vote, and change your vote, until it’s deleted.</string>
+    <string name="dm_poll_hint_group">Everyone here can vote, and change their vote, until it’s deleted.</string>
+    <string name="dm_poll_ask">Ask a question</string>
+    <string name="dm_poll_send">Send poll</string>
+    <string name="dm_poll_unique">Each option has to be different.</string>
     <string name="dm_preferences">Preferences</string>
     <string name="dm_read_receipts">Read receipts</string>
     <string name="dm_read_receipts_body">Show people when you\'ve read their messages. When off, you won\'t see theirs either.</string>

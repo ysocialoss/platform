@@ -1,5 +1,10 @@
 package cc.ysocial.android.dm
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
+import cc.ysocial.android.ui.components.Button
+import cc.ysocial.android.ui.components.Sheet
 import cc.ysocial.android.ui.components.AppTextField
 import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.background
@@ -28,7 +33,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import cc.ysocial.android.ui.components.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -182,49 +186,68 @@ private fun gifRatio(item: GifItem): Float {
 }
 
 /** A question with 2 to 6 answers. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PollDialog(onCreate: (MessagePoll) -> Unit, onDismiss: () -> Unit) {
+fun PollDialog(group: Boolean, onCreate: (MessagePoll) -> Unit, onDismiss: () -> Unit) {
     var title by rememberSaveable { mutableStateOf("") }
     val options = remember { mutableStateListOf("", "") }
-    val filled = options.map { it.trim() }.filter { it.isNotEmpty() }
-    val valid = title.isNotBlank() && filled.size >= 2 && filled.distinct().size == filled.size
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.dm_new_poll)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppTextField(
-                    value = title,
-                    onValueChange = { title = it.take(DmPayload.POLL_TITLE) },
-                    label = { Text(stringResource(R.string.dm_poll_question)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                options.forEachIndexed { index, option ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        AppTextField(
-                            value = option,
-                            onValueChange = { options[index] = it.take(DmPayload.POLL_OPTION) },
-                            label = { Text(stringResource(R.string.dm_poll_option, index + 1)) },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (options.size > 2) {
-                            IconButton(onClick = { options.removeAt(index) }) {
-                                Icon(painterResource(LucideR.drawable.lucide_ic_x), stringResource(R.string.dm_remove_option))
-                            }
+    val cleaned = options.map { it.trim() }
+    val filled = cleaned.filter { it.isNotEmpty() }
+    val unique = filled.map { it.lowercase() }.distinct().size == filled.size
+    val valid = title.isNotBlank() && filled.size == cleaned.size && filled.size >= 2 && unique
+    Sheet(onDismiss = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .navigationBarsPadding()
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.dm_poll_create), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                IconButton(onClick = onDismiss) { Icon(painterResource(LucideR.drawable.lucide_ic_x), stringResource(R.string.close), Modifier.size(18.dp)) }
+            }
+            Text(
+                stringResource(if (group) R.string.dm_poll_hint_group else R.string.dm_poll_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            AppTextField(
+                value = title,
+                onValueChange = { title = it.take(DmPayload.POLL_TITLE) },
+                placeholder = { Text(stringResource(R.string.dm_poll_ask)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            options.forEachIndexed { index, option ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AppTextField(
+                        value = option,
+                        onValueChange = { options[index] = it.take(DmPayload.POLL_OPTION) },
+                        placeholder = { Text(stringResource(R.string.dm_poll_option, index + 1)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (options.size > 2) {
+                        IconButton(onClick = { options.removeAt(index) }) {
+                            Icon(painterResource(LucideR.drawable.lucide_ic_x), stringResource(R.string.dm_remove_option), Modifier.size(18.dp))
                         }
                     }
                 }
-                if (options.size < DmPayload.POLL_OPTIONS) {
-                    TextButton(onClick = { options += "" }) { Text(stringResource(R.string.dm_add_option)) }
-                }
             }
-        },
-        confirmButton = {
-            TextButton(enabled = valid, onClick = { onCreate(MessagePoll(title.trim(), filled)) }) { Text(stringResource(R.string.send)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
+            if (!unique) Text(stringResource(R.string.dm_poll_unique), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            Spacer(Modifier.height(4.dp))
+            Button(onClick = { onCreate(MessagePoll(title.trim(), cleaned)) }, enabled = valid, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.dm_poll_send))
+            }
+            TextButton(onClick = { options += "" }, enabled = options.size < DmPayload.POLL_OPTIONS, modifier = Modifier.fillMaxWidth()) {
+                Icon(painterResource(LucideR.drawable.lucide_ic_plus), null, Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.dm_add_option))
+            }
+        }
+    }
 }
 
 /** Shown instead of the text field while recording: a live level, the time, cancel and send. */
