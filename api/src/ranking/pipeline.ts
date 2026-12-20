@@ -5,7 +5,7 @@ import { db } from "../db/index.ts";
 import { feedCandidates, feedRequests, userBlocks } from "../db/schema.ts";
 import { AuthError } from "../auth/provider.ts";
 import { notBlockedSql } from "../blocks.ts";
-import { repostVisibleSql } from "../post-data.ts";
+import { repostVisibleSql, voiceChatAllowedSql } from "../post-data.ts";
 import { loadAncestors } from "../post-ancestors.ts";
 import { attachSelfReplies } from "../self-replies.ts";
 import { loadPosts, loadUsers, type PostRecord, type RepostContexts } from "../feed-entries.ts";
@@ -345,6 +345,7 @@ async function fallbackPage(viewerId: string | null): Promise<RankedPage> {
   const { rows } = await db.execute<{ id: string }>(sql`
     select p.id from posts p join users a on a.id = p.author_id and a.banned_at is null
     where p.parent_id is null and p.hidden_at is null and p.created_at > now() - interval '7 days'
+      and ${voiceChatAllowedSql(viewerId, sql`p.id`)}
       ${viewerId ? sql`and p.author_id <> ${viewerId}::uuid and ${notBlockedSql(viewerId, sql`p.author_id`)}` : sql``}
     order by p.created_at desc limit 20`);
   const postsById = await loadPosts(rows.map((row) => row.id), viewerId);

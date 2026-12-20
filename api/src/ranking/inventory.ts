@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { db } from "../db/index.ts";
 import { notBlockedSql } from "../blocks.ts";
-import { repostVisibleSql } from "../post-data.ts";
+import { repostVisibleSql, voiceChatAllowedSql } from "../post-data.ts";
 
 export const sourceNames = ["recent", "followee_repost", "followee_reply", "followee_like", "popular"] as const;
 export type Source = (typeof sourceNames)[number];
@@ -82,6 +82,7 @@ async function query(viewerId: string | null, chainId: string | null, hours: num
     join posts p on p.id = s.id
     join users a on a.id = p.author_id and a.banned_at is null
     where p.hidden_at is null
+      ${viewerId ? sql`and ${voiceChatAllowedSql(viewerId, sql`p.id`)}` : sql``}
       ${viewerFilters}
       ${controlFilters}
       ${chainFilter}
