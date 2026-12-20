@@ -420,13 +420,35 @@ class ThreadController(
     }
 
     /** Votes for an option; the current one removes the vote. */
-    fun vote(message: DmMessage, option: Int) = act {
-        val current = message.votes.firstOrNull { it.userId == selfId }?.option
-        val next = if (current == option) null else option
-        session.api.vote(conversationId, message.id, next)
-        val others = message.votes.filter { it.userId != selfId }
-        replace(message.copy(votes = others + listOfNotNull(next?.let { cc.ysocial.shared.dm.PollVote(selfId, it) })))
+    fun vote(message: DmMessage, option: Int) {
+        val shown = messages.firstOrNull { it.id == message.id } ?: message
+        val current = shown.votes.firstOrNull { it.userId == selfId }?.option
+        if (current == option) return
+        replace(shown.copy(votes = shown.votes.filter { it.userId != selfId } + cc.ysocial.shared.dm.PollVote(selfId, option)))
+        wantedVotes[message.id] = option
+        if (!voting.add(message.id)) return
+        scope.launch {
+            try {
+                while (true) {
+                    val next = wantedVotes.remove(message.id) ?: break
+                    session.api.vote(conversationId, message.id, next)
+                }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (failure: Exception) {
+                wantedVotes.remove(message.id)
+                messages.firstOrNull { it.id == message.id }?.let { now ->
+                    replace(now.copy(votes = now.votes.filter { it.userId != selfId } + listOfNotNull(current?.let { cc.ysocial.shared.dm.PollVote(selfId, it) })))
+                }
+                actionError = dmErrorMessage(failure)
+            } finally {
+                voting -= message.id
+            }
+        }
     }
+
+    private val voting = HashSet<String>()
+    private val wantedVotes = HashMap<String, Int>()
 
     private fun replace(message: DmMessage) {
         messages = messages.map { if (it.id == message.id) message else it }

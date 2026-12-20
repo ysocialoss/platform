@@ -107,6 +107,7 @@ class PostInteractions(
     /** Per post with a poll: the poll it was loaded with, and the poll after the viewer's vote. */
     private val polls = mutableStateMapOf<String, Pair<PostPoll, PostPoll>>()
     private val voting = HashSet<String>()
+    private val wantedVotes = HashMap<String, Int>()
 
     /** The post's poll with the viewer's vote, or null if it has none. */
     fun poll(post: Post): PostPoll? {
@@ -119,13 +120,21 @@ class PostInteractions(
     fun vote(post: Post, option: Int) = whenSignedIn(LoginPromptKind.Vote) {
         val loaded = post.attachments.poll ?: return@whenSignedIn
         val before = poll(post) ?: return@whenSignedIn
-        if (before.selectedOption == option || !voting.add(post.id)) return@whenSignedIn
+        if (before.selectedOption == option) return@whenSignedIn
         polls[post.id] = loaded to before.withVote(option)
+        wantedVotes[post.id] = option
+        if (!voting.add(post.id)) return@whenSignedIn
         scope.launch {
+            var confirmed = before
             try {
-                polls[post.id] = loaded to api.vote(post.id, option)
+                while (true) {
+                    val next = wantedVotes.remove(post.id) ?: break
+                    confirmed = api.vote(post.id, next)
+                }
+                polls[post.id] = loaded to confirmed
             } catch (failure: ApiError) {
-                polls[post.id] = loaded to before
+                wantedVotes.remove(post.id)
+                polls[post.id] = loaded to confirmed
                 onError(failure)
             } finally {
                 voting -= post.id
