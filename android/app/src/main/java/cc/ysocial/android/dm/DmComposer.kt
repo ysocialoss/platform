@@ -1,5 +1,12 @@
 package cc.ysocial.android.dm
 
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import android.Manifest
@@ -171,6 +178,7 @@ internal fun Composer(thread: ThreadController, context: ConversationContext, dm
         }
     }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { pick(it) }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_FILES)) { pick(it) }
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) pickError = appContext.getString(R.string.dm_microphone_needed)
     }
@@ -213,6 +221,9 @@ internal fun Composer(thread: ThreadController, context: ConversationContext, dm
     val recording = recorder
 
     val options = listOf(
+        PlusOption(stringResource(R.string.dm_image), LucideR.drawable.lucide_ic_image_plus) {
+            imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        },
         PlusOption("GIF", LucideR.drawable.lucide_ic_image) { gifs = true },
         PlusOption(stringResource(R.string.dm_poll), LucideR.drawable.lucide_ic_list_checks) { poll = true },
         PlusOption(stringResource(R.string.dm_upload_file), LucideR.drawable.lucide_ic_paperclip) { filePicker.launch("*/*") },
@@ -514,28 +525,38 @@ private fun PlusButton(options: List<PlusOption>, onTap: () -> Unit) {
     ) {
         Icon(painterResource(LucideR.drawable.lucide_ic_plus), null, Modifier.size(22.dp), tint = colors.onSurfaceVariant)
         if (open) {
-            Popup(alignment = Alignment.BottomStart, offset = IntOffset(0, -with(density) { 56.dp.roundToPx() })) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = colors.surfaceContainerHighest,
-                    border = BorderStroke(1.dp, colors.outlineVariant),
-                    shadowElevation = 8.dp,
-                    modifier = Modifier.widthIn(min = 220.dp),
+            Popup(alignment = Alignment.BottomStart, offset = IntOffset(-with(density) { 6.dp.roundToPx() }, -with(density) { 52.dp.roundToPx() })) {
+                val shown = remember { MutableTransitionState(false).apply { targetState = true } }
+                AnimatedVisibility(
+                    visibleState = shown,
+                    enter = fadeIn(tween(120)) + scaleIn(tween(160), initialScale = 0.85f, transformOrigin = TransformOrigin(0f, 1f)),
                 ) {
-                    Column {
-                        options.forEachIndexed { index, option ->
-                            if (index > 0) HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.5f))
-                            Row(
-                                Modifier
-                                    .widthIn(min = 220.dp)
-                                    .background(if (hovered == index) colors.onSurface.copy(alpha = 0.1f) else Color.Transparent)
-                                    .onGloballyPositioned { bounds[index] = Rect(it.positionOnScreen(), it.size.toSize()) }
-                                    .padding(horizontal = 18.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            ) {
-                                Icon(painterResource(option.icon), null, Modifier.size(20.dp))
-                                Text(option.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = colors.surfaceContainerHighest,
+                        shadowElevation = 12.dp,
+                    ) {
+                        Column(Modifier.width(IntrinsicSize.Max).widthIn(min = 200.dp).padding(6.dp)) {
+                            options.forEachIndexed { index, option ->
+                                val active = hovered == index
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (active) colors.primary else Color.Transparent)
+                                        .onGloballyPositioned { bounds[index] = Rect(it.positionOnScreen(), it.size.toSize()) }
+                                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Icon(painterResource(option.icon), null, Modifier.size(20.dp), tint = if (active) colors.onPrimary else colors.onSurfaceVariant)
+                                    Text(
+                                        option.label,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Medium,
+                                        color = if (active) colors.onPrimary else colors.onSurface,
+                                    )
+                                }
                             }
                         }
                     }

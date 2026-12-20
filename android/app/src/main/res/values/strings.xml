@@ -279,6 +279,7 @@
     <string name="dm_allow_messages">Allow messages</string>
     <string name="dm_allow_messages_body">When off, nobody can start a chat with you. Your existing chats stay readable.</string>
     <string name="dm_attach">Attach</string>
+    <string name="dm_image">Image</string>
     <string name="dm_upload_file">Upload a file</string>
     <string name="dm_hold_to_record">Hold to record, release to send</string>
     <string name="dm_slide_to_cancel">Slide to cancel</string>
