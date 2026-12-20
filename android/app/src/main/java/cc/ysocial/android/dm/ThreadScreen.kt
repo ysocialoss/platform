@@ -1,5 +1,10 @@
 package cc.ysocial.android.dm
 
+import kotlin.math.sign
+import kotlin.math.exp
+import androidx.compose.animation.core.Spring
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.infiniteRepeatable
@@ -723,18 +728,29 @@ private fun MessageRow(
         tween(if (pointedOut) 150 else 700),
         label = "pointed out",
     )
-    val drag = remember { Animatable(0f) }
+    val settle = remember { Animatable(0f) }
     val maxPx = with(density) { 44.dp.toPx() }
+    var pulled by remember { mutableFloatStateOf(0f) }
+    var dragging by remember { mutableStateOf(false) }
     var armed by remember { mutableStateOf(false) }
+    var ticks by remember { mutableIntStateOf(0) }
+    val offset = if (dragging) rubberBand(pulled, maxPx) else settle.value
     val swipe = rememberDraggableState { delta ->
-        scope.launch {
-            val next = (drag.value + delta * 0.65f).coerceIn(if (onEdit != null) -maxPx else 0f, maxPx)
-            drag.snapTo(next)
+        pulled = (pulled + delta).coerceIn(if (onEdit != null) -maxPx * 4 else 0f, maxPx * 4)
+        val shown = abs(rubberBand(pulled, maxPx))
+        val step = (shown / maxPx * 3).toInt().coerceAtMost(3)
+        val ready = shown >= maxPx
+        when {
+            ready && !armed -> haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+            !ready && armed -> haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            step > ticks && !ready -> haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
         }
+        ticks = step
+        armed = ready
     }
     Box(Modifier.fillMaxWidth()) {
-        val progress = (drag.value / maxPx).coerceIn(0f, 1f)
-        val editProgress = (-drag.value / maxPx).coerceIn(0f, 1f)
+        val progress = (offset / maxPx).coerceIn(0f, 1f)
+        val editProgress = (-offset / maxPx).coerceIn(0f, 1f)
         if (editProgress > 0f) {
             Box(
                 Modifier
@@ -781,7 +797,7 @@ private fun MessageRow(
             star = sender?.eveStar,
             time = messageClock(message.createdAtMillis),
             modifier = Modifier
-                .graphicsLayer { translationX = drag.value }
+                .graphicsLayer { translationX = offset }
                 .clip(RoundedCornerShape(6.dp))
                 .background(glow)
                 .drawBehind { if (mentionsMe) drawRect(MentionBar, size = Size(2.dp.toPx(), size.height)) }
@@ -791,10 +807,23 @@ private fun MessageRow(
                             .draggable(
                                 state = swipe,
                                 orientation = Orientation.Horizontal,
-                                onDragStopped = {
-                                    if (armed) if (drag.value > 0f) onReply() else onEdit?.invoke()
+                                onDragStarted = {
+                                    settle.stop()
+                                    pulled = 0f
+                                    ticks = 0
                                     armed = false
-                                    drag.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 500f))
+                                    dragging = true
+                                },
+                                onDragStopped = { velocity ->
+                                    val from = rubberBand(pulled, maxPx)
+                                    val act = armed
+                                    dragging = false
+                                    armed = false
+                                    pulled = 0f
+                                    ticks = 0
+                                    settle.snapTo(from)
+                                    if (act) if (from > 0f) onReply() else onEdit?.invoke()
+                                    settle.animateTo(0f, spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow), initialVelocity = velocity)
                                 },
                             )
                             .pointerInput(message.id) {
@@ -809,11 +838,6 @@ private fun MessageRow(
                 )
                 .then(if (payload != null) Modifier.holdAnywhere(stringResource(R.string.dm_message_actions), onActions) else Modifier),
         ) {
-            LaunchedEffect(abs(drag.value) >= maxPx * 0.98f) {
-                val ready = abs(drag.value) >= maxPx * 0.98f
-                if (ready && !armed) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                armed = ready
-            }
             if (payload == null) {
                 Text(stringResource(R.string.message_unreadable), style = BodyStyle, fontStyle = FontStyle.Italic, color = colors.onSurfaceVariant)
             } else {
@@ -1338,4 +1362,9 @@ private fun Banner(text: String, actions: @Composable () -> Unit = {}) {
         Text(text, style = MaterialTheme.typography.bodyMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), modifier = Modifier.fillMaxWidth()) { actions() }
     }
+}
+
+private fun rubberBand(pulled: Float, threshold: Float): Float {
+    val cap = threshold * 1.4f
+    return sign(pulled) * cap * (1f - exp(-abs(pulled) / cap))
 }
