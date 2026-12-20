@@ -5,15 +5,13 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// Version code: the android repo's commit count, so every committed build is newer than the last.
-// Override with -Pysocial.versionCode=N to rebuild without a new commit.
-val gitVersionCode: Int = providers.gradleProperty("ysocial.versionCode").orNull?.toIntOrNull()
-    ?: runCatching {
-        providers.exec {
-            commandLine("git", "rev-list", "--count", "HEAD")
-            workingDir = rootProject.projectDir
-        }.standardOutput.asText.get().trim().toInt()
-    }.getOrDefault(1)
+val appVersionName: String = Properties()
+    .apply { rootProject.file("version.properties").inputStream().use(::load) }
+    .getProperty("versionName").trim()
+val appVersionCode: Int = appVersionName.split(".").map(String::toInt).let { parts ->
+    require(parts.size == 3 && parts[1] < 100 && parts[2] < 100) { "versionName must be major.minor.patch with minor and patch below 100" }
+    parts[0] * 10_000 + parts[1] * 100 + parts[2]
+}
 
 val localProps = rootProject.file("local.properties").takeIf { it.exists() }
     ?.let { file -> Properties().apply { file.inputStream().use(::load) } }
@@ -29,8 +27,8 @@ android {
         // ../shared needs 24.
         minSdk = 24
         targetSdk = 37
-        versionCode = gitVersionCode
-        versionName = "0.1.$gitVersionCode"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
