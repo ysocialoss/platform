@@ -19,7 +19,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import cc.ysocial.android.R
 import cc.ysocial.android.auth.AuthPage
 
-/** Shows [content], covered by a blocking screen while a newer test build is out. */
 @Composable
 fun UpdateGate(updater: AppUpdater, content: @Composable () -> Unit) {
     if (!updater.enabled) {
@@ -32,20 +31,23 @@ fun UpdateGate(updater: AppUpdater, content: @Composable () -> Unit) {
     }
     Box {
         content()
-        updater.available?.let { UpdateRequiredScreen(updater, it, updater.step) }
+        updater.shown?.let { UpdateScreen(updater, it, updater.step, updater.required) }
     }
 }
 
 @Composable
-private fun UpdateRequiredScreen(updater: AppUpdater, update: AvailableUpdate, step: UpdateStep) {
+private fun UpdateScreen(updater: AppUpdater, update: AvailableUpdate, step: UpdateStep, required: Boolean) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
-    BackHandler { (context as? Activity)?.finish() }
+    BackHandler { if (required) (context as? Activity)?.finish() else updater.dismiss() }
     // AuthPage's Surface fills the screen and takes all touches, so the app underneath stays blocked.
     AuthPage {
-        Text(stringResource(R.string.update_required_title), style = MaterialTheme.typography.headlineSmall)
         Text(
-            stringResource(R.string.update_required_body, update.versionName),
+            stringResource(if (required) R.string.update_required_title else R.string.update_available_title),
+            style = MaterialTheme.typography.headlineSmall,
+        )
+        Text(
+            stringResource(if (required) R.string.update_required_body else R.string.update_available_body, update.versionName),
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
         )
@@ -99,6 +101,11 @@ private fun UpdateRequiredScreen(updater: AppUpdater, update: AvailableUpdate, s
                 if (step is UpdateStep.Failed && step.reason != UpdateFailure.Cancelled) {
                     TextButton(onClick = { runCatching { uriHandler.openUri(update.url) } }) {
                         Text(stringResource(R.string.update_in_browser))
+                    }
+                }
+                if (!required) {
+                    TextButton(onClick = updater::dismiss) {
+                        Text(stringResource(R.string.update_later))
                     }
                 }
             }

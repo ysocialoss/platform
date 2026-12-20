@@ -52,6 +52,17 @@ class AppUpdater(
     var step by mutableStateOf<UpdateStep>(UpdateStep.Ready)
         private set
 
+    private var dismissedCode by mutableStateOf<Int?>(null)
+
+    val required get() = available?.requiredFor(installedVersionCode) == true
+
+    val shown get() = available?.takeIf { required || busy || it.versionCode != dismissedCode }
+
+    fun dismiss() {
+        if (required || busy) return
+        dismissedCode = available?.versionCode
+    }
+
     private var checking: Job? = null
     private var installing: Job? = null
 

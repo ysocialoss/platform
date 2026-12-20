@@ -13,7 +13,10 @@ data class AvailableUpdate(
     val sha256: String?,
     val size: Long?,
     val notes: String?,
+    val minVersionCode: Int?,
 ) {
+    fun requiredFor(installed: Int) = (minVersionCode ?: 0) > installed
+
     companion object {
         fun parse(text: String): AvailableUpdate {
             val json = JSONObject(text)
@@ -25,6 +28,7 @@ data class AvailableUpdate(
                 sha256 = json.optString("sha256").trim().lowercase().takeIf { it.length == 64 },
                 size = json.optLong("size", -1).takeIf { it > 0 },
                 notes = json.optString("notes").takeIf { it.isNotBlank() },
+                minVersionCode = json.optInt("minVersionCode", 0).takeIf { it > 0 },
             )
         }
     }
