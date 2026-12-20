@@ -15,6 +15,7 @@ import cc.ysocial.android.R
 import kotlinx.coroutines.flow.filter
 import org.json.JSONObject
 import android.app.Notification
+import android.graphics.Bitmap
 import android.media.AudioAttributes
 import androidx.core.net.toUri
 import cc.ysocial.shared.api.InvitesApi
@@ -31,6 +32,7 @@ internal data class PushNotification(
     val chatRecipient: String? = null,
     /** Where it happened, if that isn't clear. */
     val subText: String? = null,
+    val picture: Bitmap? = null,
 ) {
     val isMessage get() = path.startsWith("/messages")
 
@@ -51,6 +53,7 @@ internal data class PushNotification(
             .setContentTitle(title)
             .setContentText(body)
             .setSubText(subText)
+            .setLargeIcon(picture)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setCategory(if (isMessage) NotificationCompat.CATEGORY_MESSAGE else NotificationCompat.CATEGORY_SOCIAL)
             .setContentIntent(open(context, path))

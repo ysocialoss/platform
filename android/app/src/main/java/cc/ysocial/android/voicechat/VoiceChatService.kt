@@ -1,21 +1,7 @@
 package cc.ysocial.android.voicechat
 
-import coil3.toBitmap
-import coil3.request.allowHardware
-import coil3.request.SuccessResult
-import coil3.request.ImageRequest
-import coil3.SingletonImageLoader
-import cc.ysocial.shared.network.MediaUrl
-import cc.ysocial.android.BuildConfig
+import cc.ysocial.android.push.NotificationPicture
 import androidx.core.graphics.drawable.IconCompat
-import androidx.core.graphics.createBitmap
-import android.graphics.Shader
-import android.graphics.PorterDuffXfermode
-import android.graphics.PorterDuff
-import android.graphics.Paint
-import android.graphics.Matrix
-import android.graphics.Canvas
-import android.graphics.BitmapShader
 import android.graphics.Bitmap
 import android.app.Notification
 import android.app.NotificationManager
@@ -147,49 +133,14 @@ class VoiceChatService : Service() {
     private var art: Pair<String, Bitmap?>? = null
 
     private suspend fun callArt(conversationId: String): Bitmap? {
-        val app = application as YsocialApp
-        val dm = runCatching { app.dm }.getOrNull() ?: return null
+        val dm = runCatching { (application as YsocialApp).dm }.getOrNull() ?: return null
         val self = dm.ready?.device?.userId
         val conversation = dm.conversations.find { it.id == conversationId } ?: return null
-        val urls = (conversation.peer?.let { listOf(it.avatarUrl) } ?: conversation.members.filter { it.id != self }.map { it.avatarUrl })
-            .mapNotNull { MediaUrl.resolve(BuildConfig.API_URL, it) }
-            .take(2)
-        if (urls.isEmpty()) return null
-        val loader = SingletonImageLoader.get(this)
-        val pictures = urls.mapNotNull { url ->
-            val request = ImageRequest.Builder(this).data(url).size(ART_PX).allowHardware(false).build()
-            (loader.execute(request) as? SuccessResult)?.image?.toBitmap(ART_PX, ART_PX)
-        }
-        if (pictures.isEmpty()) return null
-        val out = createBitmap(ART_PX, ART_PX)
-        val canvas = Canvas(out)
-        if (pictures.size == 1) {
-            canvas.drawCircle(pictures[0], 0f, 0f, ART_PX.toFloat())
-        } else {
-            val small = ART_PX * 0.68f
-            canvas.drawCircle(pictures[0], 0f, 0f, small)
-            val cut = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
-            val edge = ART_PX * 0.04f
-            canvas.drawCircle(ART_PX - small / 2, ART_PX - small / 2, small / 2 + edge, cut)
-            canvas.drawCircle(pictures[1], ART_PX - small, ART_PX - small, small)
-        }
-        return out
-    }
-
-    private fun Canvas.drawCircle(picture: Bitmap, left: Float, top: Float, size: Float) {
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-            shader = BitmapShader(picture, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
-                setLocalMatrix(Matrix().apply {
-                    setScale(size / picture.width, size / picture.height)
-                    postTranslate(left, top)
-                })
-            }
-        }
-        drawCircle(left + size / 2, top + size / 2, size / 2, paint)
+        val avatars = conversation.peer?.let { listOf(it.avatarUrl) } ?: conversation.members.filter { it.id != self }.map { it.avatarUrl }
+        return NotificationPicture.of(this, avatars)
     }
 
     companion object {
-        private const val ART_PX = 192
         private const val CHANNEL = "voice_chat"
         private const val NOTIFICATION = 71
         private const val ACTION_MUTE = "mute"
