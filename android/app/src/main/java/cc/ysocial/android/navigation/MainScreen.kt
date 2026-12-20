@@ -117,6 +117,7 @@ fun MainScreen(
     val pages = remember(tabs, extra) { tabs + listOfNotNull(extra) }.ifEmpty { listOf(BottomNavTab.Home) }
     var searchFocus by remember { mutableIntStateOf(0) }
     var homeTop by remember { mutableIntStateOf(0) }
+    var messagesTop by remember { mutableIntStateOf(0) }
     val start = remember { maxOf(0, tabs.indexOf(BottomNavTab.Home)) }
     val pagerState = rememberPagerState(initialPage = start, pageCount = { pages.size })
     var hiddenOpen by rememberSaveable { mutableStateOf(false) }
@@ -244,7 +245,7 @@ fun MainScreen(
                                     BottomNavTab.Following -> followingContent(pagerState.settledPage == page && !settingsOpen)
                                     BottomNavTab.Search -> CompositionLocalProvider(LocalSearchFocus provides searchFocus) { searchContent() }
                                     BottomNavTab.Saved -> savedContent(pagerState.settledPage == page && !settingsOpen)
-                                    BottomNavTab.Messages -> messagesContent()
+                                    BottomNavTab.Messages -> CompositionLocalProvider(LocalMessagesTop provides messagesTop) { messagesContent() }
                                     BottomNavTab.Activity -> activityContent(pagerState.settledPage == page && !settingsOpen)
                                     BottomNavTab.Profile -> profileContent { settingsOpen = true }
                                     null -> Unit
@@ -273,6 +274,7 @@ fun MainScreen(
                     position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
                     onSelect = { index ->
                         if (index == pagerState.targetPage && pages.getOrNull(index) == BottomNavTab.Search) searchFocus++
+                        if (pages.getOrNull(index) == BottomNavTab.Messages) messagesTop++
                         if (index == pagerState.targetPage && pages.getOrNull(index) == BottomNavTab.Home) {
                             homeTop++
                             navScroll.reset()

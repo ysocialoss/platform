@@ -1,5 +1,8 @@
 package cc.ysocial.android.dm
 
+import cc.ysocial.android.navigation.LocalMessagesTop
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.lazy.rememberLazyListState
 import java.time.format.FormatStyle
 import java.time.format.DateTimeFormatter
 import java.time.ZoneId
@@ -264,6 +267,9 @@ private fun ConversationList(controller: DmController, ready: DeviceState.Ready,
     var filter by rememberSaveable { mutableStateOf(ChatFilter.All) }
     var held by remember { mutableStateOf<String?>(null) }
     val shown = controller.conversations.filter { it.shownIn(filter, selfId) }
+    val listState = rememberLazyListState()
+    val toTop = LocalMessagesTop.current
+    LaunchedEffect(toTop) { if (toTop > 0) listState.animateScrollToItem(0) }
     JellyRadio(
         items = ChatFilter.entries,
         selected = filter,
@@ -282,6 +288,7 @@ private fun ConversationList(controller: DmController, ready: DeviceState.Ready,
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 8.dp, bottom = LocalFloatingNavPadding.current),
         verticalArrangement = Arrangement.spacedBy(2.dp),

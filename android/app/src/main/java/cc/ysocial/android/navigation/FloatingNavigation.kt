@@ -128,6 +128,8 @@ val LocalSearchFocus = compositionLocalOf { 0 }
 
 val LocalHomeTop = compositionLocalOf { 0 }
 
+val LocalMessagesTop = compositionLocalOf { 0 }
+
 val LocalRevealNav = compositionLocalOf<() -> Unit> { {} }
 
 @Composable
