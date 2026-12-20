@@ -1,0 +1,70 @@
+name: staging
+
+on:
+  workflow_dispatch:
+    inputs:
+      web:
+        description: Build the web image from this branch
+        type: boolean
+        default: true
+      api:
+        description: Build the API image from this branch
+        type: boolean
+        default: true
+      admin:
+        description: Build the admin image from this branch
+        type: boolean
+        default: false
+      android_apk:
+        description: Build and sign a staging APK
+        type: boolean
+        default: false
+      shared_lib:
+        description: Build the shared library package
+        type: boolean
+        default: false
+      action:
+        description: Deploy, or only build the artifacts
+        type: choice
+        options: [deploy, build-only]
+        default: deploy
+      data:
+        description: Keep the data or load the seed again
+        type: choice
+        options: [keep, reseed]
+        default: keep
+      seed_profile:
+        description: Seed data set
+        type: choice
+        options: [standard, minimal, bulk, compliance]
+        default: standard
+      ttl:
+        description: Lifetime after the last deploy or wake
+        type: choice
+        options: [7d, 3d, 14d]
+        default: 7d
+
+permissions: {}
+
+concurrency:
+  group: staging-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  staging:
+    uses: ysocialoss/platform/.github/workflows/staging-build.yml@main
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    with:
+      web: ${{ inputs.web }}
+      api: ${{ inputs.api }}
+      admin: ${{ inputs.admin }}
+      android_apk: ${{ inputs.android_apk }}
+      shared_lib: ${{ inputs.shared_lib }}
+      action: ${{ inputs.action }}
+      data: ${{ inputs.data }}
+      seed_profile: ${{ inputs.seed_profile }}
+      ttl: ${{ inputs.ttl }}

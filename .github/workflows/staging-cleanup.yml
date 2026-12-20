@@ -1,0 +1,37 @@
+name: staging-cleanup
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: staging-cleanup
+  cancel-in-progress: false
+
+jobs:
+  images:
+    name: Delete old staging images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      packages: write
+    steps:
+      - name: Delete staging images and signatures older than 14 days
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          cutoff=$(date -u -d '14 days ago' +%s)
+          for package in api web web-admin; do
+            gh api --paginate "/orgs/$OWNER/packages/container/$package/versions" \
+              --jq '.[] | select((.metadata.container.tags | length) > 0) | select(all(.metadata.container.tags[]; test("^(stg-|sha256-[0-9a-f]{64}[.](sig|att)$)"))) | [.id, .updated_at] | @tsv' \
+              | while IFS=$'\t' read -r id updated; do
+                  if [ "$(date -u -d "$updated" +%s)" -lt "$cutoff" ]; then
+                    echo "Deleting $package version $id"
+                    gh api -X DELETE "/orgs/$OWNER/packages/container/$package/versions/$id"
+                  fi
+                done
+          done

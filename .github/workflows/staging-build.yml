@@ -1,0 +1,334 @@
+name: staging-build
+
+on:
+  workflow_call:
+    inputs:
+      web:
+        type: boolean
+        default: false
+      api:
+        type: boolean
+        default: false
+      admin:
+        type: boolean
+        default: false
+      android_apk:
+        type: boolean
+        default: false
+      shared_lib:
+        type: boolean
+        default: false
+      action:
+        type: string
+        default: deploy
+      data:
+        type: string
+        default: keep
+      seed_profile:
+        type: string
+        default: standard
+      ttl:
+        type: string
+        default: 7d
+
+permissions: {}
+
+env:
+  REGISTRY: ghcr.io/ysocialoss
+  STAGING_DOMAIN: stg.cns-preview.de
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      slug: ${{ steps.plan.outputs.slug }}
+      tag: ${{ steps.plan.outputs.tag }}
+      images: ${{ steps.plan.outputs.images }}
+    steps:
+      - id: plan
+        env:
+          BRANCH: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          WEB: ${{ inputs.web }}
+          API: ${{ inputs.api }}
+          ADMIN: ${{ inputs.admin }}
+          ANDROID: ${{ inputs.android_apk }}
+          SHARED: ${{ inputs.shared_lib }}
+          ACTION: ${{ inputs.action }}
+          DATA: ${{ inputs.data }}
+          PROFILE: ${{ inputs.seed_profile }}
+          TTL: ${{ inputs.ttl }}
+        run: |
+          export LC_ALL=C
+          fail() { echo "::error::$1"; exit 1; }
+          [ "$REF_TYPE" = branch ] || fail "Staging builds run from a branch."
+          [ "$BRANCH" != main ] || fail "main is production. Pick a feature branch."
+          case "$ACTION" in deploy|build-only) ;; *) fail "Unknown action." ;; esac
+          case "$DATA" in keep|reseed) ;; *) fail "Unknown data mode." ;; esac
+          case "$PROFILE" in standard|minimal|bulk|compliance) ;; *) fail "Unknown seed profile." ;; esac
+          case "$TTL" in 3d|7d|14d) ;; *) fail "Unknown ttl." ;; esac
+          base=$(printf '%s' "$BRANCH" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' | cut -c1-19 | sed -E 's/-+$//')
+          [ -n "$base" ] || base=branch
+          slug="$base-$(printf '%s' "$BRANCH" | sha1sum | cut -c1-4)"
+          [[ "$slug" =~ ^[a-z0-9][a-z0-9-]{0,23}$ ]] || fail "Could not build a valid environment name."
+          images=$(jq -nc --argjson web "$WEB" --argjson api "$API" --argjson admin "$ADMIN" \
+            '[if $api then {service: "api", folder: "api", target: "runtime"} else empty end,
+              if $web then {service: "web", folder: "web", target: ""} else empty end,
+              if $admin then {service: "admin", folder: "web-admin", target: ""} else empty end]')
+          if [ "$images" = "[]" ] && [ "$ANDROID" != true ] && [ "$SHARED" != true ] && [ "$ACTION" = build-only ]; then
+            fail "Nothing to build."
+          fi
+          {
+            echo "slug=$slug"
+            echo "tag=stg-$slug-${GITHUB_SHA::7}"
+            echo "images=$images"
+          } >> "$GITHUB_OUTPUT"
+
+  image:
+    name: Build ${{ matrix.service }}
+    needs: plan
+    if: needs.plan.outputs.images != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.images) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Scan the build context for secrets
+        env:
+          FOLDER: ${{ matrix.folder }}
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/gitleaks.tar.gz" https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" dir "$FOLDER" --no-banner --redact
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Configure GitHub Packages registry
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cat <<NPMRC > "$RUNNER_TEMP/npmrc"
+          @ysocialoss:registry=https://npm.pkg.github.com
+          //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
+          NPMRC
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        with:
+          context: ${{ matrix.folder }}
+          target: ${{ matrix.target }}
+          push: true
+          provenance: false
+          secret-files: |
+            npmrc=${{ runner.temp }}/npmrc
+          build-args: |
+            VERSION=${{ needs.plan.outputs.tag }}
+            REVISION=${{ github.sha }}
+          tags: ${{ env.REGISTRY }}/${{ matrix.folder }}:${{ needs.plan.outputs.tag }}
+          cache-from: type=gha,scope=${{ matrix.folder }}
+          cache-to: type=gha,mode=max,scope=stg-${{ matrix.folder }},ignore-error=true
+      - name: Keep the digest
+        env:
+          SERVICE: ${{ matrix.service }}
+          FOLDER: ${{ matrix.folder }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::No image digest."; exit 1; }
+          mkdir -p "$RUNNER_TEMP/digest"
+          jq -nc --arg service "$SERVICE" --arg image "$REGISTRY/$FOLDER@$DIGEST" '{service: $service, image: $image}' \
+            > "$RUNNER_TEMP/digest/$SERVICE.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: digest-${{ matrix.service }}
+          path: ${{ runner.temp }}/digest/${{ matrix.service }}.json
+          retention-days: 1
+
+  sign:
+    name: Sign ${{ matrix.service }}
+    needs: [plan, image]
+    if: needs.plan.outputs.images != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      packages: write
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.images) }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: digest-${{ matrix.service }}
+          path: ${{ runner.temp }}/digest
+      - id: ref
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
+          image=$(jq -r .image "$RUNNER_TEMP/digest/$SERVICE.json")
+          {
+            echo "image=$image"
+            echo "name=${image%@*}"
+            echo "digest=${image#*@}"
+          } >> "$GITHUB_OUTPUT"
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Sign
+        env:
+          IMAGE: ${{ steps.ref.outputs.image }}
+        run: cosign sign --yes "$IMAGE"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-name: ${{ steps.ref.outputs.name }}
+          subject-digest: ${{ steps.ref.outputs.digest }}
+          push-to-registry: true
+
+  android:
+    name: Build the staging APK
+    needs: plan
+    if: inputs.android_apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
+      - name: Build unsigned
+        working-directory: android
+        env:
+          SLUG: ${{ needs.plan.outputs.slug }}
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleStagingRelease "-Pysocial.apiUrl=https://$SLUG-api.$STAGING_DOMAIN" --stacktrace
+          out=app/build/outputs/apk/staging/release
+          cp "$out/$(jq -r '.elements[0].outputFile' "$out/output-metadata.json")" "$RUNNER_TEMP/unsigned.apk"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: staging-apk-unsigned
+          path: ${{ runner.temp }}/unsigned.apk
+          retention-days: 1
+
+  android-sign:
+    name: Sign the staging APK
+    needs: [plan, android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: staging-signing
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: staging-apk-unsigned
+          path: ${{ runner.temp }}/apk
+      - name: Sign
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SLUG: ${{ needs.plan.outputs.slug }}
+        run: |
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEY_ALIAS ANDROID_KEYSTORE_PASSWORD; do
+            if [ -z "${!name}" ]; then echo "::error::The secret $name is missing."; exit 1; fi
+          done
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/staging.p12"
+          "$tools/zipalign" -p -f 4 "$RUNNER_TEMP/apk/unsigned.apk" "$RUNNER_TEMP/aligned.apk"
+          mkdir -p "$RUNNER_TEMP/dist"
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/staging.p12" --ks-type PKCS12 --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --out "$RUNNER_TEMP/dist/ysocial-staging-$SLUG.apk" "$RUNNER_TEMP/aligned.apk"
+          rm -f "$RUNNER_TEMP/staging.p12"
+          "$tools/apksigner" verify "$RUNNER_TEMP/dist/ysocial-staging-$SLUG.apk"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: staging-apk
+          path: ${{ runner.temp }}/dist/
+          retention-days: 7
+
+  shared:
+    name: Build the shared library
+    needs: plan
+    if: inputs.shared_lib
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
+      - name: Build and pack
+        working-directory: shared
+        run: |
+          chmod +x gradlew
+          ./gradlew :sharedLogic:jsBrowserProductionLibraryDistribution --stacktrace
+          mkdir -p "$RUNNER_TEMP/dist"
+          npm pack ./sharedLogic/build/dist/js/productionLibrary --pack-destination "$RUNNER_TEMP/dist"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shared-lib
+          path: ${{ runner.temp }}/dist/
+          retention-days: 7
+
+  register:
+    name: Register
+    needs: [plan, sign, android-sign, shared]
+    if: ${{ !cancelled() && !failure() && inputs.action == 'deploy' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: needs.plan.outputs.images != '[]'
+        with:
+          pattern: digest-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/digest
+      - name: Write the request
+        env:
+          SLUG: ${{ needs.plan.outputs.slug }}
+          DATA: ${{ inputs.data }}
+          PROFILE: ${{ inputs.seed_profile }}
+          TTL: ${{ inputs.ttl }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digest" "$RUNNER_TEMP/request"
+          services=$(find "$RUNNER_TEMP/digest" -name '*.json' -exec cat {} + | jq -sc 'map({(.service): {image: .image}}) | add // {}')
+          jq -n --arg slug "$SLUG" --argjson services "$services" --arg data "$DATA" --arg profile "$PROFILE" --arg ttl "$TTL" \
+            '{version: 1, kind: "deploy", slug: $slug, services: $services, data: $data, seedProfile: $profile, ttl: $ttl}' \
+            > "$RUNNER_TEMP/request/request.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: staging-request
+          path: ${{ runner.temp }}/request/request.json
+          retention-days: 1
+      - run: echo "The staging request was registered." >> "$GITHUB_STEP_SUMMARY"
