@@ -38,7 +38,8 @@ fun AlertDialog(
     Dialog(onDismissRequest = onDismissRequest, properties = properties) {
         Surface(
             modifier = modifier
-                .widthIn(max = 340.dp)
+                .padding(horizontal = 24.dp)
+                .widthIn(max = 300.dp)
                 .fillMaxWidth()
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, Corners.xl),
             shape = Corners.xl,
@@ -61,14 +62,14 @@ fun AlertDialog(
                 if (text != null) {
                     Spacer(Modifier.height(6.dp))
                     CompositionLocalProvider(
-                        LocalTextStyle provides MaterialTheme.typography.bodyMedium,
+                        LocalTextStyle provides MaterialTheme.typography.bodyMedium.copy(textAlign = TextAlign.Center),
                         LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant,
                     ) {
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { text() }
                     }
                 }
                 Spacer(Modifier.height(14.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.fillMaxWidth(), propagateMinConstraints = true) { confirmButton() }
                     if (dismissButton != null) {
                         Box(Modifier.fillMaxWidth(), propagateMinConstraints = true) { dismissButton() }
