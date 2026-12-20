@@ -15,6 +15,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.Person
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import cc.ysocial.android.MainActivity
@@ -40,6 +41,7 @@ class VoiceChatService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_MUTE -> voiceChat.toggleMute()
+            ACTION_DEAFEN -> voiceChat.toggleDeafen()
             ACTION_LEAVE -> voiceChat.leave()
             ACTION_STOP_SHARING -> voiceChat.stopSharing()
         }
@@ -52,9 +54,9 @@ class VoiceChatService : Service() {
         }
         scope.coroutineContext.cancelChildren()
         scope.launch {
-            snapshotFlow { voiceChat.session?.let { Triple(it.muted, it.status, it.people.size) } }.distinctUntilChanged().collect {
+            snapshotFlow { voiceChat.session?.let { listOf(it.muted, it.deafened, it.status, it.people.size, it.liveSince) } }.distinctUntilChanged().collect {
                 val now = voiceChat.session
-                if (now?.status?.active == true) getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(now)) else stopSelf()
+                if (now?.status?.active == true) runCatching { getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(now)) } else stopSelf()
             }
         }
         return START_NOT_STICKY
@@ -78,23 +80,39 @@ class VoiceChatService : Service() {
     private fun notification(session: VoiceChatSession?): Notification {
         createChannel(this)
         val muted = session?.muted == true
-        return NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(LucideR.drawable.lucide_ic_audio_lines)
-            .setContentTitle(session?.target?.title?.ifBlank { null } ?: getString(R.string.voice_chat))
+        val deafened = session?.deafened == true
+        val title = session?.target?.title?.ifBlank { null } ?: getString(R.string.voice_chat)
+        val since = session?.liveSince
+        val builder = NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(if (session?.target?.isCall == true) LucideR.drawable.lucide_ic_phone else LucideR.drawable.lucide_ic_audio_lines)
+            .setContentTitle(title)
             .setContentText(
                 when (session?.status) {
-                    VoiceChatStatus.Live -> resources.getQuantityString(if (session.target.isCall) R.plurals.call_people else R.plurals.voice_chat_people_in, session.people.size, session.people.size)
+                    VoiceChatStatus.Live -> when {
+                        deafened -> getString(R.string.voice_chat_you_deafened)
+                        muted -> getString(R.string.voice_chat_you_muted)
+                        session.target.isCall -> getString(R.string.call_in)
+                        else -> resources.getQuantityString(R.plurals.voice_chat_people_in, session.people.size, session.people.size)
+                    }
                     VoiceChatStatus.Reconnecting -> getString(R.string.voice_chat_reconnecting)
                     else -> getString(R.string.voice_chat_connecting)
                 },
             )
             .setContentIntent(open(this))
-            .addAction(0, getString(if (muted) R.string.voice_chat_unmute else R.string.voice_chat_mute), action(this, ACTION_MUTE))
-            .addAction(0, getString(R.string.voice_chat_leave), action(this, ACTION_LEAVE))
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setOngoing(true)
             .setSilent(true)
-            .build()
+            .setUsesChronometer(since != null)
+            .setShowWhen(since != null)
+            .setWhen(since ?: System.currentTimeMillis())
+            .addAction(0, getString(if (muted) R.string.voice_chat_unmute else R.string.voice_chat_mute), action(this, ACTION_MUTE))
+            .addAction(0, getString(if (deafened) R.string.voice_chat_undeafen else R.string.voice_chat_deafen), action(this, ACTION_DEAFEN))
+        if (Build.VERSION.SDK_INT >= 31) {
+            builder.setStyle(NotificationCompat.CallStyle.forOngoingCall(Person.Builder().setName(title).setImportant(true).build(), action(this, ACTION_LEAVE)))
+        } else {
+            builder.addAction(0, getString(R.string.voice_chat_leave), action(this, ACTION_LEAVE))
+        }
+        return builder.build()
     }
 
     companion object {
@@ -102,6 +120,7 @@ class VoiceChatService : Service() {
         private const val NOTIFICATION = 71
         private const val ACTION_MUTE = "mute"
         private const val ACTION_LEAVE = "leave"
+        private const val ACTION_DEAFEN = "deafen"
         private const val ACTION_STOP_SHARING = "stop_sharing"
         const val SHARE_NOTIFICATION = 72
 
