@@ -536,25 +536,24 @@ private fun PlusButton(options: List<PlusOption>, onTap: () -> Unit) {
                         color = colors.surfaceContainerHighest,
                         shadowElevation = 12.dp,
                     ) {
-                        Column(Modifier.width(IntrinsicSize.Max).widthIn(min = 200.dp).padding(6.dp)) {
+                        Column(Modifier.width(IntrinsicSize.Max).widthIn(min = 220.dp).padding(vertical = 6.dp)) {
                             options.forEachIndexed { index, option ->
                                 val active = hovered == index
                                 Row(
                                     Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(if (active) colors.primary else Color.Transparent)
+                                        .background(if (active) colors.onSurface.copy(alpha = 0.08f) else Color.Transparent)
                                         .onGloballyPositioned { bounds[index] = Rect(it.positionOnScreen(), it.size.toSize()) }
-                                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                                        .padding(horizontal = 18.dp, vertical = 13.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
-                                    Icon(painterResource(option.icon), null, Modifier.size(20.dp), tint = if (active) colors.onPrimary else colors.onSurfaceVariant)
+                                    Icon(painterResource(option.icon), null, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
                                     Text(
                                         option.label,
                                         style = MaterialTheme.typography.bodyLarge,
                                         fontWeight = FontWeight.Medium,
-                                        color = if (active) colors.onPrimary else colors.onSurface,
+                                        color = colors.onSurface,
                                     )
                                 }
                             }
