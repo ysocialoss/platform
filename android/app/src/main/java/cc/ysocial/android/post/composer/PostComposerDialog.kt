@@ -498,12 +498,12 @@ private fun LeaveDialog(controller: PostComposerController, onStay: () -> Unit, 
             )
         },
         confirmButton = {
-            Column(horizontalAlignment = Alignment.End) {
-                TextButton(onClick = onStay, enabled = !saving) { Text(stringResource(R.string.composer_keep_writing)) }
-                TextButton(onClick = onSave, enabled = controller.canSaveDraft && !saving) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = onStay, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.composer_keep_writing)) }
+                TextButton(onClick = onSave, enabled = controller.canSaveDraft && !saving, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.composer_save_as_draft))
                 }
-                TextButton(onClick = onDiscard, enabled = !saving) {
+                TextButton(onClick = onDiscard, enabled = !saving, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.composer_discard), color = MaterialTheme.colorScheme.error)
                 }
             }
