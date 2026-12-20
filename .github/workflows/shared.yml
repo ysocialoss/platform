@@ -1,0 +1,71 @@
+name: shared
+
+on:
+  pull_request:
+    paths:
+      - 'shared/**'
+      - '.github/workflows/shared.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: shared
+    shell: bash
+
+jobs:
+  build:
+    name: Build & Test
+    # Branch PRs run on the ephemeral self-hosted macOS VMs (a fresh VM per job, deleted afterwards).
+    # PRs from forks stay on GitHub-hosted runners, so outside code never runs on our hardware.
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'macos-latest' || fromJSON('["self-hosted","macOS","ARM64","ysocial-mac"]') }}
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
+
+      - name: Cache Kotlin/Native toolchain
+        uses: actions/cache@v6
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('shared/gradle/libs.versions.toml') }}
+          restore-keys: konan-${{ runner.os }}-
+
+      - name: Build and test (no warnings allowed)
+        run: ./gradlew build -PwarningsAsErrors=true --warning-mode=fail --stacktrace
+
+      - name: Verify kotlin-js-store/yarn.lock is unchanged
+        run: |
+          if [ -n "$(git status --porcelain -- kotlin-js-store)" ]; then
+            echo "::error file=shared/kotlin-js-store/yarn.lock::yarn.lock changed during the build. npm dependencies changed without a committed lock file update. Run './gradlew kotlinUpgradeYarnLock' in shared/ locally, review the diff and commit it."
+            git status --porcelain -- kotlin-js-store
+            git --no-pager diff -- kotlin-js-store
+            exit 1
+          fi
+          echo "kotlin-js-store/yarn.lock is up to date."
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: shared-test-reports
+          path: |
+            shared/**/build/reports/tests/
+            shared/**/build/test-results/
+          retention-days: 7
