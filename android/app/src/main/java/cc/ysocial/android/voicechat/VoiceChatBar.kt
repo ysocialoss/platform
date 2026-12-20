@@ -60,7 +60,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -150,13 +153,18 @@ fun VoiceChatHost(controller: VoiceChatController, viewerId: String?, onOpenProf
 private fun VoiceChatBar(session: VoiceChatSession, controller: VoiceChatController, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val active = session.status.active
     val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
     Surface(
-        color = colors.surfaceContainer,
-        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-        border = BorderStroke(1.dp, colors.outlineVariant),
+        color = colors.background,
+        shape = shape,
+        border = BorderStroke(1.dp, lerp(colors.outlineVariant, Talking, 0.25f)),
         modifier = modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.navigationBarsPadding()) {
+        Column(
+            Modifier
+                .background(Brush.linearGradient(listOf(lerp(colors.background, Talking, 0.2f), colors.background), end = Offset(Float.POSITIVE_INFINITY, 0f)))
+                .navigationBarsPadding(),
+        ) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
