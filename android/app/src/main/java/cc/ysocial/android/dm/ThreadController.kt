@@ -69,16 +69,18 @@ class ThreadController(
     private val onSent: () -> Unit,
     /** Asked once the conversation is loaded, to share a group's older messages. */
     private val onLoaded: (ConversationContext) -> Unit = {},
+    cached: ThreadSnapshot? = null,
+    private val files: LruCache<String, ByteArray> = fileCache(),
 ) {
-    var context by mutableStateOf<ConversationContext?>(null)
+    var context by mutableStateOf(cached?.context)
         private set
-    var messages by mutableStateOf<List<DmMessage>>(emptyList())
+    var messages by mutableStateOf(cached?.messages.orEmpty())
         private set
-    var loading by mutableStateOf(true)
+    var loading by mutableStateOf(cached == null)
         private set
     var error by mutableStateOf<String?>(null)
         private set
-    var hasOlder by mutableStateOf(false)
+    var hasOlder by mutableStateOf(cached?.hasOlder == true)
         private set
     var loadingOlder by mutableStateOf(false)
         private set
@@ -116,15 +118,18 @@ class ThreadController(
     private var loadJob: Job? = null
     private val previewJobs = HashSet<String>()
 
-    // Decrypted attachments stay in memory only (never written to disk), up to 48 MB.
-    private val files = object : LruCache<String, ByteArray>(48 * 1024 * 1024) {
-        override fun sizeOf(key: String, value: ByteArray) = value.size
-    }
     private val downloads = HashMap<String, Deferred<Result<ByteArray>>>()
 
     val selfId: String get() = session.userId
 
+    fun snapshot(): ThreadSnapshot? = context?.let { ThreadSnapshot(it, messages, hasOlder) }
+
     fun load() {
+        if (context != null && messages.isNotEmpty()) {
+            onChanged()
+            scope.launch { runCatching { markRead() } }
+            return
+        }
         loadJob?.cancel()
         loading = true
         error = null
@@ -559,4 +564,10 @@ class ThreadController(
         const val BYTE_LIMIT = DmCrypto.MESSAGE_BYTE_LIMIT
         const val FILE_LIMIT = DmPayload.FILE_SIZE - 16
     }
+}
+
+class ThreadSnapshot(val context: ConversationContext, val messages: List<DmMessage>, val hasOlder: Boolean)
+
+fun fileCache(): LruCache<String, ByteArray> = object : LruCache<String, ByteArray>(48 * 1024 * 1024) {
+    override fun sizeOf(key: String, value: ByteArray) = value.size
 }

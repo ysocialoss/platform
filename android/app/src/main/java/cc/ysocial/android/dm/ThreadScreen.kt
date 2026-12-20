@@ -1,5 +1,6 @@
 package cc.ysocial.android.dm
 
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.animateFloat
@@ -153,8 +154,18 @@ fun ThreadScreen(
     val scope = rememberCoroutineScope()
     val appContext = LocalContext.current
     val thread = remember(conversationId, device.id) {
-        ThreadController(session, device, conversationId, scope, onSent = dm::loadConversations, onLoaded = dm::shareHistory)
+        ThreadController(
+            session,
+            device,
+            conversationId,
+            scope,
+            onSent = dm::loadConversations,
+            onLoaded = dm::shareHistory,
+            cached = dm.cachedThread(conversationId),
+            files = dm.files,
+        )
     }
+    DisposableEffect(thread) { onDispose { thread.snapshot()?.let { dm.keepThread(conversationId, it) } } }
     LaunchedEffect(thread) {
         thread.load()
         dm.changes.filter { it.id == null || it.id == conversationId }.collect { thread.onChanged(it.messageId) }

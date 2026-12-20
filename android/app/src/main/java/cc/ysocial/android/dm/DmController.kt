@@ -145,6 +145,8 @@ class DmController(
         backfillKey = null
         typing.clear()
         drafts.clear()
+        threads.clear()
+        files.evictAll()
         historyShared.clear()
         unreadJob?.cancel()
         unreadCount = 0
@@ -448,6 +450,18 @@ class DmController(
     }
 
     private val drafts = HashMap<String, Draft>()
+
+    val files = fileCache()
+
+    private val threads = object : LinkedHashMap<String, ThreadSnapshot>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ThreadSnapshot>?) = size > 12
+    }
+
+    fun cachedThread(conversationId: String): ThreadSnapshot? = threads[conversationId]
+
+    fun keepThread(conversationId: String, snapshot: ThreadSnapshot) {
+        threads[conversationId] = snapshot
+    }
 
     /** What's typed in a conversation but not sent yet; kept while the app runs. */
     fun draft(conversationId: String): Draft = drafts.getOrPut(conversationId) { Draft() }
