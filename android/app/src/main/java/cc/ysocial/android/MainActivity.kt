@@ -1,5 +1,9 @@
 package cc.ysocial.android
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
 import cc.ysocial.android.support.ReportOverlay
 import cc.ysocial.android.support.ContactOverlay
 import cc.ysocial.android.support.SupportApi
@@ -562,7 +566,9 @@ private fun AuthGate(
             LocalPostTranslations provides translations,
             LocalFeedTracker provides feedTracker,
         ) {
+            val searchShift by animateFloatAsState(if (searchOpen && active != null) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "searchShift")
             MainScreen(
+                modifier = Modifier.graphicsLayer { translationX = -searchShift * size.width },
                 appearance = appearance,
                 account = account,
                 banners = buildList {
