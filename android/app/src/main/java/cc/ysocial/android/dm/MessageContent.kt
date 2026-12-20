@@ -1,5 +1,8 @@
 package cc.ysocial.android.dm
 
+import cc.ysocial.android.post.PollCard
+import cc.ysocial.shared.contract.PollOption
+import cc.ysocial.shared.contract.PostPoll
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.Image
 import cc.ysocial.android.post.rememberBlurhash
@@ -255,60 +258,16 @@ private fun GifView(gif: MessageGif, baseUrl: String) {
 @Composable
 private fun PollView(poll: MessagePoll, message: DmMessage, selfId: String, thread: ThreadController) {
     val counts = message.votes.groupingBy { it.option }.eachCount()
-    val total = message.votes.size
-    val mine = message.votes.firstOrNull { it.userId == selfId }?.option
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.widthIn(max = 280.dp).fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(LucideR.drawable.lucide_ic_chart_no_axes_column), null, Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(poll.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            }
-            poll.options.forEachIndexed { index, option ->
-                val count = counts[index] ?: 0
-                val share = if (total == 0) 0f else count.toFloat() / total
-                val chosen = mine == index
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(Corners.lg)
-                        .border(
-                            1.dp,
-                            if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                            Corners.lg,
-                        )
-                        .clickable(enabled = !thread.busy && message.id.isNotEmpty()) { thread.vote(message, index) },
-                ) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth(share)
-                            .height(40.dp)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = if (chosen) 0.25f else 0.12f)),
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (chosen) {
-                            Icon(painterResource(LucideR.drawable.lucide_ic_check), null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.width(6.dp))
-                        }
-                        Text(option, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(count.toString(), style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-            }
-            Text(
-                androidx.compose.ui.res.pluralStringResource(R.plurals.dm_votes, total, total),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
+    val shown = PostPoll(
+        title = poll.title,
+        options = poll.options.mapIndexed { index, label -> PollOption(label, counts[index] ?: 0) },
+        selectedOption = message.votes.firstOrNull { it.userId == selfId }?.option,
+    )
+    PollCard(
+        shown,
+        Modifier.widthIn(max = 320.dp),
+        onVote = if (message.id.isNotEmpty()) ({ thread.vote(message, it) }) else null,
+    )
 }
 
 /** A quote of the message being replied to, above a bubble or the composer. */
