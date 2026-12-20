@@ -93,7 +93,7 @@ export const env = z
     // shared across replicas through the rate_limits table. false turns every limit off.
     RATE_LIMITS_ENABLED: z.stringbool().default(true),
     RATE_LIMIT_IP_PER_MINUTE: z.coerce.number().int().min(1).default(600),
-    ANDROID_LATEST_URL: z.url({ protocol: /^https$/ }).default("https://github.com/ysocialoss/android/releases/latest/download/latest.json"),
+    ANDROID_LATEST_URL: z.url({ protocol: /^https$/ }).default("https://github.com/ysocialoss/platform/releases/download/android-latest/latest.json"),
     NODE_ENV: z
       .enum(["development", "test", "production"])
       .default("development"),

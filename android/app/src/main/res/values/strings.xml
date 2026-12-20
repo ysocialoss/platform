@@ -103,7 +103,10 @@
     <string name="continue_label">Continue</string>
     <string name="unreachable_title">Can\'t reach ysocial</string>
     <string name="update_required_title">Update required</string>
-    <string name="update_required_body">Version %1$s is out. Install it to keep testing.</string>
+    <string name="update_required_body">Version %1$s is out. Install it to keep using ysocial.</string>
+    <string name="update_available_title">Update available</string>
+    <string name="update_available_body">Version %1$s is out.</string>
+    <string name="update_later">Later</string>
     <string name="update_required_download">Update now</string>
     <string name="update_downloading">Downloading…</string>
     <string name="update_downloading_percent">Downloading… %1$d%%</string>

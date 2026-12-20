@@ -1,0 +1,143 @@
+name: android-release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android/version.properties'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: android-release
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: android
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      SIGNER_SHA256: 579eb486c1399fdab057266b7c4e4c7d938b7417d60aae099654d7864f5cdc0d
+      MANIFEST_TAG: android-latest
+    steps:
+      - name: Only from main
+        if: github.ref != 'refs/heads/main'
+        working-directory: .
+        run: |
+          echo "::error::Android releases only run from main (got ${GITHUB_REF})."
+          exit 1
+
+      - uses: actions/checkout@v4
+
+      - name: Read the version
+        run: |
+          name=$(sed -n 's/^versionName=//p' version.properties | tr -d '[:space:]')
+          if ! [[ "$name" =~ ^[0-9]+\.[0-9]{1,2}\.[0-9]{1,2}$ ]]; then
+            echo "::error::versionName '$name' in android/version.properties isn't major.minor.patch."
+            exit 1
+          fi
+          IFS=. read -r major minor patch <<< "$name"
+          code=$(( 10#$major * 10000 + 10#$minor * 100 + 10#$patch ))
+          tag="android-v$name"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            echo "::error::$tag already exists. Bump android/version.properties to release again."
+            exit 1
+          fi
+          if [ ! -s "changelog/$name.md" ]; then
+            echo "::error::android/changelog/$name.md is missing. Write the release notes first."
+            exit 1
+          fi
+          last=$(curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/download/${MANIFEST_TAG}/latest.json" | jq -r .versionCode 2> /dev/null || true)
+          [[ "$last" =~ ^[0-9]+$ ]] || last=0
+          if [ "$code" -le "$last" ]; then
+            echo "::error::versionCode $code isn't newer than the published $last."
+            exit 1
+          fi
+          echo "Releasing $name ($code), last published $last"
+          {
+            echo "NAME=$name"
+            echo "CODE=$code"
+            echo "TAG=$tag"
+          } >> "$GITHUB_ENV"
+
+      - name: Check the signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEY_ALIAS; do
+            if [ -z "${!name}" ]; then echo "::error::The secret $name is missing."; exit 1; fi
+          done
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Write the signing config
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          {
+            echo "storeFile=$RUNNER_TEMP/release.keystore"
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+          } > keystore.properties
+
+      - name: Build
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleProdRelease --stacktrace
+
+      - name: Check the APK and write latest.json
+        run: |
+          out=app/build/outputs/apk/prod/release
+          file=$(jq -r '.elements[0].outputFile' "$out/output-metadata.json")
+          built=$(jq -r '.elements[0].versionCode' "$out/output-metadata.json")
+          if [ "$built" != "$CODE" ]; then echo "::error::Built versionCode $built, expected $CODE."; exit 1; fi
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)/apksigner
+          signer=$("$apksigner" verify --print-certs "$out/$file" | grep -oE 'certificate SHA-256 digest: [0-9a-f]{64}' | awk '{print $NF}' | sort -u | paste -sd' ')
+          if [ "$signer" != "$SIGNER_SHA256" ]; then
+            echo "::error::The APK is signed by $signer, not the release key."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/dist"
+          apk="ysocial-$NAME.apk"
+          cp "$out/$file" "$RUNNER_TEMP/dist/$apk"
+          jq -n \
+            --argjson code "$CODE" --arg name "$NAME" \
+            --arg url "https://github.com/${GITHUB_REPOSITORY}/releases/download/$TAG/$apk" \
+            --arg sha256 "$(sha256sum "$RUNNER_TEMP/dist/$apk" | cut -d' ' -f1)" \
+            --argjson size "$(stat -c %s "$RUNNER_TEMP/dist/$apk")" \
+            '{versionCode: $code, versionName: $name, url: $url, sha256: $sha256, size: $size}' \
+            > "$RUNNER_TEMP/dist/latest.json"
+          cat "$RUNNER_TEMP/dist/latest.json"
+
+      - name: Publish
+        run: |
+          gh release create "$TAG" "$RUNNER_TEMP/dist/ysocial-$NAME.apk" "$RUNNER_TEMP/dist/latest.json" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Android $NAME" \
+            --notes-file "changelog/$NAME.md" --latest=false
+          if ! gh release view "$MANIFEST_TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create "$MANIFEST_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "Android update manifest" --prerelease --latest=false \
+              --notes "Installed Android apps read latest.json here to find the newest release."
+          fi
+          gh release upload "$MANIFEST_TAG" "$RUNNER_TEMP/dist/latest.json" --repo "$GITHUB_REPOSITORY" --clobber
+
+      - name: Remove the keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore" keystore.properties
