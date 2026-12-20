@@ -1,5 +1,7 @@
 package cc.ysocial.android.dm
 
+import android.media.AudioManager
+import android.media.ToneGenerator
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -68,6 +70,7 @@ import cc.ysocial.android.ui.components.PaintedName
 import cc.ysocial.android.ui.components.UserAvatar
 import cc.ysocial.android.voicechat.LocalVoiceChat
 import cc.ysocial.android.voicechat.VoiceChatController
+import cc.ysocial.android.voicechat.VoiceChatStatus
 import cc.ysocial.android.voicechat.VoiceChatTarget
 import cc.ysocial.shared.contract.User
 import com.composables.icons.lucide.R as LucideR
@@ -174,6 +177,8 @@ internal fun CallBanner(conversationId: String, title: String) {
 fun IncomingCall(calls: CallsController, voiceChat: VoiceChatController, dm: DmController, quiet: Boolean) {
     var dismissed by remember { mutableStateOf<String?>(null) }
     val joined = voiceChat.conversationId
+    val session = voiceChat.session
+    if (joined != null && session?.status == VoiceChatStatus.Live && session.people.size <= 1 && calls.of(joined)?.ringing?.isNotEmpty() == true) Ringback()
     val call = calls.calls.firstOrNull { it.ringingMe && it.conversationId != joined && it.id != dismissed }
     if (call == null || quiet) return
     val selfId = dm.ready?.device?.userId.orEmpty()
@@ -233,6 +238,18 @@ fun IncomingCall(calls: CallsController, voiceChat: VoiceChatController, dm: DmC
                 Spacer(Modifier.height(24.dp))
                 TextButton(onClick = { dismissed = call.id }) { Text(stringResource(R.string.call_ignore)) }
             }
+        }
+    }
+}
+
+@Composable
+private fun Ringback() {
+    DisposableEffect(Unit) {
+        val tone = runCatching { ToneGenerator(AudioManager.STREAM_VOICE_CALL, 60) }.getOrNull()
+        tone?.startTone(ToneGenerator.TONE_SUP_RINGTONE)
+        onDispose {
+            tone?.stopTone()
+            tone?.release()
         }
     }
 }
