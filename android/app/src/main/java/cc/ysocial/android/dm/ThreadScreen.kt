@@ -243,7 +243,7 @@ fun ThreadScreen(
                     )
                 }
                 if (search != null && search.active && context != null) {
-                    ThreadSearchResults(search, context, thread.selfId, onPick = {
+                    ThreadSearchResults(search, context, thread.selfId, media, onPick = {
                         thread.closeSearch()
                         thread.jump(it)
                     })

@@ -194,7 +194,7 @@ private fun Filter(label: String, selected: Boolean, onChange: (Boolean) -> Unit
 
 /** What the search found, over the messages. */
 @Composable
-internal fun ThreadSearchResults(search: ThreadSearch, context: ConversationContext, selfId: String, onPick: (String) -> Unit) {
+internal fun ThreadSearchResults(search: ThreadSearch, context: ConversationContext, selfId: String, media: MessageMedia, onPick: (String) -> Unit) {
     val hits = search.hits
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -235,13 +235,22 @@ internal fun ThreadSearchResults(search: ThreadSearch, context: ConversationCont
                             )
                             Text(messageTime(hit.message.createdAtMillis), style = MaterialTheme.typography.labelSmall, color = muted)
                         }
-                        Text(
-                            snippet(hit),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = muted,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        val payload = hit.message.payload
+                        val attached = payload != null && (payload.file != null || payload.gif != null || payload.voice != null)
+                        if (!attached || payload.text.isNotBlank()) {
+                            Text(
+                                snippet(hit),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = muted,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (attached) {
+                            Box(Modifier.padding(top = 6.dp)) {
+                                MessageAttachments(hit.message, payload.copy(poll = null), hit.message.senderId == selfId, media, selfId)
+                            }
+                        }
                     }
                 }
             }
