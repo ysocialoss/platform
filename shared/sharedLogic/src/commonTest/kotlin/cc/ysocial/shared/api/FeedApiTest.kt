@@ -1,5 +1,7 @@
 package cc.ysocial.shared.api
 
+import cc.ysocial.shared.contract.TopicSummary
+import cc.ysocial.shared.contract.TrendingTopics
 import cc.ysocial.shared.network.ApiError
 import cc.ysocial.shared.network.HttpClientFactory
 import cc.ysocial.shared.network.RetryPolicy
@@ -88,7 +90,7 @@ class FeedApiTest {
         }
         assertEquals(listOf("p1"), api.topic("music").posts.map { it.id })
         api.topic("music", "n")
-        assertEquals(7, api.topicPostCount("größe"))
+        assertEquals(TopicSummary("größe", 7), api.topicSummary("größe"))
         assertEquals(
             listOf(
                 "https://api.example.com/api/posts?topic=music",
@@ -97,6 +99,43 @@ class FeedApiTest {
             ),
             urls,
         )
+    }
+
+    @Test
+    fun topicSummaryKeepsTheServersName() = runTest {
+        val api = api { request ->
+            assertEquals("https://api.example.com/api/topics/Caf%C3%A9%20Bar", request.url.toString())
+            respond("""{"topic": {"name": "café", "posts": 0}}""", HttpStatusCode.OK, jsonHeaders)
+        }
+        assertEquals(TopicSummary("café", 0), api.topicSummary("Café Bar"))
+    }
+
+    @Test
+    fun anImpossibleTopicIsInvalid() = runTest {
+        val api = api { respond("""{"error": "invalid_topic"}""", HttpStatusCode.BadRequest, jsonHeaders) }
+        val failure = assertFailsWith<ApiError> { api.topicSummary("1abc") }
+        assertEquals(400, failure.status)
+        assertEquals("invalid_topic", failure.code)
+    }
+
+    @Test
+    fun trendingTopicsComeWithTheirWindow() = runTest {
+        val api = api { request ->
+            assertEquals(HttpMethod.Get, request.method)
+            assertEquals("https://api.example.com/api/topics", request.url.toString())
+            respond(
+                """{"topics": [{"name": "cats", "count": 4}, {"name": "größe", "count": 2}], "windowHours": 24}""",
+                HttpStatusCode.OK,
+                jsonHeaders,
+            )
+        }
+        assertEquals(TrendingTopics(listOf(Topic("cats", 4), Topic("größe", 2)), 24), api.trendingTopics())
+    }
+
+    @Test
+    fun noTrendingTopicsIsAnEmptyList() = runTest {
+        val api = api { respond("""{"topics": [], "windowHours": 24}""", HttpStatusCode.OK, jsonHeaders) }
+        assertEquals(TrendingTopics(emptyList(), 24), api.trendingTopics())
     }
 
     @Test

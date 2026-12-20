@@ -30,7 +30,7 @@ data class SearchUser(
 @Serializable
 data class SearchOverview(
     val users: List<SearchUser> = emptyList(),
-    val topics: List<TopicCount> = emptyList(),
+    val topics: List<Topic> = emptyList(),
     val moreUsers: Boolean = false,
     val moreTopics: Boolean = false,
 )
@@ -39,7 +39,7 @@ data class SearchOverview(
 data class SearchUsersPage(val users: List<SearchUser> = emptyList(), val nextCursor: String? = null)
 
 @Serializable
-data class SearchTopicsPage(val topics: List<TopicCount> = emptyList(), val nextCursor: String? = null)
+data class SearchTopicsPage(val topics: List<Topic> = emptyList(), val nextCursor: String? = null)
 
 /**
  * Narrows a post search. [from] (inclusive) and [to] (exclusive) are ISO 8601 with an offset;
