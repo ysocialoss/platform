@@ -310,6 +310,15 @@ private const val BLURHASH_SIZE = 32
 @Composable
 internal fun ImageViewer(images: List<String>, startIndex: Int, onDismiss: () -> Unit) {
     val media = LocalPostMedia.current ?: return
+    ImageViewer(images, startIndex, onDismiss) { page ->
+        val url = images[page]
+        val file = media.download(url)
+        file.bytes to "ysocial-image-${url.substringAfterLast('/').take(8)}.${file.extension}"
+    }
+}
+
+@Composable
+internal fun ImageViewer(images: List<Any>, startIndex: Int, onDismiss: () -> Unit, download: suspend (page: Int) -> Pair<ByteArray, String>) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect {
@@ -396,11 +405,10 @@ internal fun ImageViewer(images: List<String>, startIndex: Int, onDismiss: () ->
                     ViewerButton(glass, LucideR.drawable.lucide_ic_download, stringResource(R.string.post_image_download), enabled = !busy) {
                         busy = true
                         scope.launch {
-                            val url = images[pager.currentPage]
                             try {
-                                val file = media.download(url)
-                                downloading = file.bytes
-                                save.launch("ysocial-image-${url.substringAfterLast('/').take(8)}.${file.extension}")
+                                val (bytes, name) = download(pager.currentPage)
+                                downloading = bytes
+                                save.launch(name)
                             } catch (cancel: CancellationException) {
                                 throw cancel
                             } catch (_: Exception) {

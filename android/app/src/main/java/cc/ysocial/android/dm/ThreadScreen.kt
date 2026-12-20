@@ -292,7 +292,7 @@ fun ThreadScreen(
         )
     }
     viewing?.let { file ->
-        PhotoViewer(file, thread, onSave = { media.onSave(file) }, onDismiss = { viewing = null })
+        PhotoViewer(file, thread, onDismiss = { viewing = null })
     }
     if (infoOpen && context != null) {
         ConversationInfoScreen(thread, context, dm, onBack = { infoOpen = false })

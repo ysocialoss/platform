@@ -1,7 +1,8 @@
 package cc.ysocial.android.dm
 
-import cc.ysocial.android.ui.components.Bone
-import cc.ysocial.android.ui.components.Skeleton
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.Image
+import cc.ysocial.android.post.rememberBlurhash
 import cc.ysocial.android.ui.theme.Corners
 import android.media.MediaPlayer
 import android.text.format.Formatter
@@ -28,7 +29,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -42,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -68,6 +67,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import cc.ysocial.android.ui.components.PaintedName
+import cc.ysocial.android.post.ImageViewer
 import cc.ysocial.shared.contract.User
 
 /** What a message bubble needs from its thread for attachments. */
@@ -108,15 +108,24 @@ private fun PhotoView(file: MessageFile, media: MessageMedia) {
         contentAlignment = Alignment.Center,
     ) {
         val loaded = bytes
+        val blur = rememberBlurhash(file.blurhash)
+        var shown by remember(file.id) { mutableStateOf(false) }
+        if (blur != null && !shown) {
+            Image(blur, null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
+        }
         when {
-            loaded == null -> Skeleton(Modifier.fillMaxSize()) { Bone(height = 0.dp, modifier = Modifier.fillMaxSize(), shape = RoundedCornerShape(0.dp)) }
+            loaded == null -> Unit
             loaded.isEmpty() -> Text(stringResource(R.string.dm_file_unavailable), style = MaterialTheme.typography.bodySmall)
             else -> AsyncImage(
                 model = loaded,
                 contentDescription = stringResource(R.string.dm_photo),
                 contentScale = ContentScale.Crop,
+                onSuccess = { shown = true },
                 modifier = Modifier.fillMaxSize(),
             )
+        }
+        if (!shown && loaded?.isEmpty() != true) {
+            CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.5.dp, color = Color.White.copy(alpha = 0.9f))
         }
     }
 }
@@ -352,22 +361,10 @@ fun ReplyQuote(
 
 /** A photo over everything, with a save button. */
 @Composable
-fun PhotoViewer(file: MessageFile, thread: ThreadController, onSave: () -> Unit, onDismiss: () -> Unit) {
-    androidx.compose.ui.window.Dialog(
-        onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        val bytes by produceState(thread.cachedFile(file.id), file.id) {
-            if (value == null) value = runCatching { thread.open(file) }.getOrNull()
-        }
-        Box(Modifier.fillMaxSize().background(Color.Black).clickable(onClick = onDismiss)) {
-            bytes?.let {
-                AsyncImage(model = it, contentDescription = stringResource(R.string.dm_photo), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-            }
-            Row(Modifier.align(Alignment.TopEnd).padding(top = 32.dp, end = 8.dp)) {
-                TextButton(onClick = onSave) { Text(stringResource(R.string.dm_save_file), color = Color.White) }
-                IconButton(onClick = onDismiss) { Icon(painterResource(LucideR.drawable.lucide_ic_x), stringResource(R.string.close), tint = Color.White) }
-            }
-        }
+fun PhotoViewer(file: MessageFile, thread: ThreadController, onDismiss: () -> Unit) {
+    val bytes by produceState(thread.cachedFile(file.id), file.id) {
+        if (value == null) value = runCatching { thread.open(file) }.getOrNull()
     }
+    val loaded = bytes ?: return
+    ImageViewer(listOf(loaded), 0, onDismiss) { loaded to file.name }
 }
