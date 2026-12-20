@@ -44,7 +44,7 @@ sealed interface DmState {
 /** An unsent message: its text, and the file to send with it. */
 class Draft {
     var text by mutableStateOf("")
-    var file by mutableStateOf<PreparedFile?>(null)
+    var files by mutableStateOf<List<PreparedFile>>(emptyList())
 }
 
 /** Something changed in a conversation; an open thread loads what's new. Null: anything may have. */

@@ -1,10 +1,11 @@
 package cc.ysocial.android.dm
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import kotlin.math.abs
 import cc.ysocial.android.ui.components.ringColor
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.drawBehind
-import cc.ysocial.android.ui.components.AppTextField
 import cc.ysocial.shared.contract.EveStar
 import cc.ysocial.shared.contract.Paint
 import java.time.ZoneId
@@ -23,11 +24,7 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Animatable
-import cc.ysocial.android.ui.components.ActionMenuSheet
-import cc.ysocial.android.ui.components.ActionMenuItem
 import cc.ysocial.android.ui.theme.Corners
-import android.Manifest
-import android.content.pm.PackageManager
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -58,7 +55,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import cc.ysocial.android.ui.components.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -73,13 +69,10 @@ import androidx.compose.material3.Text
 import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,13 +89,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import cc.ysocial.android.R
 import cc.ysocial.android.ui.components.GroupAvatar
 import cc.ysocial.android.ui.components.UserAvatar
 import cc.ysocial.shared.dm.ConversationContext
 import cc.ysocial.shared.dm.DmMessage
-import cc.ysocial.shared.dm.DmPayload
 import cc.ysocial.shared.dm.DmSession
 import cc.ysocial.shared.dm.InviteStatus
 import cc.ysocial.shared.dm.LocalDevice
@@ -122,18 +113,10 @@ import androidx.compose.ui.graphics.Color
 import cc.ysocial.android.post.MessageTextView
 import cc.ysocial.shared.contract.PostMention
 import kotlinx.coroutines.delay
-import android.text.format.Formatter
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
-import cc.ysocial.android.post.composer.ImageCropDialog
-import cc.ysocial.android.post.composer.MentionSuggestions
 import cc.ysocial.android.post.menu.LocalPostMenu
 import cc.ysocial.android.post.menu.PostMenuController
 import cc.ysocial.android.ui.components.EmojiPickerSheet
-import cc.ysocial.shared.composer.MentionQuery
-import coil3.compose.AsyncImage
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.rememberUpdatedState
@@ -1310,275 +1293,5 @@ private fun Banner(text: String, actions: @Composable () -> Unit = {}) {
     ) {
         Text(text, style = MaterialTheme.typography.bodyMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), modifier = Modifier.fillMaxWidth()) { actions() }
-    }
-}
-
-@Composable
-private fun Composer(thread: ThreadController, context: ConversationContext, dm: DmController, onTyping: () -> Unit) {
-    val appContext = LocalContext.current
-    val haptics = LocalHapticFeedback.current
-    val scope = rememberCoroutineScope()
-    // What was typed stays when the chat is left.
-    val draft = remember(context.id) { dm.draft(context.id) }
-    var field by rememberSaveable(context.id, stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(TextFieldValue(draft.text, TextRange(draft.text.length)))
-    }
-    val text = field.text
-    val attached = draft.file
-    var cropping by remember { mutableStateOf(false) }
-    fun write(value: String) {
-        field = TextFieldValue(value, TextRange(value.length))
-    }
-    var lastTyping by remember { mutableLongStateOf(0L) }
-    var menu by remember { mutableStateOf(false) }
-    var gifs by remember { mutableStateOf(false) }
-    var poll by remember { mutableStateOf(false) }
-    var recorder by remember { mutableStateOf<VoiceRecorder?>(null) }
-    var pickError by remember { mutableStateOf<String?>(null) }
-    val editing = thread.editing
-    val replying = thread.replyingTo
-
-    // Editing puts the message's text in the field.
-    LaunchedEffect(editing?.id) {
-        // Leaving the edit brings the draft back.
-        if (editing != null) write(editing.payload?.text.orEmpty()) else if (text != draft.text) write(draft.text)
-    }
-
-    fun pick(uri: android.net.Uri?, asPhoto: Boolean) {
-        if (uri == null) return
-        scope.launch {
-            try {
-                val file = DmMedia.read(appContext, uri, asPhoto)
-                pickError = null
-                draft.file = file
-            } catch (cancel: CancellationException) {
-                throw cancel
-            } catch (failure: Exception) {
-                pickError = failure.message ?: appContext.getString(R.string.dm_file_unreadable)
-            }
-        }
-    }
-    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { pick(it, asPhoto = true) }
-    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { pick(it, asPhoto = false) }
-
-    fun startRecording() {
-        try {
-            recorder = VoiceRecorder(appContext).also { it.start() }
-            pickError = null
-        } catch (_: Exception) {
-            recorder = null
-            pickError = appContext.getString(R.string.dm_recording_failed)
-        }
-    }
-    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) startRecording() else pickError = appContext.getString(R.string.dm_microphone_needed)
-    }
-    // Leaving the thread mid-recording throws it away.
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { recorder?.cancel() } }
-
-    // The limit counts the encoded message, reply and attachment included.
-    val encoded = (editing?.payload?.copy(text = text.trim()) ?: DmPayload(text.trim(), replying?.id)).encode()
-    val tooLong = encoded.encodeToByteArray().size > ThreadController.BYTE_LIMIT
-    val canSend = !tooLong &&
-        (text.isNotBlank() || (if (editing == null) attached != null else editing.payload?.copy(text = "")?.hasContent == true))
-    val active = recorder
-
-    Column(Modifier.fillMaxWidth()) {
-        pickError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp)) }
-        when {
-            editing != null -> ReplyQuote(
-                name = stringResource(R.string.dm_editing),
-                summary = editing.payload?.summary().orEmpty(),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                onClose = thread::stopEditing,
-            )
-            replying != null -> ReplyQuote(
-                name = context.nameOf(replying.senderId) ?: stringResource(R.string.someone),
-                author = context.userOf(replying.senderId),
-                replying = true,
-                summary = replying.payload?.summary().orEmpty(),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                onClose = { thread.replyingTo = null },
-            )
-        }
-        if (active != null) {
-            RecordingBar(
-                recorder = active,
-                onCancel = {
-                    active.cancel()
-                    recorder = null
-                },
-                onSend = {
-                    val voice = active.finish()
-                    recorder = null
-                    if (voice != null) thread.sendVoice(voice) else pickError = appContext.getString(R.string.dm_recording_failed)
-                },
-            )
-            return@Column
-        }
-        if (attached != null && editing == null) {
-            AttachedFile(attached, onCrop = { cropping = true }, onRemove = { draft.file = null })
-        }
-        // Who "@…" could mean, in groups.
-        val mention = if (context.isGroup && field.selection.collapsed) MentionQuery.at(text, field.selection.start) else null
-        val people = if (mention == null) emptyList() else context.others.map { it.toUser() }.filter { person ->
-            person.handle.startsWith(mention.query, ignoreCase = true) ||
-                person.displayName.split(' ').any { it.startsWith(mention.query, ignoreCase = true) }
-        }
-        if (mention != null && people.isNotEmpty()) {
-            Box(Modifier.padding(horizontal = 8.dp)) {
-                MentionSuggestions(people, onPick = { person ->
-                    val done = mention.complete(text, person.handle)
-                    field = TextFieldValue(done.text, TextRange(done.caret))
-                    if (editing == null) draft.text = done.text
-                })
-            }
-        }
-        Row(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.Bottom) {
-            if (editing == null) {
-                Box {
-                    IconButton(onClick = { menu = true }, modifier = Modifier.padding(bottom = 4.dp)) {
-                        Icon(painterResource(LucideR.drawable.lucide_ic_plus), stringResource(R.string.dm_attach))
-                    }
-                    if (menu) {
-                        ActionMenuSheet(
-                            items = listOf(
-                                ActionMenuItem(stringResource(R.string.dm_photo), LucideR.drawable.lucide_ic_image) {
-                                    photoPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                                },
-                                ActionMenuItem(stringResource(R.string.dm_file), LucideR.drawable.lucide_ic_paperclip) { filePicker.launch("*/*") },
-                                ActionMenuItem("GIF", LucideR.drawable.lucide_ic_sticker) { gifs = true },
-                                ActionMenuItem(stringResource(R.string.dm_poll), LucideR.drawable.lucide_ic_chart_no_axes_column) { poll = true },
-                            ),
-                            onDismiss = { menu = false },
-                            mutedIcons = true,
-                        )
-                    }
-                }
-            }
-            AppTextField(
-                value = field,
-                onValueChange = { value ->
-                    val it = value.text
-                    field = value
-                    if (editing == null) draft.text = it
-                    // The server takes one typing frame every two seconds.
-                    val now = System.currentTimeMillis()
-                    if (editing == null && it.isNotBlank() && now - lastTyping > 2_500) {
-                        lastTyping = now
-                        onTyping()
-                    }
-                },
-                placeholder = {
-                    Text(
-                        if (context.isGroup) stringResource(R.string.message_placeholder) else stringResource(R.string.dm_message_to, context.peer.handle),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                isError = tooLong,
-                maxLines = 6,
-                shape = Corners.xl,
-                modifier = Modifier.weight(1f),
-            )
-            if (text.isBlank() && editing == null && attached == null) {
-                IconButton(
-                    onClick = {
-                        val granted = ContextCompat.checkSelfPermission(appContext, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                        if (granted) startRecording() else micPermission.launch(Manifest.permission.RECORD_AUDIO)
-                    },
-                    modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
-                ) {
-                    Icon(painterResource(LucideR.drawable.lucide_ic_mic), stringResource(R.string.dm_record_voice))
-                }
-            } else {
-                IconButton(
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                        if (editing != null) {
-                            thread.sendText(text)
-                        } else {
-                            if (attached != null) thread.sendFile(attached, caption = text) else thread.sendText(text)
-                            draft.file = null
-                            draft.text = ""
-                            write("")
-                        }
-                        lastTyping = 0
-                    },
-                    enabled = canSend && !thread.busy,
-                    modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
-                ) {
-                    Icon(
-                        painterResource(if (editing != null) LucideR.drawable.lucide_ic_check else LucideR.drawable.lucide_ic_send_horizontal),
-                        stringResource(if (editing != null) R.string.dm_save_edit else R.string.send),
-                    )
-                }
-            }
-        }
-    }
-    if (cropping && attached != null) {
-        ImageCropDialog(
-            load = { withContext(Dispatchers.Default) { DmMedia.decode(attached.bytes) } },
-            onSave = { bitmap ->
-                cropping = false
-                scope.launch { DmMedia.cropped(bitmap, attached.name)?.let { draft.file = it } }
-            },
-            onDismiss = { cropping = false },
-        )
-    }
-    if (gifs) {
-        GifPickerSheet(dm.gifs, dm.baseUrl, onPick = {
-            gifs = false
-            thread.sendGif(it)
-        }, onDismiss = { gifs = false })
-    }
-    if (poll) {
-        PollDialog(onCreate = {
-            poll = false
-            thread.sendPoll(it)
-        }, onDismiss = { poll = false })
-    }
-}
-
-/** A picked file above the composer, to look at before it's sent: photos can be cropped. */
-@Composable
-private fun AttachedFile(file: PreparedFile, onCrop: () -> Unit, onRemove: () -> Unit) {
-    val photo = file.mime.startsWith("image/")
-    val appContext = LocalContext.current
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp)
-            .clip(Corners.xl)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
-            .padding(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (photo) {
-            AsyncImage(
-                model = file.bytes,
-                contentDescription = stringResource(R.string.dm_photo),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(72.dp).clip(Corners.lg),
-            )
-        } else {
-            Box(
-                Modifier.size(44.dp).background(MaterialTheme.colorScheme.surfaceVariant, Corners.lg),
-                contentAlignment = Alignment.Center,
-            ) { Icon(painterResource(LucideR.drawable.lucide_ic_file_text), null) }
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(file.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                Formatter.formatShortFileSize(appContext, file.bytes.size.toLong()),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (photo && file.mime != "image/gif" && file.mime != "image/svg+xml") {
-            IconButton(onClick = onCrop) { Icon(painterResource(LucideR.drawable.lucide_ic_crop), stringResource(R.string.crop_image), Modifier.size(20.dp)) }
-        }
-        IconButton(onClick = onRemove) { Icon(painterResource(LucideR.drawable.lucide_ic_x), stringResource(R.string.dm_attachment_remove), Modifier.size(20.dp)) }
     }
 }
