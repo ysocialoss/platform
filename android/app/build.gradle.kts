@@ -48,9 +48,9 @@ android {
         create("release") {
             keystoreProps?.let {
                 storeFile = file(it.getProperty("storeFile"))
-                storePassword = it.getProperty("storePassword")
+                storePassword = it.getProperty("storePassword").orEmpty()
                 keyAlias = it.getProperty("keyAlias")
-                keyPassword = it.getProperty("keyPassword")
+                keyPassword = it.getProperty("keyPassword").orEmpty()
             }
         }
     }
