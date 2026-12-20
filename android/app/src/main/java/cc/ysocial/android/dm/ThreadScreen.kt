@@ -1,5 +1,6 @@
 package cc.ysocial.android.dm
 
+import kotlin.math.abs
 import cc.ysocial.android.ui.components.ringColor
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.drawBehind
@@ -565,6 +566,7 @@ private fun MessageList(
                     onActions = { onActions(message) },
                     onInfo = onInfo,
                     onReply = { thread.replyingTo = message },
+                    onEdit = if (message.senderId == thread.selfId && message.payload?.voice == null) ({ thread.startEditing(message) }) else null,
                     onHeart = {
                         if (message.reactions.none { it.userId == thread.selfId && it.emoji == HEART }) thread.react(message, HEART)
                     },
@@ -695,6 +697,7 @@ private fun MessageRow(
     onActions: () -> Unit,
     onInfo: () -> Unit,
     onReply: () -> Unit,
+    onEdit: (() -> Unit)?,
     onHeart: () -> Unit,
 ) {
     val system = message.system
@@ -728,12 +731,32 @@ private fun MessageRow(
     var armed by remember { mutableStateOf(false) }
     val swipe = rememberDraggableState { delta ->
         scope.launch {
-            val next = (drag.value + delta * 0.65f).coerceIn(0f, maxPx)
+            val next = (drag.value + delta * 0.65f).coerceIn(if (onEdit != null) -maxPx else 0f, maxPx)
             drag.snapTo(next)
         }
     }
     Box(Modifier.fillMaxWidth()) {
         val progress = (drag.value / maxPx).coerceIn(0f, 1f)
+        val editProgress = (-drag.value / maxPx).coerceIn(0f, 1f)
+        if (editProgress > 0f) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 4.dp)
+                    .size(28.dp)
+                    .graphicsLayer { alpha = editProgress }
+                    .clip(CircleShape)
+                    .background(if (armed) colors.primary else colors.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(LucideR.drawable.lucide_ic_pencil),
+                    null,
+                    Modifier.size(16.dp),
+                    tint = if (armed) colors.onPrimary else colors.onSurfaceVariant,
+                )
+            }
+        }
         if (progress > 0f) {
             Box(
                 Modifier
@@ -772,7 +795,7 @@ private fun MessageRow(
                                 state = swipe,
                                 orientation = Orientation.Horizontal,
                                 onDragStopped = {
-                                    if (armed) onReply()
+                                    if (armed) if (drag.value > 0f) onReply() else onEdit?.invoke()
                                     armed = false
                                     drag.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 500f))
                                 },
@@ -789,8 +812,8 @@ private fun MessageRow(
                 )
                 .then(if (payload != null) Modifier.holdAnywhere(stringResource(R.string.dm_message_actions), onActions) else Modifier),
         ) {
-            LaunchedEffect(drag.value >= maxPx * 0.98f) {
-                val ready = drag.value >= maxPx * 0.98f
+            LaunchedEffect(abs(drag.value) >= maxPx * 0.98f) {
+                val ready = abs(drag.value) >= maxPx * 0.98f
                 if (ready && !armed) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
                 armed = ready
             }
