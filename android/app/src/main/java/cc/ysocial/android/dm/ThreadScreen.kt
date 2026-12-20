@@ -1,5 +1,16 @@
 package cc.ysocial.android.dm
 
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.AnimatedContent
 import kotlin.math.sign
 import kotlin.math.exp
 import androidx.compose.animation.core.Spring
@@ -531,7 +542,7 @@ private fun MessageList(
                 val label = stringResource(R.string.is_typing, name)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(vertical = 6.dp).semantics { contentDescription = label },
+                    modifier = Modifier.animateItem(ItemFade, ItemPlacement, ItemFadeOut).padding(vertical = 6.dp).semantics { contentDescription = label },
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
                         typing.take(3).forEach { id -> UserAvatar(context.avatarOf(id), Modifier.size(28.dp), userId = id) }
@@ -541,16 +552,37 @@ private fun MessageList(
                 }
             }
         }
-        val outgoing = thread.outgoing.asReversed()
+        val confirmedIds = items.mapTo(HashSet()) { it.id }
+        val outgoing = thread.outgoing.asReversed().filter { it.id !in confirmedIds }
         val newest = items.firstOrNull()
         val outgoingHeader = newest == null || newest.system != null || newest.senderId != thread.selfId ||
             System.currentTimeMillis() - newest.createdAtMillis > RUN_GAP_MS
-        itemsIndexed(outgoing, key = { _, message -> "out:" + message.id }, contentType = { _, _ -> "outgoing" }) { index, message ->
-            OutgoingRow(message, thread, context, header = outgoingHeader && index == outgoing.lastIndex || message.preview.replyTo != null, quoted = message.preview.replyTo?.let { byId[it] })
+        itemsIndexed(outgoing, key = { _, message -> message.id }, contentType = { _, _ -> "outgoing" }) { index, message ->
+            val enter = remember { Animatable(0f) }
+            LaunchedEffect(Unit) { enter.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)) }
+            val lift = with(LocalDensity.current) { 28.dp.toPx() }
+            Box(
+                Modifier
+                    .animateItem(ItemFade, ItemPlacement, ItemFadeOut)
+                    .graphicsLayer {
+                        translationY = (1f - enter.value) * lift
+                        val scale = 0.94f + 0.06f * enter.value
+                        scaleX = scale
+                        scaleY = scale
+                        transformOrigin = TransformOrigin(0f, 1f)
+                    },
+            ) {
+                OutgoingRow(message, thread, context, header = outgoingHeader && index == outgoing.lastIndex || message.preview.replyTo != null, quoted = message.preview.replyTo?.let { byId[it] })
+            }
         }
         itemsIndexed(items, key = { _, message -> message.id }, contentType = { _, message -> if (message.system == null) "message" else "event" }) { index, message ->
             val older = items.getOrNull(index + 1)
-            Column {
+            val settle = remember(message.id) { Animatable(if (message.id in thread.justSent) 0.65f else 1f) }
+            LaunchedEffect(message.id) {
+                if (settle.value < 1f) settle.animateTo(1f, tween(320))
+                thread.justSent -= message.id
+            }
+            Column(Modifier.animateItem(ItemFade, ItemPlacement, ItemFadeOut).graphicsLayer { alpha = settle.value }) {
                 if (older == null || !sameDay(older.createdAtMillis, message.createdAtMillis)) DayDivider(message.createdAtMillis)
                 if (message.id == thread.firstUnread) UnreadSeparator()
                 MessageRow(
@@ -638,6 +670,9 @@ private fun OutgoingRow(message: OutgoingMessage, thread: ThreadController, cont
 }
 
 private val BodyStyle = TextStyle(fontSize = 14.sp, lineHeight = 22.sp)
+private val ItemFade = tween<Float>(220)
+private val ItemFadeOut = tween<Float>(160)
+private val ItemPlacement = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold)
 private const val HEART = "\u2764\uFE0F"
 
 @Composable
@@ -902,19 +937,28 @@ private fun Reactions(message: DmMessage, selfId: String, canWrite: Boolean, onR
     val colors = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
     val groups = message.reactions.groupBy { it.emoji }
+    val initial = remember(message.id) { groups.keys.toSet() }
     FlowRow(
-        Modifier.padding(top = 4.dp),
+        Modifier.padding(top = 4.dp).animateContentSize(spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         groups.forEach { (emoji, people) ->
             val mine = people.any { it.userId == selfId }
+            val pop = remember(emoji) { Animatable(if (emoji in initial) 1f else 0.3f) }
+            LaunchedEffect(emoji) { pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 520f)) }
+            val ring by animateColorAsState(if (mine) ringColor() else colors.outlineVariant, tween(200), label = "ring")
             Row(
                 Modifier
+                    .graphicsLayer {
+                        scaleX = pop.value
+                        scaleY = pop.value
+                        alpha = pop.value.coerceIn(0f, 1f)
+                    }
                     .height(28.dp)
                     .clip(CircleShape)
                     .background(colors.background)
-                    .border(1.dp, if (mine) ringColor() else colors.outlineVariant, CircleShape)
+                    .border(1.dp, ring, CircleShape)
                     .clickable(enabled = canWrite) {
                         haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                         onReact(emoji)
@@ -924,7 +968,17 @@ private fun Reactions(message: DmMessage, selfId: String, canWrite: Boolean, onR
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(emoji, fontSize = 14.sp)
-                Text("${people.size}", fontSize = 12.sp, color = if (mine) colors.onSurface else colors.onSurfaceVariant)
+                AnimatedContent(
+                    targetState = people.size,
+                    transitionSpec = {
+                        val up = targetState > initialState
+                        (slideInVertically(spring(stiffness = Spring.StiffnessMedium)) { if (up) it else -it } + fadeIn(tween(150))) togetherWith
+                            (slideOutVertically(spring(stiffness = Spring.StiffnessMedium)) { if (up) -it else it } + fadeOut(tween(120))) using SizeTransform(clip = false)
+                    },
+                    label = "count",
+                ) { count ->
+                    Text("$count", fontSize = 12.sp, color = if (mine) colors.onSurface else colors.onSurfaceVariant)
+                }
             }
         }
         if (canWrite) {
