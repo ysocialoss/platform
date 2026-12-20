@@ -214,6 +214,7 @@ test("voice chat posts: audiences, tokens, host controls and webhooks", async ()
     // --- public chat ---------------------------------------------------------
     const publicChat = await startChat(host, "open mic", { audience: "public" });
     await expect(`/api/posts/${publicChat.id}`, {});
+    await pool.query("DELETE FROM feed_requests WHERE mode = 'public'");
     assert.ok((await feedIds(stranger)).includes(publicChat.id));
     await expect(`/api/voice-chats/${publicChat.id}/token`, { user: stranger, method: "POST" });
     // Signed-out visitors may look but not join.
