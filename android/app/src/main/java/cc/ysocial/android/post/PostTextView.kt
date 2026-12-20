@@ -306,7 +306,7 @@ private fun InlineText(inlines: List<PostInline>, path: String, context: TextCon
                     withLink(LinkAnnotation.Url(inline.href, TextLinkStyles(SpanStyle(color = tint, textDecoration = TextDecoration.Underline)))) {
                         append(inline.text)
                     }
-                } else highlight(if (context.sitesLoading && inline.target == LinkTarget.External) CHIP_LOADING else CHIP) {
+                } else highlight(if (context.sitesLoading && (inline.target == LinkTarget.External || inline.target == LinkTarget.Owned)) CHIP_LOADING else CHIP) {
                     withLink(LinkAnnotation.Url(inline.href)) {
                         withStyle(SpanStyle(color = colors.linkChip, fontWeight = FontWeight.Medium, fontSize = 0.86.em)) {
                             append(' ')
@@ -369,15 +369,20 @@ private fun AnnotatedString.Builder.chipLabel(
                 append(shorten(context.summary(linked)))
             }
         }
-        LinkTarget.Owned, is LinkTarget.Event -> {
+        is LinkTarget.Event -> {
             icon { ChipIcon(LucideR.drawable.lucide_ic_link_2) }
             append(shorten(link.text))
         }
-        LinkTarget.External -> {
+        LinkTarget.Owned, LinkTarget.External -> {
             val about = context.details?.about(link.href)
-            val iconUrl = about?.iconKey?.let { media?.linkPreviewIcon(context.postId, it) }
-            icon { SiteIcon(iconUrl) }
-            append(shorten(about?.title ?: link.text))
+            if (link.target == LinkTarget.Owned && about == null) {
+                icon { ChipIcon(LucideR.drawable.lucide_ic_link_2) }
+                append(shorten(link.text))
+            } else {
+                val iconUrl = about?.iconKey?.let { media?.linkPreviewIcon(context.postId, it) }
+                icon { SiteIcon(iconUrl) }
+                append(shorten(about?.title ?: link.text))
+            }
         }
     }
 }
