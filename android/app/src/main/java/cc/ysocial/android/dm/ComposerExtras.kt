@@ -230,13 +230,13 @@ fun PollDialog(onCreate: (MessagePoll) -> Unit, onDismiss: () -> Unit) {
 /** Shown instead of the text field while recording: a live level, the time, cancel and send. */
 @Composable
 fun RecordingBar(recorder: VoiceRecorder, onCancel: () -> Unit, onSend: () -> Unit) {
-    val levels = remember { mutableStateListOf<Double>() }
+    val levels = remember { mutableStateListOf<Double>().apply { repeat(40) { add(0.0) } } }
     var seconds by remember { mutableIntStateOf(0) }
     LaunchedEffect(recorder) {
         while (true) {
             delay(100)
+            levels.removeAt(0)
             levels += recorder.sample()
-            if (levels.size > 40) levels.removeAt(0)
             seconds = recorder.elapsedSeconds
             if (seconds >= recorder.maxSeconds) {
                 onSend()
@@ -250,7 +250,7 @@ fun RecordingBar(recorder: VoiceRecorder, onCancel: () -> Unit, onSend: () -> Un
         Spacer(Modifier.width(8.dp))
         Text(clock(seconds), style = MaterialTheme.typography.labelLarge)
         Spacer(Modifier.width(12.dp))
-        Waveform(levels.toList().ifEmpty { listOf(0.1) }, 1f, MaterialTheme.colorScheme.primary, Modifier.weight(1f).height(28.dp))
+        Waveform(levels.toList(), 1f, MaterialTheme.colorScheme.primary, Modifier.weight(1f).height(28.dp))
         IconButton(onClick = onSend) {
             Icon(painterResource(LucideR.drawable.lucide_ic_send_horizontal), stringResource(R.string.send), tint = MaterialTheme.colorScheme.primary)
         }
