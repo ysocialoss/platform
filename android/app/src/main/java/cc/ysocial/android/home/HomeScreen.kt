@@ -2,8 +2,6 @@ package cc.ysocial.android.home
 
 import cc.ysocial.android.navigation.LocalRevealNav
 import cc.ysocial.android.ui.components.pullOffset
-import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.WindowInsets
@@ -90,7 +88,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 // The web's mobile header is 4rem tall (min-h-16); compact, it shrinks like the nav (80%).
-val LocalComposerShift = staticCompositionLocalOf<() -> Float> { { 0f } }
 
 private val HeaderHeight = 64.dp
 private val CompactHeaderHeight = 48.dp
@@ -122,14 +119,8 @@ fun HomeScreen(
             LaunchedEffect(pagerState) {
                 snapshotFlow { pagerState.isScrollInProgress }.collect { if (it) reveal() }
             }
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                val pageWidth = constraints.maxWidth.toFloat()
-                HorizontalPager(state = pagerState, beyondViewportPageCount = 1, modifier = Modifier.fillMaxSize()) { page ->
-                    val shift = remember(page, pagerState, pageWidth) {
-                        { (pagerState.currentPage + pagerState.currentPageOffsetFraction - page) * pageWidth }
-                    }
-                    CompositionLocalProvider(LocalComposerShift provides shift) { feed(page, top) }
-                }
+            HorizontalPager(state = pagerState, beyondViewportPageCount = 1, modifier = Modifier.fillMaxSize()) { page ->
+                feed(page, top)
             }
         } else {
             feed(0, top)
@@ -208,7 +199,6 @@ fun FeedList(
     val scope = rememberCoroutineScope()
     val pullState = rememberPullState()
     val headerPull = LocalHeaderPull.current
-    val composerShift = LocalComposerShift.current
     val stretch = { rank: Int -> if (headerPull == null) 0f else pullOffset(pullState, rank) }
     DisposableEffect(headerPull, pullState) {
         headerPull?.states?.add(pullState)
@@ -271,7 +261,6 @@ fun FeedList(
                             Box(
                                 Modifier
                                     .graphicsLayer {
-                                        translationX = composerShift()
                                         translationY = stretch(2)
                                     }
                                     .padding(start = 16.dp, end = 16.dp, top = 8.dp)
