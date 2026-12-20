@@ -16,6 +16,11 @@ val appVersionCode: Int = appVersionName.split(".").map(String::toInt).let { par
 val localProps = rootProject.file("local.properties").takeIf { it.exists() }
     ?.let { file -> Properties().apply { file.inputStream().use(::load) } }
 
+val localApiUrl: String? = providers.gradleProperty("ysocial.apiUrl").orNull ?: localProps?.getProperty("ysocial.apiUrl")
+val updateManifestUrl: String = localProps?.getProperty("ysocial.updateManifestUrl")
+    ?: "https://github.com/ysocialoss/android/releases/latest/download/latest.json"
+val stagingApiUrl = "https://ysocial.cns-preview.de"
+
 android {
     namespace = "cc.ysocial.android"
     compileSdk {
@@ -32,13 +37,6 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-
-    val localApiUrl = providers.gradleProperty("ysocial.apiUrl").orNull ?: localProps?.getProperty("ysocial.apiUrl")
-
-    val releases = "https://github.com/ysocialoss/android/releases/latest/download"
-
-    val updateManifestUrl = localProps?.getProperty("ysocial.updateManifestUrl") ?: "$releases/latest.json"
-
 
     // Release signing from android/keystore.properties (gitignored). Without it, release is unsigned.
     val keystoreProps = rootProject.file("keystore.properties").takeIf { it.exists() }
@@ -60,13 +58,8 @@ android {
             // Same key as release when there is one, so a debug build installs over the release
             // build on a phone (and the other way round) without uninstalling it first.
             if (keystoreProps != null) signingConfig = signingConfigs.getByName("release")
-            buildConfigField("String", "API_URL", "\"${localApiUrl ?: "https://ysocial.cc"}\"")
-            val debugUpdateManifestUrl = localProps?.getProperty("ysocial.debugUpdateManifestUrl").orEmpty()
-            buildConfigField("String", "UPDATE_MANIFEST_URL", "\"$debugUpdateManifestUrl\"")
         }
         release {
-            buildConfigField("String", "API_URL", "\"https://ysocial.cc\"")
-            buildConfigField("String", "UPDATE_MANIFEST_URL", "\"$updateManifestUrl\"")
             if (keystoreProps != null) signingConfig = signingConfigs.getByName("release")
             optimization {
                 enable = true
@@ -81,14 +74,25 @@ android {
             isDebuggable = false
             isProfileable = true
             signingConfig = if (keystoreProps != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
-            buildConfigField("String", "API_URL", "\"${localApiUrl ?: "https://ysocial.cc"}\"")
-            buildConfigField("String", "UPDATE_MANIFEST_URL", "\"\"")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**")
             }
         }
     }
+    flavorDimensions += "env"
+    productFlavors {
+        create("prod") {
+            dimension = "env"
+            isDefault = true
+        }
+        create("staging") {
+            dimension = "env"
+            applicationIdSuffix = ".staging"
+            versionNameSuffix = "-staging"
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
@@ -96,6 +100,25 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val staging = variant.flavorName == "staging"
+        val apiUrl = when {
+            staging -> localApiUrl ?: stagingApiUrl
+            variant.buildType == "release" -> "https://ysocial.cc"
+            else -> localApiUrl ?: "https://ysocial.cc"
+        }
+        val manifestUrl = when {
+            staging -> ""
+            variant.buildType == "release" -> updateManifestUrl
+            variant.buildType == "debug" -> localProps?.getProperty("ysocial.debugUpdateManifestUrl").orEmpty()
+            else -> ""
+        }
+        variant.buildConfigFields?.put("API_URL", com.android.build.api.variant.BuildConfigField("String", "\"$apiUrl\"", null))
+        variant.buildConfigFields?.put("UPDATE_MANIFEST_URL", com.android.build.api.variant.BuildConfigField("String", "\"$manifestUrl\"", null))
     }
 }
 
