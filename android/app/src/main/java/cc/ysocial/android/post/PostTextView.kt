@@ -267,7 +267,7 @@ private fun InlineText(inlines: List<PostInline>, path: String, context: TextCon
                     withStyle(SpanStyle(fontFamily = FontFamily.Monospace, fontSize = 0.88.em)) { append(" ${inline.text} ") }
                 }
                 is PostInline.Mention -> highlight(MENTION) {
-                    val style = SpanStyle(color = tint ?: colors.mention, fontWeight = if (tint == null) FontWeight.Medium else FontWeight.SemiBold)
+                    val style = SpanStyle(color = colors.mention, fontWeight = FontWeight.Medium)
                     if (openProfile != null) {
                         withLink(LinkAnnotation.Clickable("mention:${inline.handle}", TextLinkStyles(style)) { openProfile(inline.handle) }) {
                             withStyle(style) { append(inline.text) }
@@ -327,7 +327,7 @@ private fun InlineText(inlines: List<PostInline>, path: String, context: TextCon
         CODE to scheme.surfaceVariant,
         SPOILER to scheme.onSurfaceVariant.copy(alpha = 0.35f),
         SPOILER_SHOWN to scheme.surfaceVariant,
-    ).mapValues { (kind, color) -> tint?.copy(alpha = if (kind == SPOILER) 0.85f else 0.16f) ?: color }
+    ).mapValues { (kind, color) -> if (kind == MENTION) color else tint?.copy(alpha = if (kind == SPOILER) 0.85f else 0.16f) ?: color }
     val density = LocalDensity.current
     Text(
         text = text,
