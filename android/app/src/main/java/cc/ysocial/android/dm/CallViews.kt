@@ -1,8 +1,9 @@
 package cc.ysocial.android.dm
 
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.window.Popup
 import android.media.AudioManager
 import android.media.ToneGenerator
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -16,10 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -37,13 +35,9 @@ import androidx.compose.material3.MaterialTheme
 import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,12 +52,9 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import cc.ysocial.android.R
 import cc.ysocial.android.ui.AppSounds
 import cc.ysocial.android.ui.components.PaintedName
@@ -175,11 +166,10 @@ internal fun CallBanner(conversationId: String, title: String) {
  */
 @Composable
 fun IncomingCall(calls: CallsController, voiceChat: VoiceChatController, dm: DmController, quiet: Boolean) {
-    var dismissed by remember { mutableStateOf<String?>(null) }
     val joined = voiceChat.conversationId
     val session = voiceChat.session
     if (joined != null && session?.status == VoiceChatStatus.Live && session.people.size <= 1 && calls.of(joined)?.ringing?.isNotEmpty() == true) Ringback()
-    val call = calls.calls.firstOrNull { it.ringingMe && it.conversationId != joined && it.id != dismissed }
+    val call = calls.calls.firstOrNull { it.ringingMe && it.conversationId != joined }
     if (call == null || quiet) return
     val selfId = dm.ready?.device?.userId.orEmpty()
     val conversation = dm.conversations.find { it.id == call.conversationId }
@@ -196,47 +186,39 @@ fun IncomingCall(calls: CallsController, voiceChat: VoiceChatController, dm: DmC
         val stop = AppSounds.ring(context.applicationContext)
         onDispose { stop() }
     }
-    Dialog(
-        onDismissRequest = { dismissed = call.id },
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false),
-    ) {
-        BackHandler { dismissed = call.id }
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(
-                Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Spacer(Modifier.weight(1f))
-                RingingAvatar(caller, 128.dp, incoming = true)
-                Spacer(Modifier.height(56.dp))
-                PaintedName(
-                    caller.displayName,
-                    caller.paint?.definition,
-                    star = caller.eveStar,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    if (conversation?.isGroup == true) stringResource(R.string.call_incoming_group, title) else stringResource(R.string.call_incoming),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.weight(1.4f))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    AnswerButton(LucideR.drawable.lucide_ic_phone_off, stringResource(R.string.decline), MaterialTheme.colorScheme.error) {
-                        calls.decline(call.conversationId)
-                    }
-                    AnswerButton(LucideR.drawable.lucide_ic_phone, stringResource(R.string.accept), CallGreen) {
-                        calls.quiet(call.conversationId)
-                        dm.open(call.conversationId)
-                        voiceChat.request(VoiceChatTarget.call(call.conversationId, title, start = false))
-                    }
+    Popup(alignment = Alignment.TopCenter, properties = PopupProperties(focusable = false)) {
+        Surface(
+            Modifier.statusBarsPadding().padding(12.dp).widthIn(max = 480.dp).fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shadowElevation = 8.dp,
+        ) {
+            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                RingingAvatar(caller, 44.dp, incoming = true)
+                Column(Modifier.weight(1f)) {
+                    PaintedName(
+                        caller.displayName,
+                        caller.paint?.definition,
+                        star = caller.eveStar,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                    Text(
+                        if (conversation?.isGroup == true) stringResource(R.string.call_incoming_group, title) else stringResource(R.string.call_incoming),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
                 }
-                Spacer(Modifier.height(24.dp))
-                TextButton(onClick = { dismissed = call.id }) { Text(stringResource(R.string.call_ignore)) }
+                AnswerButton(LucideR.drawable.lucide_ic_phone_off, stringResource(R.string.decline), MaterialTheme.colorScheme.error) {
+                    calls.decline(call.conversationId)
+                }
+                AnswerButton(LucideR.drawable.lucide_ic_phone, stringResource(R.string.accept), CallGreen) {
+                    calls.quiet(call.conversationId)
+                    dm.open(call.conversationId)
+                    voiceChat.request(VoiceChatTarget.call(call.conversationId, title, start = false))
+                }
             }
         }
     }
@@ -256,13 +238,10 @@ private fun Ringback() {
 
 @Composable
 private fun AnswerButton(icon: Int, label: String, color: Color, onClick: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledIconButton(
-            onClick = onClick,
-            shape = CircleShape,
-            colors = IconButtonDefaults.filledIconButtonColors(color, Color.White),
-            modifier = Modifier.size(72.dp),
-        ) { Icon(painterResource(icon), label, Modifier.size(28.dp)) }
-        Text(label, style = MaterialTheme.typography.bodyMedium)
-    }
+    FilledIconButton(
+        onClick = onClick,
+        shape = CircleShape,
+        colors = IconButtonDefaults.filledIconButtonColors(color, Color.White),
+        modifier = Modifier.size(44.dp),
+    ) { Icon(painterResource(icon), label, Modifier.size(20.dp)) }
 }
