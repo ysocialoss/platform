@@ -93,7 +93,7 @@ The version lives in `version.properties` as `versionName=major.minor.patch`. Th
 
 To release, bump `versionName` and add the notes as `changelog/<version>.md` in the same pull request. Once it is merged, the [`android-release`](../.github/workflows/android-release.yml) workflow builds the prod release, checks that it is signed with the release key and publishes it as the GitHub release `android-v<version>`. It also replaces `latest.json` on the `android-latest` release, which installed prod release builds read on every launch and resume. A newer `versionCode` there brings up the update screen, which downloads and installs the APK inside the app. The screen can be put off, unless `latest.json` has a `minVersionCode` above the installed build. If the check fails (offline, GitHub down), the app opens normally. Debug, dev and staging builds never check; `ysocial.updateManifestUrl=` in `local.properties` points release builds at another manifest.
 
-The signing key comes from the `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEY_ALIAS` secrets of the `android-release` environment, which only `main` can use.
+The signing key comes from the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS` and `ANDROID_KEYSTORE_PASSWORD` secrets of the `android-release` environment, which only `main` can use. The workflow refuses to publish an APK whose signing certificate does not match `SIGNER_SHA256`, so rotating the key means changing that value too. Staging builds are signed with a separate key from the `staging-signing` environment.
 
 The "What's new" popup reads the changelog from the API for the running build, so publish the same notes in the admin changelog for the new `versionCode`.
 
