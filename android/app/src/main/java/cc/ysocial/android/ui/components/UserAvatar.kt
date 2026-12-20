@@ -1,5 +1,8 @@
 package cc.ysocial.android.ui.components
 
+import androidx.compose.runtime.remember
+import coil3.request.ImageRequest
+import coil3.compose.LocalPlatformContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -56,8 +59,12 @@ fun UserAvatar(
             DefaultAvatar(modifier = Modifier.fillMaxSize())
         }
         if (resolved != null) {
+            val context = LocalPlatformContext.current
+            val request = remember(resolved) {
+                ImageRequest.Builder(context).data(resolved).size(AVATAR_PX).memoryCacheKey("avatar:$resolved").placeholderMemoryCacheKey("avatar:$resolved").build()
+            }
             AsyncImage(
-                model = resolved,
+                model = request,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -66,3 +73,5 @@ fun UserAvatar(
         Box(Modifier.fillMaxSize().border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), shape))
     }
 }
+
+private const val AVATAR_PX = 256
