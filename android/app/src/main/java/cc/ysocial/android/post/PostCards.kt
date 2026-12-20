@@ -1,5 +1,16 @@
 package cc.ysocial.android.post
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import cc.ysocial.android.ui.theme.Corners
@@ -110,14 +121,32 @@ internal fun PollCard(poll: PostPoll, modifier: Modifier = Modifier, onVote: ((I
         }
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             poll.options.forEachIndexed { index, option ->
-                val share by animateFloatAsState(poll.share(option), tween(500), label = "share")
+                val share by animateFloatAsState(poll.share(option), spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessLow), label = "share")
                 val selected = poll.selectedOption == index
                 val votes = pluralStringResource(R.plurals.post_votes, option.votes, option.votes)
                 val percent = "${(poll.share(option) * 100).roundToInt()}%"
                 val yourVote = stringResource(R.string.post_poll_your_vote)
-                val fill = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
+                val fill by animateColorAsState(
+                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
+                    tween(260),
+                    label = "fill",
+                )
+                val press = remember { Animatable(1f) }
+                val shown = remember { BooleanArray(1) }
+                LaunchedEffect(selected) {
+                    val bounce = selected && shown[0]
+                    shown[0] = true
+                    if (bounce) {
+                        press.snapTo(0.97f)
+                        press.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 600f))
+                    }
+                }
                 Row(
                     Modifier
+                        .graphicsLayer {
+                            scaleX = press.value
+                            scaleY = press.value
+                        }
                         .fillMaxWidth()
                         .heightIn(min = 44.dp)
                         .clip(Corners.lg)
@@ -150,7 +179,11 @@ internal fun PollCard(poll: PostPoll, modifier: Modifier = Modifier, onVote: ((I
                         fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
                         modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                     )
-                    if (selected) {
+                    AnimatedVisibility(
+                        visible = selected,
+                        enter = scaleIn(spring(dampingRatio = 0.45f, stiffness = 500f)) + fadeIn(tween(150)),
+                        exit = scaleOut(tween(140)) + fadeOut(tween(140)),
+                    ) {
                         Icon(painterResource(LucideR.drawable.lucide_ic_check), null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
                     }
                 }
