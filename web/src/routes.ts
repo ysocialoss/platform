@@ -96,6 +96,8 @@ export const InvitePage = lazyRoute<
   ComponentProps<typeof import("@/features/invites/invite-page").InvitePage>
 >(() => import("@/features/invites/invite-page").then((m) => ({ default: m.InvitePage })));
 export const LoginPage = lazyRoute<Record<string, never>>(() => import("@/features/auth/login-page").then((m) => ({ default: m.LoginPage })));
+
+export const StagingLoginPage = lazyRoute<Record<string, never>>(() => import("@/features/auth/staging-login-page").then((m) => ({ default: m.StagingLoginPage })));
 export const OnboardingPage = lazyRoute<
   ComponentProps<typeof import("@/features/auth/onboarding-page").OnboardingPage>
 >(() => import("@/features/auth/onboarding-page").then((m) => ({ default: m.OnboardingPage })));
