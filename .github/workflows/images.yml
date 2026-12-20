@@ -1,0 +1,98 @@
+name: images
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'api/**'
+      - 'web/**'
+      - 'web-admin/**'
+      - '.github/workflows/images.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Pick images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      folders: ${{ steps.pick.outputs.folders }}
+      tag: ${{ steps.pick.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: pick
+        env:
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          all='["api","web","web-admin"]'
+          if [ "$EVENT" != push ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            folders=$all
+          elif git diff --name-only "$BEFORE" "$GITHUB_SHA" | grep -q '^\.github/workflows/images\.yml$'; then
+            folders=$all
+          else
+            folders=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" | cut -d/ -f1 | sort -u \
+              | jq -R . | jq -sc 'map(select(. == "api" or . == "web" or . == "web-admin"))')
+          fi
+          echo "folders=$folders" >> "$GITHUB_OUTPUT"
+          echo "tag=main-${GITHUB_SHA::7}-$(date +%s)" >> "$GITHUB_OUTPUT"
+          echo "Building $folders"
+
+  image:
+    name: ${{ matrix.folder }}
+    needs: plan
+    if: needs.plan.outputs.folders != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        folder: ${{ fromJSON(needs.plan.outputs.folders) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Configure GitHub Packages registry
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cat <<NPMRC > "$RUNNER_TEMP/npmrc"
+          @ysocialoss:registry=https://npm.pkg.github.com
+          //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
+          NPMRC
+      - id: target
+        env:
+          FOLDER: ${{ matrix.folder }}
+        run: |
+          if [ "$FOLDER" = api ]; then echo "value=runtime" >> "$GITHUB_OUTPUT"; else echo "value=" >> "$GITHUB_OUTPUT"; fi
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.folder }}
+          target: ${{ steps.target.outputs.value }}
+          push: true
+          secret-files: |
+            npmrc=${{ runner.temp }}/npmrc
+          build-args: |
+            VERSION=${{ needs.plan.outputs.tag }}
+            REVISION=${{ github.sha }}
+          tags: |
+            ghcr.io/ysocialoss/${{ matrix.folder }}:${{ github.sha }}
+            ghcr.io/ysocialoss/${{ matrix.folder }}:${{ needs.plan.outputs.tag }}
+          cache-from: type=gha,scope=${{ matrix.folder }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.folder }},ignore-error=true
