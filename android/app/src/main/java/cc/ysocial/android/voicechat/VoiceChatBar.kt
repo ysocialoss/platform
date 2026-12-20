@@ -107,8 +107,6 @@ fun VoiceChatHost(controller: VoiceChatController, viewerId: String?, onOpenProf
         if (requested == null) return@LaunchedEffect
         val missing = listOfNotNull(
             Manifest.permission.RECORD_AUDIO,
-            // For headsets.
-            Manifest.permission.BLUETOOTH_CONNECT.takeIf { Build.VERSION.SDK_INT >= 31 },
             // For the notification with the controls.
             Manifest.permission.POST_NOTIFICATIONS.takeIf { Build.VERSION.SDK_INT >= 33 },
         ).filter { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }

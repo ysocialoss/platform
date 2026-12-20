@@ -1,5 +1,10 @@
 package cc.ysocial.android.voicechat
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.core.content.ContextCompat
+import android.content.pm.PackageManager
+import android.os.Build
+import android.Manifest
 import cc.ysocial.android.ui.theme.Corners
 import android.app.Activity
 import android.media.AudioDeviceInfo
@@ -329,6 +334,12 @@ internal fun GoLiveSheet(controller: VoiceChatController, onDismiss: () -> Unit)
 internal fun DevicesSheet(devices: VoiceDevices, onDismiss: () -> Unit) {
     // Read again whenever the speakers change: a headset brings both.
     val microphones = remember(devices.speakers) { devices.microphones() }
+    val context = LocalContext.current
+    val bluetooth = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(Unit) {
+        val permission = Manifest.permission.BLUETOOTH_CONNECT
+        if (Build.VERSION.SDK_INT >= 31 && ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED) bluetooth.launch(permission)
+    }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp).padding(bottom = 24.dp)) {
             DeviceHeading(R.string.voice_devices_speaker)
