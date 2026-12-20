@@ -1,5 +1,6 @@
 package cc.ysocial.android.home
 
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import cc.ysocial.android.navigation.LocalRevealNav
 import cc.ysocial.android.ui.components.pullOffset
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -116,9 +117,8 @@ fun HomeScreen(
         val top = if (following) HeaderHeight + TabsHeight else HeaderHeight
         if (following) {
             val reveal = LocalRevealNav.current
-            LaunchedEffect(pagerState) {
-                snapshotFlow { pagerState.isScrollInProgress }.collect { if (it) reveal() }
-            }
+            val swiping by pagerState.interactionSource.collectIsDraggedAsState()
+            LaunchedEffect(swiping) { if (swiping) reveal() }
             HorizontalPager(state = pagerState, beyondViewportPageCount = 1, modifier = Modifier.fillMaxSize()) { page ->
                 feed(page, top)
             }
