@@ -157,7 +157,6 @@ private fun VoiceChatBar(session: VoiceChatSession, controller: VoiceChatControl
     Surface(
         color = colors.background,
         shape = shape,
-        border = BorderStroke(1.dp, lerp(colors.outlineVariant, Talking, 0.25f)),
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(
