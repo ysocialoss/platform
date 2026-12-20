@@ -105,8 +105,8 @@ internal fun PostTextView(
     val ownHosts = media?.ownHosts.orEmpty()
     val blocks = remember(content, mentions, topics, ownHosts) { PostText.parse(content, mentions, topics, ownHosts) }
     val links = remember(content, ownHosts) { PostText.links(content, ownHosts) }
-    val embed = remember(links) { PostText.firstEmbed(links) }
-    val wantsSites = loadDetails && media != null && links.any { it.target == LinkTarget.External && PostText.isWebsite(it.href) }
+    val embed = remember(links) { links.firstOrNull { it.target is LinkTarget.Post || it.target is LinkTarget.Event || it.isSite() } }
+    val wantsSites = loadDetails && media != null && links.any { it.isSite() }
     val linkedIds = remember(links) { links.mapNotNull { (it.target as? LinkTarget.Post)?.postId }.distinct() }
     if (media != null && loadDetails) {
         LaunchedEffect(postId, version, wantsSites) { if (wantsSites) media.loadLinkDetails(postId, version) }
@@ -510,7 +510,7 @@ private fun LinkEmbed(postId: String, link: PostInline.Link, details: LinkDetail
             null -> EmbedSkeleton(website = false)
             else -> PostEmbedCard(link.href, (linked as? LinkedPost.Found)?.post)
         }
-        LinkTarget.External -> when {
+        LinkTarget.External, LinkTarget.Owned -> when {
             sitesLoading -> EmbedSkeleton(website = true)
             else -> details?.card(link.href)?.let { WebsiteCard(postId, it) }
         }
@@ -519,6 +519,8 @@ private fun LinkEmbed(postId: String, link: PostInline.Link, details: LinkDetail
 }
 
 internal val EmbedMaxWidth: Dp = 400.dp
+
+private fun PostInline.Link.isSite() = (target == LinkTarget.External || target == LinkTarget.Owned) && PostText.isWebsite(href)
 private const val MAX_LINES = 6
 private const val CHIP_MAX = 60
 private const val HIGHLIGHT = "highlight"

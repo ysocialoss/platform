@@ -1,5 +1,7 @@
 package cc.ysocial.android.dm
 
+import cc.ysocial.shared.text.LinkTarget
+import cc.ysocial.shared.text.PostText
 import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -75,7 +77,14 @@ fun isOnlyCard(text: String): Boolean {
 @Composable
 fun MessageEmbedCards(text: String, thread: ThreadController) {
     val media = LocalPostMedia.current ?: return
-    val embeds = remember(text, media.ownHosts) { MessageEmbeds.of(text, media.ownHosts) }
+    val embeds = remember(text, media.ownHosts) {
+        val found = MessageEmbeds.of(text, media.ownHosts)
+        val asSites = MessageEmbeds.of(text).filterIsInstance<MessageEmbed.Website>().associateBy { it.href }
+        val ownSites = PostText.links(text, media.ownHosts)
+            .filter { link -> link.target == LinkTarget.Owned && found.none { it.href == link.href } }
+            .mapNotNull { asSites[it.href] }
+        (found + ownSites).distinctBy { it.href }.take(MessageEmbeds.MAX)
+    }
     if (embeds.isEmpty()) return
     // Each card brings its own top margin, like the post card and skeletons it shares with the feed.
     Column(Modifier.widthIn(max = CardWidth)) {
