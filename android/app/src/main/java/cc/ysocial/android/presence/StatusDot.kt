@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -44,12 +45,23 @@ val PresenceStatus.label: Int
 
 /** A full dot, a moon, a "no entry" sign or a ring, so it's not only the colour that tells them apart. */
 @Composable
-fun StatusIndicator(status: PresenceStatus, modifier: Modifier = Modifier) {
+fun StatusIndicator(status: PresenceStatus, modifier: Modifier = Modifier, mobile: Boolean = false) {
     val offline = if (isSystemInDarkTheme()) Color(0xFF71717A) else Color(0xFFA1A1AA)
     Canvas(modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
         val unit = size.minDimension / 10
         val center = Offset(5 * unit, 5 * unit)
         when (status) {
+            PresenceStatus.Online if mobile -> {
+                drawRoundRect(Color(0xFF22C55E), Offset(2.2f * unit, 0.6f * unit), Size(5.6f * unit, 8.8f * unit), CornerRadius(1.3f * unit))
+                drawRoundRect(
+                    Color.Black,
+                    Offset(3.3f * unit, 1.9f * unit),
+                    Size(3.4f * unit, 4.9f * unit),
+                    CornerRadius(0.4f * unit),
+                    blendMode = BlendMode.Clear,
+                )
+                drawCircle(Color.Black, 0.6f * unit, Offset(5 * unit, 8.05f * unit), blendMode = BlendMode.Clear)
+            }
             PresenceStatus.Online -> drawCircle(Color(0xFF22C55E), 5 * unit, center)
             PresenceStatus.Idle -> {
                 drawCircle(Color(0xFFFCD34D), 5 * unit, center)
@@ -94,15 +106,16 @@ fun BoxScope.StatusBadge(userId: String, avatar: Dp, background: Color = Materia
         onDispose { presence.unwatch(userId) }
     }
     val status = presence.statusOf(userId) ?: return
-    val label = stringResource(status.label)
+    val mobile = presence.onMobile(userId)
+    val label = stringResource(if (mobile) R.string.status_online_mobile else status.label)
     val size = (avatar * 0.36f).coerceAtLeast(12.dp)
     Box(
         Modifier
             .align(Alignment.BottomEnd)
             .offset(x = avatar * 0.06f, y = avatar * 0.06f)
             .size(size)
-            .background(background, CircleShape)
+            .background(background, if (mobile) RoundedCornerShape(30) else CircleShape)
             .padding(size * 0.15f)
             .semantics { contentDescription = label },
-    ) { StatusIndicator(status, Modifier.fillMaxSize()) }
+    ) { StatusIndicator(status, Modifier.fillMaxSize(), mobile) }
 }

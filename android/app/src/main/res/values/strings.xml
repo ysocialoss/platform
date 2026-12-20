@@ -1152,6 +1152,7 @@
     <string name="name_paints_off">Disable name paints</string>
     <string name="name_paints_still">Disable name paint animations</string>
     <string name="status_online">Online</string>
+    <string name="status_online_mobile">Online on mobile</string>
     <string name="status_idle">Idle</string>
     <string name="status_dnd">Do Not Disturb</string>
     <string name="status_offline">Offline</string>
