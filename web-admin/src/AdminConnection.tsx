@@ -1,5 +1,6 @@
 import { AnchorButton, Button, Card, H1 } from '@blueprintjs/core'
 import { LoadingStatus } from './LoadingState'
+import { StagingSignIn } from './StagingSignIn'
 import type { useAdminSession } from './useAdminSession'
 
 export function AdminConnection({ status, refresh, signOut, signingOut, error }: ReturnType<typeof useAdminSession>) {
@@ -10,6 +11,7 @@ export function AdminConnection({ status, refresh, signOut, signingOut, error }:
     {status === 'anonymous' && <>
       {loginFailed && <p role="alert">Could not sign in. Please try again.</p>}
       <AnchorButton href="/auth/admin/login" intent="primary">Sign in with CNS</AnchorButton>
+      <StagingSignIn onSignedIn={refresh} />
     </>}
     {status === 'forbidden' && <>
       <p role="alert">You don’t have the privileges to access the admin dashboard. Only admins and moderators can open it.</p>
