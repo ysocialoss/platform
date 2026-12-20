@@ -1,5 +1,6 @@
 package cc.ysocial.android.home
 
+import cc.ysocial.android.navigation.LocalRevealNav
 import cc.ysocial.android.ui.components.pullOffset
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -117,6 +118,10 @@ fun HomeScreen(
     Box(modifier = modifier.fillMaxSize()) {
         val top = if (following) HeaderHeight + TabsHeight else HeaderHeight
         if (following) {
+            val reveal = LocalRevealNav.current
+            LaunchedEffect(pagerState) {
+                snapshotFlow { pagerState.isScrollInProgress }.collect { if (it) reveal() }
+            }
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val pageWidth = constraints.maxWidth.toFloat()
                 HorizontalPager(state = pagerState, beyondViewportPageCount = 1, modifier = Modifier.fillMaxSize()) { page ->

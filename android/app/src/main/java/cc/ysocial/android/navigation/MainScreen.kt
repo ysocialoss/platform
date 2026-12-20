@@ -238,7 +238,7 @@ fun MainScreen(
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 CompositionLocalProvider(LocalNewPostTarget provides reportNewPost) {
                                 when (tab) {
-                                    BottomNavTab.Home -> CompositionLocalProvider(LocalHomeTop provides homeTop) {
+                                    BottomNavTab.Home -> CompositionLocalProvider(LocalHomeTop provides homeTop, LocalRevealNav provides navScroll::reset) {
                                         homeContent(navScroll.compact, pagerState.settledPage == page && !settingsOpen) { menu.open() }
                                     }
                                     BottomNavTab.Following -> followingContent(pagerState.settledPage == page && !settingsOpen)
