@@ -61,33 +61,41 @@ Requirements:
 
 - Android Studio or the Android SDK, with `ANDROID_HOME` set
 - A JDK for Gradle (the one bundled with Android Studio works)
-- The [`shared`](https://git.ysocial.cc/shared) repository cloned next to this one, as `../shared`
+
+The app builds `../shared` from source, so work from a checkout of the whole monorepo:
 
 ```sh
-git clone https://git.ysocial.cc/shared
-git clone https://git.ysocial.cc/android.git
-cd android
-./gradlew :app:assembleDebug
+git clone https://github.com/ysocialoss/platform
+cd platform/android
+./gradlew :app:assembleProdDebug
 ```
+
+### Flavors
+
+| Flavor | App id | Icon | API |
+| --- | --- | --- | --- |
+| `prod` | `cc.ysocial.android` | green hat | `https://ysocial.cc` |
+| `staging` | `cc.ysocial.android.staging` | blue hat | `https://ysocial.cns-preview.de` |
+
+Both can be installed side by side. Debug, dev and staging builds take another API from `-Pysocial.apiUrl=` or `ysocial.apiUrl=` in `local.properties`; prod release builds always use `https://ysocial.cc`. The staging icon lives in `app/src/staging/res` under the same names as the production icon in `app/src/main/res`.
 
 ### Release builds
 
 ```sh
-./gradlew :app:assembleRelease
+./gradlew :app:assembleProdRelease
 ```
 
-Release builds are signed from `keystore.properties` in this folder (gitignored), with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`. Without that file the release build is unsigned.
+Release builds are signed from `keystore.properties` in this folder (gitignored), with `storeFile` and `keyAlias`, plus `storePassword` and `keyPassword` when the keystore has passwords. Without that file the release build is unsigned.
 
-### Test builds and forced updates
+### Releases and updates
 
-While testing, release builds check `latest.json` in [`ysocialoss/android-testing-releases`](https://github.com/ysocialoss/android-testing-releases) on every launch and resume. If it lists a newer `versionCode`, the app is blocked behind an "Update required" screen whose button downloads the new APK. If the check fails (offline, host down), the app opens normally. Debug builds never check.
+The version lives in `version.properties` as `versionName=major.minor.patch`. The `versionCode` follows from it (`major * 10000 + minor * 100 + patch`), so 0.2.0 is 200.
 
-- `versionCode` is the commit count of this repo (`-Pysocial.versionCode=N` overrides it), so commit before building a test release.
-- To publish one, clone the releases repo next to this one and run `scripts/release-test.sh --publish "optional notes"`. It builds, copies `apks/ysocial-<code>.apk`, writes `latest.json`, and commits and pushes both to `main`. Without `--publish` it only stages them; `scripts/publish-test.sh` pushes what's staged.
-- `ysocial.updateManifestUrl=` in `local.properties` points the check elsewhere; leave it empty to turn it off.
-- **Changelog ("What's new")**: write the build's changes under `unreleased` in the releases repo's `changelog.json` before running the script. It moves them into a release for the new `versionCode`, and after updating, testers get a "What's new" popup with every build since the one they last confirmed, ending in a thanks for testing. The profile's megaphone button shows the whole list. Entries look like `{ "category": "new", "title": "…", "body": "one point per line" }`; categories are `new`, `improved`, `fixed`, `removed` and `technical`. Debug builds read the same file (`ysocial.changelogUrl=` in `local.properties` points them elsewhere).
-- **Before the public release**, set the `updateManifestUrl` default in `app/build.gradle.kts` to `""`.
+To release, bump `versionName` and add the notes as `changelog/<version>.md` in the same pull request. Once it is merged, the [`android-release`](../.github/workflows/android-release.yml) workflow builds the prod release, checks that it is signed with the release key and publishes it as the GitHub release `android-v<version>`. It also replaces `latest.json` on the `android-latest` release, which installed prod release builds read on every launch and resume. A newer `versionCode` there brings up the update screen, which downloads and installs the APK inside the app. The screen can be put off, unless `latest.json` has a `minVersionCode` above the installed build. If the check fails (offline, GitHub down), the app opens normally. Debug, dev and staging builds never check; `ysocial.updateManifestUrl=` in `local.properties` points release builds at another manifest.
 
+The signing key comes from the `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEY_ALIAS` secrets of the `android-release` environment, which only `main` can use.
+
+The "What's new" popup reads the changelog from the API for the running build, so publish the same notes in the admin changelog for the new `versionCode`.
 
 ## Contributing
 

@@ -18,7 +18,7 @@ val localProps = rootProject.file("local.properties").takeIf { it.exists() }
 
 val localApiUrl: String? = providers.gradleProperty("ysocial.apiUrl").orNull ?: localProps?.getProperty("ysocial.apiUrl")
 val updateManifestUrl: String = localProps?.getProperty("ysocial.updateManifestUrl")
-    ?: "https://github.com/ysocialoss/android/releases/latest/download/latest.json"
+    ?: "https://github.com/ysocialoss/platform/releases/download/android-latest/latest.json"
 val stagingApiUrl = "https://ysocial.cns-preview.de"
 
 android {
