@@ -210,7 +210,7 @@ class ComposerApisTest {
             respond(body, HttpStatusCode.OK, jsonHeaders)
         })
 
-        assertEquals(listOf(TopicCount("kotlin", 12)), api.topics("kot"))
+        assertEquals(listOf(Topic("kotlin", 12)), api.topics("kot"))
         assertEquals("anna", api.mentions("an").single().handle)
     }
 

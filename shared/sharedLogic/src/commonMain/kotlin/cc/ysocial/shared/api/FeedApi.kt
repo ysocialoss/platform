@@ -1,6 +1,9 @@
 package cc.ysocial.shared.api
 
 import cc.ysocial.shared.contract.FeedPage
+import cc.ysocial.shared.contract.TopicResponse
+import cc.ysocial.shared.contract.TopicSummary
+import cc.ysocial.shared.contract.TrendingTopics
 import cc.ysocial.shared.network.decode
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
@@ -37,12 +40,15 @@ class FeedApi(private val client: HttpClient) {
             anchor?.let { parameter("anchor", it) }
         }.decode<FeedPage>()
 
-    /** `GET /api/topics`: the most used topics of the last 24 hours, most used first. */
-    suspend fun trendingTopics(): List<TopicCount> = client.get("api/topics").decode<TrendingTopics>().topics
+    /**
+     * `GET /api/topics`: the most used topics of the last [TrendingTopics.windowHours] hours, most
+     * used first. Works signed out.
+     */
+    suspend fun trendingTopics(): TrendingTopics = client.get("api/topics").decode<TrendingTopics>()
 
     /**
      * `POST /api/feed/events`: what the viewer looked at, at most 50 [events] at a time. Only counted
-     * for people who chose a personalised feed. [sessionId] is a UUID for this run of the app.
+     * for people who chose a personalized feed. [sessionId] is a UUID for this run of the app.
      */
     suspend fun sendEvents(sessionId: String, events: List<FeedEvent>) {
         require(events.size in 1..MAX_FEED_EVENTS) { "a batch holds 1..$MAX_FEED_EVENTS events" }
@@ -65,9 +71,11 @@ class FeedApi(private val client: HttpClient) {
             cursor?.let { parameter("cursor", it) }
         }.decode<FeedPage>()
 
-    /** `GET /api/topics/:name`: how many posts and replies use [topic]; 0 for one nobody has used. */
-    suspend fun topicPostCount(topic: String): Int =
-        client.get("api/topics/${topic.encodeURLPathPart()}").decode<TopicResponse>().topic.posts
+    /**
+     * `GET /api/topics/:name`: [topic] (without `#`).
+     */
+    suspend fun topicSummary(topic: String): TopicSummary =
+        client.get("api/topics/${topic.encodeURLPathPart()}").decode<TopicResponse>().topic
 
     /** `GET /api/feed/preferences`: whether the viewer's activity is used to suggest posts. */
     suspend fun personalized(): Boolean = preferences().personalize
@@ -198,16 +206,7 @@ data class FeedPreferences(
 private data class FeedEvents(val sessionId: String, val client: String, val events: List<FeedEvent>)
 
 @Serializable
-private data class TrendingTopics(val topics: List<TopicCount> = emptyList())
-
-@Serializable
 private data class PreferencesRequest(val personalize: Boolean)
 
 @Serializable
 private data class Cleared(val cleared: Int)
-
-@Serializable
-private data class TopicResponse(val topic: TopicTotal)
-
-@Serializable
-private data class TopicTotal(val posts: Int)

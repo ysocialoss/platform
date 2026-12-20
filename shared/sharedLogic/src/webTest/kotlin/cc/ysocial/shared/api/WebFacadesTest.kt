@@ -1,6 +1,8 @@
 package cc.ysocial.shared.api
 
 import cc.ysocial.shared.composer.PostComposerJs
+import cc.ysocial.shared.contract.TopicSummary
+import cc.ysocial.shared.contract.TrendingTopics
 import cc.ysocial.shared.dm.DmClientJs
 import cc.ysocial.shared.dm.DmPayload
 import cc.ysocial.shared.dm.MessageFile
@@ -181,6 +183,14 @@ class WebFacadesTest {
         )
         assertEquals(listOf("spotify", "deezer"), services.map { it.id as String })
         assertEquals("Spotify", services[0].name)
+    }
+
+    @Test
+    fun topicsAreThePlainApiShapes() {
+        val trending = toPlain(TrendingTopics.serializer(), TrendingTopics(listOf(Topic("cats", 4)), 24))
+        assertEquals("""{"topics":[{"name":"cats","count":4}],"windowHours":24}""", JSON.stringify(trending))
+        val summary = toPlain(TopicSummary.serializer(), TopicSummary("größe", 7))
+        assertEquals("""{"name":"größe","posts":7}""", JSON.stringify(summary))
     }
 
     @Test
