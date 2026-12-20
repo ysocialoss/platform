@@ -21,7 +21,6 @@ import androidx.core.content.ContextCompat
 import cc.ysocial.android.MainActivity
 import cc.ysocial.android.R
 import cc.ysocial.android.YsocialApp
-import com.composables.icons.lucide.R as LucideR
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -84,7 +83,7 @@ class VoiceChatService : Service() {
         val title = session?.target?.title?.ifBlank { null } ?: getString(R.string.voice_chat)
         val since = session?.liveSince
         val builder = NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(if (session?.target?.isCall == true) LucideR.drawable.lucide_ic_phone else LucideR.drawable.lucide_ic_audio_lines)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(
                 when (session?.status) {
@@ -142,7 +141,7 @@ class VoiceChatService : Service() {
         fun shareNotification(context: Context): Notification {
             createChannel(context)
             return NotificationCompat.Builder(context, CHANNEL)
-                .setSmallIcon(LucideR.drawable.lucide_ic_screen_share)
+                .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(context.getString(R.string.screen_share_on))
                 .setContentIntent(open(context))
                 .addAction(0, context.getString(R.string.screen_share_stop), action(context, ACTION_STOP_SHARING))

@@ -12,7 +12,6 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import cc.ysocial.android.MainActivity
 import cc.ysocial.android.R
-import com.composables.icons.lucide.R as LucideR
 import kotlinx.coroutines.flow.filter
 import org.json.JSONObject
 import android.app.Notification
@@ -48,7 +47,7 @@ internal data class PushNotification(
                 .build(),
         )
         val notification = NotificationCompat.Builder(context, channel)
-            .setSmallIcon(LucideR.drawable.lucide_ic_bell)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(body)
             .setSubText(subText)
@@ -78,7 +77,7 @@ internal data class PushNotification(
         )
         val show = open(context, path)
         val notification = NotificationCompat.Builder(context, CHANNEL_CALLS)
-            .setSmallIcon(LucideR.drawable.lucide_ic_phone)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(body)
             .setContentText(context.getString(R.string.call_incoming))
             .setCategory(NotificationCompat.CATEGORY_CALL)
