@@ -52,6 +52,7 @@ import { startImageMetadataBackfill } from "./storage/image-metadata-backfill.ts
 import blocks from "./blocks.ts";
 import inviteRoutes from "./invites.ts";
 import auth from "./auth.ts";
+import stagingLogin from "./staging/login.ts";
 import cnsWebhooks from "./auth/webhook.ts";
 import { pool } from "./db/index.ts";
 import { connectWithRetry } from "./db/connect.ts";
@@ -104,6 +105,7 @@ app.use("/api/reports", express.json({ limit: "64kb" }), reports);
 app.use("/api/dms", express.json({ limit: "96kb" }));
 app.use("/api/feed/events", express.json({ limit: "64kb" }));
 app.use(express.json({ limit: "16kb" }));
+if (env.STAGING_LOGIN) app.use("/auth", stagingLogin);
 app.use("/auth", auth);
 app.use("/api/admin", admin);
 app.use("/api/blocks", blocks);

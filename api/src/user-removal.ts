@@ -6,6 +6,7 @@ import { decrypt } from "./auth/secrets.ts";
 import { MAX_CHANGED_IDS, publishLiveChange } from "./live-events.ts";
 import { queueDeletion } from "./storage/media-lifecycle.ts";
 import { closeVoiceChatRoom } from "./voice-chats.ts";
+import { stagingScope } from "./staging/personas.ts";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -111,7 +112,9 @@ export async function revokeProviderSessions(encrypted: string[]) {
   for (const value of encrypted) {
     let token: string | undefined;
     try {
-      token = decrypt(value).access_token;
+      const tokens = decrypt(value);
+      if (tokens.scope === stagingScope) continue;
+      token = tokens.access_token;
     } catch {
       continue;
     }
