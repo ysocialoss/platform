@@ -85,6 +85,8 @@ export const users = pgTable(
     presenceStatus: text("presence_status").$type<PresenceStatus>().notNull().default("online"),
     presenceSeenAt: timestamp("presence_seen_at", { withTimezone: true }),
     presenceAway: boolean("presence_away").notNull().default(false),
+    presenceMobileSeenAt: timestamp("presence_mobile_seen_at", { withTimezone: true }),
+    presenceMobileAway: boolean("presence_mobile_away").notNull().default(false),
     mutedNotificationKinds: text("muted_notification_kinds").$type<(typeof notificationKind.enumValues)[number]>().array().notNull().default(sql`'{}'::text[]`),
     navigation: text().array(),
     avatarKey: text("avatar_key"),
