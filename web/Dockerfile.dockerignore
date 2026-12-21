@@ -1,0 +1,17 @@
+# The build context is the monorepo root; only web and shared go in
+*
+!web
+!shared
+
+web/node_modules
+web/dist
+web/.env
+web/.env.*
+web/test-results
+web/playwright-report
+**/*.log
+
+shared/.gradle
+shared/.kotlin
+shared/**/build
+shared/local.properties

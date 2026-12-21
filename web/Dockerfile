@@ -1,18 +1,24 @@
 # syntax=docker/dockerfile:1
+
+ARG JDK_IMAGE=eclipse-temurin:21-jdk
 ARG NODE_IMAGE=node:24-bookworm-slim
 ARG CADDY_IMAGE=caddy:2.10-alpine
 ARG ALPINE_IMAGE=alpine:3.22
 
+FROM ${JDK_IMAGE} AS shared
+WORKDIR /src/shared
+COPY shared ./
+RUN sed -i 's/\r$//' gradlew && ./gradlew --no-daemon --console=plain :sharedLogic:jsBrowserProductionLibraryDistribution
+
 FROM ${NODE_IMAGE} AS build
-WORKDIR /app
+WORKDIR /src/web
 RUN npm install --global pnpm@12.16.1
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY patches ./patches
-RUN --mount=type=secret,id=npmrc,target=/root/.npmrc \
-    pnpm install --frozen-lockfile
-COPY . .
-RUN --mount=type=secret,id=npmrc,target=/root/.npmrc \
-    pnpm build
+COPY --from=shared /src/shared/sharedLogic/build/dist/js/productionLibrary /src/shared/sharedLogic/build/dist/js/productionLibrary
+COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
+COPY web/patches ./patches
+RUN pnpm install --frozen-lockfile
+COPY web ./
+RUN SHARED_PREBUILT=1 pnpm build
 
 # nly the caddy binary is taken from the upstream image. It ships with the
 # file capability cap_net_bind_service, which COPY --from preserves and which
@@ -24,24 +30,23 @@ FROM ${ALPINE_IMAGE} AS runtime
 ARG VERSION=dev
 ARG REVISION=unknown
 LABEL org.opencontainers.image.title="ysocial-web" \
-      org.opencontainers.image.source="https://github.com/ysocialoss/web" \
-      org.opencontainers.image.version="${VERSION}" \
-      org.opencontainers.image.revision="${REVISION}"
+  org.opencontainers.image.source="https://github.com/ysocialoss/web" \
+  org.opencontainers.image.version="${VERSION}" \
+  org.opencontainers.image.revision="${REVISION}"
 
 RUN addgroup -g 1001 -S web && adduser -S -u 1001 -G web web
 RUN --mount=from=caddy,source=/usr/bin/caddy,target=/tmp/caddy cp /tmp/caddy /usr/bin/caddy
-COPY Caddyfile /etc/caddy/Caddyfile
-COPY --from=build --chown=web:web /app/dist /srv
+COPY web/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build --chown=web:web /src/web/dist /srv
 
-# hi apfeltashh, i just know youll never read this, since you dont ACTUALLY review any code lol (or atleast i thnk so)
 # plain HTTP behind the ingress, which terminates TLS. caddy needs a writable
 # home for its state; /tmp is an emptyDir when the root filesystem is read-only
 ENV SITE_ADDRESS=:8080 \
-    API_UPSTREAM=api:3100 \
-    WEB_ROOT=/srv \
-    AUTO_HTTPS=off \
-    XDG_DATA_HOME=/tmp/caddy-data \
-    XDG_CONFIG_HOME=/tmp/caddy-config
+  API_UPSTREAM=api:3100 \
+  WEB_ROOT=/srv \
+  AUTO_HTTPS=off \
+  XDG_DATA_HOME=/tmp/caddy-data \
+  XDG_CONFIG_HOME=/tmp/caddy-config
 
 USER 1001:1001
 EXPOSE 8080
