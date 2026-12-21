@@ -85,7 +85,7 @@ fun TopicScreen(topic: String, feed: FeedApi, onBack: () -> Unit) {
     suspend fun loadTotal() {
         // Nice to have: without it the line under the title stays empty.
         try {
-            total = feed.topicPostCount(topic)
+            total = feed.topicSummary(topic).posts
         } catch (_: ApiError) {
         }
     }

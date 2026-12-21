@@ -65,7 +65,7 @@ import cc.ysocial.android.ui.PagedList
 import cc.ysocial.shared.api.SearchApi
 import cc.ysocial.shared.api.SearchOverview
 import cc.ysocial.shared.api.SearchUser
-import cc.ysocial.shared.api.TopicCount
+import cc.ysocial.shared.api.Topic
 import cc.ysocial.shared.network.ApiError
 import com.composables.icons.lucide.R as LucideR
 import kotlinx.coroutines.flow.filter
@@ -152,7 +152,7 @@ internal fun PeopleResults(api: SearchApi, query: String) {
 
 @Composable
 internal fun TopicResults(api: SearchApi, query: String) {
-    val topics = remember { PagedList<TopicCount>(key = { it.name }) { api.topics(query, it).run { ListPage(topics, nextCursor) } } }
+    val topics = remember { PagedList<Topic>(key = { it.name }) { api.topics(query, it).run { ListPage(topics, nextCursor) } } }
     val list = rememberLazyListState()
     LoadWhileScrolling(topics, list)
     val open = LocalOpenTopic.current
@@ -262,7 +262,7 @@ private fun SearchUserRow(user: SearchUser, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SearchTopicRow(topic: TopicCount, onClick: () -> Unit) {
+private fun SearchTopicRow(topic: Topic, onClick: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),

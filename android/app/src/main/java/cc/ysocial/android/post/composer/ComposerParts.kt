@@ -79,7 +79,7 @@ import cc.ysocial.android.post.Post
 import cc.ysocial.android.post.QuotedPostCard
 import cc.ysocial.android.ui.components.UserAvatar
 import cc.ysocial.shared.api.DraftPoll
-import cc.ysocial.shared.api.TopicCount
+import cc.ysocial.shared.api.Topic
 import cc.ysocial.shared.composer.PostComposer
 import cc.ysocial.shared.contract.PostQuote
 import cc.ysocial.shared.contract.QuotedPost
@@ -276,7 +276,7 @@ private fun RoundButton(@DrawableRes icon: Int, label: String, modifier: Modifie
 
 /** Topics that start with the `#prefix` being typed. */
 @Composable
-internal fun TopicSuggestions(topics: List<TopicCount>, onPick: (String) -> Unit) {
+internal fun TopicSuggestions(topics: List<Topic>, onPick: (String) -> Unit) {
     SuggestionCard {
         topics.forEach { topic ->
             Row(

@@ -38,7 +38,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import cc.ysocial.android.R
 import cc.ysocial.android.post.LocalOpenTopic
 import cc.ysocial.shared.api.FeedApi
-import cc.ysocial.shared.api.TopicCount
+import cc.ysocial.shared.api.Topic
 import cc.ysocial.shared.network.ApiError
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -51,7 +51,7 @@ class TrendingTopics(private val api: FeedApi, private val scope: CoroutineScope
     /** Null until they were loaded once; the last ones are kept for the next start. */
     var topics by mutableStateOf(
         prefs.getString(KEY, null)?.split('\n')?.mapNotNull { line ->
-            line.split(' ').takeIf { it.size == 2 }?.let { (name, count) -> count.toIntOrNull()?.let { TopicCount(name, it) } }
+            line.split(' ').takeIf { it.size == 2 }?.let { (name, count) -> count.toIntOrNull()?.let { Topic(name, it) } }
         },
     )
         private set
@@ -66,7 +66,7 @@ class TrendingTopics(private val api: FeedApi, private val scope: CoroutineScope
         job = scope.launch {
             while (true) {
                 try {
-                    val found = api.trendingTopics()
+                    val found = api.trendingTopics().topics
                     topics = found
                     failed = false
                     prefs.edit { putString(KEY, found.joinToString("\n") { "${it.name} ${it.count}" }) }
