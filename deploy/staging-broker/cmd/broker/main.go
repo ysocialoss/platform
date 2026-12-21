@@ -1,0 +1,172 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/ysocialoss/platform/deploy/staging-broker/internal/broker"
+	"github.com/ysocialoss/platform/deploy/staging-broker/internal/cosign"
+	"github.com/ysocialoss/platform/deploy/staging-broker/internal/github"
+	"github.com/ysocialoss/platform/deploy/staging-broker/internal/kube"
+	"github.com/ysocialoss/platform/deploy/staging-broker/internal/plane"
+)
+
+func env(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}
+
+func number(key string, fallback int) int {
+	n, err := strconv.Atoi(env(key, strconv.Itoa(fallback)))
+	if err != nil {
+		fail("%s must be a number", key)
+	}
+	return n
+}
+
+func duration(key string, fallback time.Duration) time.Duration {
+	d, err := time.ParseDuration(env(key, fallback.String()))
+	if err != nil {
+		fail("%s must be a duration", key)
+	}
+	return d
+}
+
+func secret(key string) string {
+	path := os.Getenv(key)
+	if path == "" {
+		return ""
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		fail("%s: %v", key, err)
+	}
+	return strings.TrimSpace(string(data))
+}
+
+func fail(format string, args ...any) {
+	fmt.Fprintf(os.Stderr, format+"\n", args...)
+	os.Exit(1)
+}
+
+func main() {
+	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	client := &http.Client{Timeout: 60 * time.Second}
+	repo := env("GITHUB_REPOSITORY", "ysocialoss/platform")
+	api := env("GITHUB_API_URL", "https://api.github.com")
+
+	var auth github.TokenSource
+	if keyFile := os.Getenv("GITHUB_APP_KEY_FILE"); keyFile != "" {
+		data, err := os.ReadFile(keyFile)
+		if err != nil {
+			fail("GITHUB_APP_KEY_FILE: %v", err)
+		}
+		key, err := github.ParseKey(data)
+		if err != nil {
+			fail("GITHUB_APP_KEY_FILE: %v", err)
+		}
+		auth = &github.AppToken{API: api, AppID: int64(number("GITHUB_APP_ID", 0)), InstallationID: int64(number("GITHUB_INSTALLATION_ID", 0)), Key: key, HTTP: client}
+	} else if token := secret("GITHUB_TOKEN_FILE"); token != "" {
+		auth = github.StaticToken(token)
+	} else {
+		fail("set GITHUB_APP_KEY_FILE or GITHUB_TOKEN_FILE")
+	}
+
+	cluster, err := kube.InCluster()
+	if err != nil {
+		fail("kubernetes: %v", err)
+	}
+	namespace := env("POD_NAMESPACE", "staging-system")
+	hosts := broker.Hosts{Zone: env("STAGING_ZONE", "cns-preview.de"), Prefix: env("STAGING_PREFIX", "ys-")}
+	b := &broker.Broker{
+		Config: broker.Config{
+			Repo:           repo,
+			Registry:       env("REGISTRY", "ghcr.io/ysocialoss"),
+			Namespace:      namespace,
+			DeployWorkflow: "staging.yml",
+			TeardownFile:   "staging-teardown.yml",
+			BuildWorkflow:  "staging-build.yml",
+			AllowFile:      env("ALLOW_LIST_FILE", "/etc/staging-broker/allowed-actors"),
+			MaxTotal:       number("MAX_ENVIRONMENTS", 8),
+			MaxAwake:       number("MAX_AWAKE", 3),
+			MaxPerPerson:   number("MAX_PER_PERSON", 3),
+			IdleAfter:      duration("IDLE_AFTER", 2*time.Hour),
+			IntakeWindow:   duration("INTAKE_WINDOW", 3*time.Hour),
+			DryRunDelete:   env("DRY_RUN_DELETE", "true") != "false",
+			DeleteBudget:   number("DELETE_BUDGET", 3),
+			DeleteWindow:   duration("DELETE_WINDOW", 10*time.Minute),
+		},
+		GitHub: &github.Client{API: api, Repo: repo, Owner: strings.Split(repo, "/")[0], Auth: auth, HTTP: client},
+		Store:  &kube.Store{Client: cluster, Namespace: namespace, SecretNamespace: env("CREDENTIALS_NAMESPACE", "staging-credentials"), Label: "ysocial.dev/staging=env"},
+		Verifier: cosign.Verifier{
+			Binary:     env("COSIGN", "/usr/local/bin/cosign"),
+			Identity:   "https://github.com/" + repo + "/.github/workflows/staging-build.yml@refs/heads/main",
+			Issuer:     "https://token.actions.githubusercontent.com",
+			Repository: repo,
+			Timeout:    2 * time.Minute,
+		},
+		Prober: broker.HTTPProber{HTTP: &http.Client{Timeout: 5 * time.Second}, Targets: strings.Fields(env("PROBE_TARGETS",
+			"http://ysocial-api.{namespace}.svc.cluster.local:3100/ready http://ysocial-web.{namespace}.svc.cluster.local:8080/"))},
+		Log: log,
+	}
+	if url := os.Getenv("TRAEFIK_METRICS_URL"); url != "" {
+		b.Activity = broker.TraefikMetrics{HTTP: &http.Client{Timeout: 10 * time.Second}, URL: url}
+	}
+
+	internal := http.NewServeMux()
+	internal.HandleFunc("GET /livez", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	internal.HandleFunc("GET /readyz", func(w http.ResponseWriter, _ *http.Request) {
+		if !b.Ready() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	})
+	if base := os.Getenv("PLANE_URL"); base != "" {
+		b.Plane = &broker.PlaneSync{
+			API:      &plane.Client{Base: strings.TrimRight(base, "/"), Workspace: env("PLANE_WORKSPACE", ""), Key: secret("PLANE_API_KEY_FILE"), HTTP: client},
+			Project:  env("PLANE_PROJECT", "YS"),
+			Testing:  env("PLANE_TESTING_STATE", "Testing"),
+			Ready:    env("PLANE_READY_STATE", "Ready to merge"),
+			PinLabel: env("PLANE_PIN_LABEL", "keep-staging"),
+			Portal:   "https://" + hosts.Portal(),
+		}
+		if hook := secret("PLANE_WEBHOOK_SECRET_FILE"); hook != "" {
+			internal.Handle("POST /plane", &plane.Doorbell{Secret: []byte(hook), Ring: b.KickPlane})
+		}
+	}
+
+	servers := []*http.Server{
+		{Addr: env("INTERNAL_ADDR", ":8080"), Handler: internal, ReadHeaderTimeout: 5 * time.Second},
+		{Addr: env("PORTAL_ADDR", ":8081"), Handler: &broker.Portal{Broker: b, Hosts: hosts, Repo: repo}, ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 10 * time.Minute},
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+	defer stop()
+	for _, server := range servers {
+		go func() {
+			if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				log.Error("server stopped", "addr", server.Addr, "error", err)
+				stop()
+			}
+		}()
+	}
+	log.Info("broker started", "namespace", namespace, "portal", hosts.Portal(), "dryRunDelete", b.Config.DryRunDelete, "plane", b.Plane != nil)
+	b.Run(ctx)
+	shutdown, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	for _, server := range servers {
+		server.Shutdown(shutdown)
+	}
+	log.Info("broker stopped")
+}

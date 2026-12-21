@@ -1,5 +1,6 @@
 package cc.ysocial.android.auth
 
+import cc.ysocial.android.BuildConfig
 import android.content.Context
 import android.net.Uri
 import androidx.browser.customtabs.CustomTabsIntent
@@ -91,6 +92,9 @@ class SessionController(
     var invitedBy by mutableStateOf<String?>(null)
         private set
 
+    var personaPicker by mutableStateOf(false)
+        private set
+
     init {
         tokenStore.onChange = { token ->
             // The shared client removed a token the API rejected: the session is over.
@@ -133,11 +137,29 @@ class SessionController(
 
     /** With an [invite]'s code a new account gets in without waiting. */
     fun signIn(context: Context, invite: String? = null, inviter: String? = null) {
+        if (BuildConfig.FLAVOR == STAGING_FLAVOR) {
+            actionError = null
+            personaPicker = true
+            return
+        }
         invitedBy = inviter
         val login = AppLogin.start(baseUrl, REDIRECT_URI, invite)
         tokenStore.pendingVerifier = login.verifier
         state = AuthState.SignedOut()
         CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(context, login.url.toUri())
+    }
+
+    suspend fun stagingPersonas() = authApi.stagingPersonas()
+
+    fun signInAsPersona(persona: String, password: String) = action {
+        authApi.stagingLogin(persona, password)
+        personaPicker = false
+        state = AuthState.Loading
+        loadSession()
+    }
+
+    fun closePersonaPicker() {
+        personaPicker = false
     }
 
     /** Handles the sign-in redirect. Returns `false` for any other link. */
@@ -322,6 +344,7 @@ class SessionController(
     companion object {
         private const val NAVIGATION_DEBOUNCE_MS = 700L
         private val SESSION_RETRY_DELAYS_MS = listOf(400L, 1_200L)
+        private const val STAGING_FLAVOR = "staging"
         private const val REDIRECT_SCHEME = "ysocial"
         private const val REDIRECT_HOST = "auth"
         private const val REDIRECT_PATH = "/callback"

@@ -120,3 +120,9 @@ internal data class OnboardResponse(val user: User)
 /** Response of `POST /auth/app/token`. `expiresAt` is ISO 8601. */
 @Serializable
 internal data class AppTokenResponse(val token: String, val expiresAt: String)
+
+@Serializable
+data class StagingPersona(val name: String, val description: String, val role: String, val state: String)
+
+@Serializable
+internal data class StagingPersonas(val personas: List<StagingPersona>)

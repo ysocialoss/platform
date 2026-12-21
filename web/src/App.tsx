@@ -98,6 +98,7 @@ import {
   ModerationPage,
   GuestLanding,
   LoginPage,
+  StagingLoginPage,
   OnboardingPage,
 } from "@/routes";
 import { AppUpdatePrompt } from "@/features/updates/app-update";
@@ -465,6 +466,7 @@ function AppShell() {
                 path="/login"
                 element={<LoginRoute session={auth.session} />}
               />
+              <Route path="/staging" element={<StagingLoginPage />} />
               <Route
                 path="/invite/:code"
                 element={<InviteRoute session={auth.session} />}

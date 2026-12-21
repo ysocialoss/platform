@@ -406,6 +406,11 @@ html {
   width: min(100%, 420px);
 }
 
+.admin-staging-sign-in {
+  margin-top: 1.5rem;
+  text-align: left;
+}
+
 .admin-users-results {
   margin-top: 16px;
 }

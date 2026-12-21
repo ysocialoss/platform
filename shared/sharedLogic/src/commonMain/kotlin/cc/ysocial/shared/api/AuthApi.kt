@@ -4,6 +4,8 @@ import cc.ysocial.shared.contract.AppTokenResponse
 import cc.ysocial.shared.contract.NavigationItem
 import cc.ysocial.shared.contract.OnboardResponse
 import cc.ysocial.shared.contract.Session
+import cc.ysocial.shared.contract.StagingPersona
+import cc.ysocial.shared.contract.StagingPersonas
 import cc.ysocial.shared.contract.User
 import cc.ysocial.shared.network.ApiError
 import cc.ysocial.shared.network.HttpClientFactory
@@ -147,6 +149,18 @@ class AuthApi(
         }.decode<AppTokenResponse>()
         tokenStore.set(response.token)
     }
+
+    suspend fun stagingPersonas(): List<StagingPersona> =
+        client.get("auth/staging/personas").decode<StagingPersonas>().personas
+
+    suspend fun stagingLogin(persona: String, password: String) {
+        val tokenStore = checkNotNull(tokenStore) { "stagingLogin needs a tokenStore" }
+        val response = client.post("auth/staging/login") {
+            contentType(ContentType.Application.Json)
+            setBody(StagingLoginRequest(persona, password, "app"))
+        }.decode<AppTokenResponse>()
+        tokenStore.set(response.token)
+    }
 }
 
 private const val SESSION_ONCE_TIMEOUT_MS = 5_000L
@@ -168,6 +182,9 @@ private data class OnboardRequest(
 
 @Serializable
 private data class AppTokenRequest(val code: String, val codeVerifier: String)
+
+@Serializable
+private data class StagingLoginRequest(val persona: String, val password: String, val client: String)
 
 @Serializable
 private data class AcceptTermsRequest(

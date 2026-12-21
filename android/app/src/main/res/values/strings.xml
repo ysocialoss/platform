@@ -130,6 +130,9 @@
     <string name="error_offline">You\'re offline.</string>
     <string name="error_generic">Something went wrong.</string>
     <string name="cancel">Cancel</string>
+    <string name="staging_login_title">Pick a test persona</string>
+    <string name="staging_login_password">Persona password</string>
+    <string name="staging_login_unavailable">Persona login is not available on this server.</string>
     <string name="reply_to">Reply to @%1$s</string>
     <string name="reply_placeholder">Write your reply</string>
     <string name="login_like_title">Show some love</string>

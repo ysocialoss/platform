@@ -23,10 +23,11 @@ import { readSession } from "./auth/session.ts";
 import { inviteCodePattern, redeemInvite } from "./invites.ts";
 import { translationEnabled } from "./translate.ts";
 import { revokeProviderSessions } from "./user-removal.ts";
+import { stagingScope } from "./staging/personas.ts";
 
 const router = Router();
 const callbackPath = "/auth/callback";
-const cookieOptions = (origin: string) => ({
+export const cookieOptions = (origin: string) => ({
   httpOnly: true,
   secure: origin.startsWith("https:"),
   sameSite: "lax",
@@ -450,11 +451,8 @@ router.post(["/logout", "/admin/logout"], async (req, res) => {
   res.clearCookie("session", cookieOptions(origin));
   if (session) {
     try {
-      await providerPost(
-        "/api/auth/logout",
-        {},
-        decrypt(session.encryptedTokens).access_token,
-      );
+      const tokens = decrypt(session.encryptedTokens);
+      if (tokens.scope !== stagingScope) await providerPost("/api/auth/logout", {}, tokens.access_token);
     } catch {
       console.warn({ event: "cns_logout_unavailable" });
     }

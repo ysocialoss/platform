@@ -32,6 +32,7 @@ export const policies = {
   connect: { limit: 20, windowMs: hour },
   appeal: { limit: 5, windowMs: 24 * hour },
   voice_state: { limit: 120, windowMs: minute },
+  staging_login: { limit: 20, windowMs: 10 * minute, code: "staging_login_rate_limited" },
 } satisfies Record<string, Policy>;
 
 export type PolicyName = keyof typeof policies;

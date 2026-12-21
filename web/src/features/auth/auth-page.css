@@ -61,6 +61,7 @@
 .ap-provider { position: relative; display: flex; align-items: center; gap: 0.85rem; width: 100%; height: var(--ap-row); padding: 0 1.1rem; border-radius: var(--ap-inner-radius); background: var(--sticker-surface); font: 700 1.05rem/1 var(--sticker-display); text-align: left; transition: transform 300ms var(--sticker-spring), background 150ms ease; }
 @media (hover: hover) { a.ap-provider:hover { transform: scale(1.02); background: color-mix(in oklab, var(--foreground) 10%, transparent); } }
 .ap-provider[aria-disabled="true"] { color: var(--muted-foreground); cursor: not-allowed; }
+.ap-provider[aria-checked="true"] { outline: 2px solid var(--foreground); outline-offset: -2px; }
 .ap-provider[aria-disabled="true"] .ap-logo { opacity: 0.6; }
 .ap-provider-note { margin-left: auto; font-size: 0.8rem; font-weight: 600; font-family: var(--font-sans, inherit); color: var(--muted-foreground); }
 .ap-logo { width: 1.75rem; height: 1.3rem; flex: none; background: currentColor; mask: var(--ap-logo) center / contain no-repeat; }
