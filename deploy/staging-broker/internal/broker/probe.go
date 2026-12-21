@@ -4,7 +4,10 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"net"
 	"net/http"
+	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -38,12 +41,45 @@ func (p HTTPProber) Ready(ctx context.Context, slug string) bool {
 }
 
 type TraefikMetrics struct {
-	HTTP *http.Client
-	URL  string
+	HTTP   *http.Client
+	URL    string
+	Lookup func(ctx context.Context, host string) ([]string, error)
 }
 
 func (t TraefikMetrics) Counters(ctx context.Context) (map[string]float64, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, t.URL, nil)
+	target, err := url.Parse(t.URL)
+	if err != nil {
+		return nil, err
+	}
+	lookup := t.Lookup
+	if lookup == nil {
+		lookup = net.DefaultResolver.LookupHost
+	}
+	addresses, err := lookup(ctx, target.Hostname())
+	if err != nil {
+		return nil, err
+	}
+	sort.Strings(addresses)
+	total := map[string]float64{}
+	for _, address := range addresses {
+		instance := *target
+		instance.Host = net.JoinHostPort(address, target.Port())
+		if target.Port() == "" {
+			instance.Host = address
+		}
+		counters, err := t.scrape(ctx, instance.String())
+		if err != nil {
+			return nil, err
+		}
+		for service, value := range counters {
+			total[service] += value
+		}
+	}
+	return total, nil
+}
+
+func (t TraefikMetrics) scrape(ctx context.Context, target string) (map[string]float64, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
 		return nil, err
 	}
