@@ -31,4 +31,4 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew assembleDebug testDebugUnitTest --stacktrace
+      - run: ./gradlew assembleDebug testProdDebugUnitTest --stacktrace
