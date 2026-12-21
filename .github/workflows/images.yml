@@ -83,7 +83,8 @@ jobs:
           if [ "$FOLDER" = api ]; then echo "value=runtime" >> "$GITHUB_OUTPUT"; else echo "value=" >> "$GITHUB_OUTPUT"; fi
       - uses: docker/build-push-action@v6
         with:
-          context: ${{ matrix.folder }}
+          context: ${{ matrix.folder == 'web' && '.' || matrix.folder }}
+          file: ${{ matrix.folder }}/Dockerfile
           target: ${{ steps.target.outputs.value }}
           push: true
           secret-files: |

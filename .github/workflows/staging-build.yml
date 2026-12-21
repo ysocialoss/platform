@@ -74,9 +74,9 @@ jobs:
           slug="$base-$(printf '%s' "$BRANCH" | sha1sum | cut -c1-4)"
           [[ "$slug" =~ ^[a-z0-9][a-z0-9-]{0,23}$ ]] || fail "Could not build a valid environment name."
           images=$(jq -nc --argjson web "$WEB" --argjson api "$API" --argjson admin "$ADMIN" \
-            '[if $api then {service: "api", folder: "api", target: "runtime"} else empty end,
-              if $web then {service: "web", folder: "web", target: ""} else empty end,
-              if $admin then {service: "admin", folder: "web-admin", target: ""} else empty end]')
+            '[if $api then {service: "api", folder: "api", context: "api", scan: "api", target: "runtime"} else empty end,
+              if $web then {service: "web", folder: "web", context: ".", scan: "web shared", target: ""} else empty end,
+              if $admin then {service: "admin", folder: "web-admin", context: "web-admin", scan: "web-admin", target: ""} else empty end]')
           if [ "$images" = "[]" ] && [ "$ANDROID" != true ] && [ "$SHARED" != true ] && [ "$ACTION" = build-only ]; then
             fail "Nothing to build."
           fi
@@ -105,12 +105,12 @@ jobs:
           persist-credentials: false
       - name: Scan the build context for secrets
         env:
-          FOLDER: ${{ matrix.folder }}
+          SCAN: ${{ matrix.scan }}
         run: |
           curl -fsSL -o "$RUNNER_TEMP/gitleaks.tar.gz" https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
-          "$RUNNER_TEMP/gitleaks" dir "$FOLDER" --no-banner --redact
+          for dir in $SCAN; do "$RUNNER_TEMP/gitleaks" dir "$dir" --no-banner --redact; done
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
         with:
@@ -128,7 +128,8 @@ jobs:
       - id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
-          context: ${{ matrix.folder }}
+          context: ${{ matrix.context }}
+          file: ${{ matrix.folder }}/Dockerfile
           target: ${{ matrix.target }}
           push: true
           provenance: false
