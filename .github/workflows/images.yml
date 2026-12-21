@@ -7,6 +7,7 @@ on:
       - 'api/**'
       - 'web/**'
       - 'web-admin/**'
+      - 'shared/**'
       - '.github/workflows/images.yml'
   workflow_dispatch:
 
@@ -40,7 +41,7 @@ jobs:
           elif git diff --name-only "$BEFORE" "$GITHUB_SHA" | grep -q '^\.github/workflows/images\.yml$'; then
             folders=$all
           else
-            folders=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" | cut -d/ -f1 | sort -u \
+            folders=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" | cut -d/ -f1 | sed 's/^shared$/web/' | sort -u \
               | jq -R . | jq -sc 'map(select(. == "api" or . == "web" or . == "web-admin"))')
           fi
           echo "folders=$folders" >> "$GITHUB_OUTPUT"
@@ -83,7 +84,8 @@ jobs:
           if [ "$FOLDER" = api ]; then echo "value=runtime" >> "$GITHUB_OUTPUT"; else echo "value=" >> "$GITHUB_OUTPUT"; fi
       - uses: docker/build-push-action@v6
         with:
-          context: ${{ matrix.folder }}
+          context: ${{ matrix.folder == 'web' && '.' || matrix.folder }}
+          file: ${{ matrix.folder }}/Dockerfile
           target: ${{ steps.target.outputs.value }}
           push: true
           secret-files: |
