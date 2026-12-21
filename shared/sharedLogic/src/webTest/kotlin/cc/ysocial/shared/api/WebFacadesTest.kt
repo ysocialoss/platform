@@ -1,6 +1,10 @@
 package cc.ysocial.shared.api
 
 import cc.ysocial.shared.composer.PostComposerJs
+import cc.ysocial.shared.contract.SearchOverview
+import cc.ysocial.shared.contract.SearchTopicsPage
+import cc.ysocial.shared.contract.SearchUser
+import cc.ysocial.shared.contract.SearchUsersPage
 import cc.ysocial.shared.contract.ServiceStatus
 import cc.ysocial.shared.contract.TopicSummary
 import cc.ysocial.shared.contract.TrendingTopics
@@ -192,6 +196,19 @@ class WebFacadesTest {
         assertEquals("""{"topics":[{"name":"cats","count":4}],"windowHours":24}""", JSON.stringify(trending))
         val summary = toPlain(TopicSummary.serializer(), TopicSummary("größe", 7))
         assertEquals("""{"name":"größe","posts":7}""", JSON.stringify(summary))
+    }
+
+    @Test
+    fun searchIsThePlainApiShape() {
+        val kit = SearchUser("u1", "kit", "Kit", bio = "Hi", followerCount = 3)
+        val user = """{"id":"u1","handle":"kit","displayName":"Kit","avatarUrl":null,"paint":null,"eveStar":null,"bio":"Hi","followerCount":3}"""
+        val topic = """{"name":"cats","count":4}"""
+        val overview = toPlain(SearchOverview.serializer(), SearchOverview(listOf(kit), listOf(Topic("cats", 4)), moreUsers = true))
+        assertEquals("""{"users":[$user],"topics":[$topic],"moreUsers":true,"moreTopics":false}""", JSON.stringify(overview))
+        val users = toPlain(SearchUsersPage.serializer(), SearchUsersPage(listOf(kit), "n"))
+        assertEquals("""{"users":[$user],"nextCursor":"n"}""", JSON.stringify(users))
+        val topics = toPlain(SearchTopicsPage.serializer(), SearchTopicsPage(listOf(Topic("cats", 4))))
+        assertEquals("""{"topics":[$topic],"nextCursor":null}""", JSON.stringify(topics))
     }
 
     @Test

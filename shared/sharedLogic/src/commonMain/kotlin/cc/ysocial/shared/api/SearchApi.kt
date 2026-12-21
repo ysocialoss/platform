@@ -1,45 +1,13 @@
 package cc.ysocial.shared.api
 
 import cc.ysocial.shared.contract.FeedPage
+import cc.ysocial.shared.contract.SearchOverview
+import cc.ysocial.shared.contract.SearchTopicsPage
+import cc.ysocial.shared.contract.SearchUsersPage
 import cc.ysocial.shared.network.decode
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
-import kotlinx.serialization.Serializable
-import cc.ysocial.shared.contract.EveStar
-import cc.ysocial.shared.contract.EveStarOrNullSerializer
-import cc.ysocial.shared.contract.Paint
-import cc.ysocial.shared.contract.PaintOrNullSerializer
-
-/** Someone found by a search. */
-@Serializable
-data class SearchUser(
-    val id: String,
-    val handle: String,
-    val displayName: String,
-    val avatarUrl: String? = null,
-    @Serializable(with = PaintOrNullSerializer::class)
-    val paint: Paint? = null,
-    @Serializable(with = EveStarOrNullSerializer::class)
-    val eveStar: EveStar? = null,
-    val bio: String = "",
-    val followerCount: Int = 0,
-)
-
-/** The best few people and topics for a search, and whether there are more of each. */
-@Serializable
-data class SearchOverview(
-    val users: List<SearchUser> = emptyList(),
-    val topics: List<Topic> = emptyList(),
-    val moreUsers: Boolean = false,
-    val moreTopics: Boolean = false,
-)
-
-@Serializable
-data class SearchUsersPage(val users: List<SearchUser> = emptyList(), val nextCursor: String? = null)
-
-@Serializable
-data class SearchTopicsPage(val topics: List<Topic> = emptyList(), val nextCursor: String? = null)
 
 /**
  * Narrows a post search. [from] (inclusive) and [to] (exclusive) are ISO 8601 with an offset;
@@ -98,7 +66,7 @@ class SearchApi(private val client: HttpClient) {
 
         private const val MIN_LENGTH = 2
 
-        /** [query] without leading `@` or `#`, with single spaces: what's actually searched for. */
+        /** [query] normalized; without leading `@` or `#`, with single spaces: what's actually searched for. */
         fun term(query: String): String = query.trimStart { it == '@' || it == '#' || it.isWhitespace() }
             .replace(Regex("\\s+"), " ").trim()
 
