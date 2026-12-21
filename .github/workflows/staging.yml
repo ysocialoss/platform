@@ -58,6 +58,7 @@ jobs:
       packages: write
       id-token: write
       attestations: write
+    secrets: inherit
     with:
       web: ${{ inputs.web }}
       api: ${{ inputs.api }}
