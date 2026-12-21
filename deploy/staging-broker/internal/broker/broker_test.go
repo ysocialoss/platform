@@ -350,6 +350,9 @@ func TestRedeployMergesAndReseeds(t *testing.T) {
 	})
 	h.intake()
 	e, _ := h.env("feat/a")
+	if e.Input("seedImage") != e.Input("api") {
+		t.Fatalf("reseed kept the old seed image %q", e.Input("seedImage"))
+	}
 	if e.Input("api") != first.Input("api") || e.Input("seedNonce") != "2" || e.Input("seedProfile") != "bulk" || e.Owner() != "other" {
 		t.Fatalf("unexpected inputs %v", e.P.Spec.DefaultValues)
 	}
@@ -358,6 +361,13 @@ func TestRedeployMergesAndReseeds(t *testing.T) {
 	}
 	if got := e.Time(annExpires).Sub(h.now); got != 72*time.Hour {
 		t.Fatalf("ttl not reset: %v", got)
+	}
+	h.now = h.now.Add(time.Hour)
+	h.dispatch("other", "feat/a", nil)
+	h.intake()
+	kept, _ := h.env("feat/a")
+	if kept.Input("api") == e.Input("api") || kept.Input("seedImage") != e.Input("seedImage") || kept.Input("seedNonce") != "2" {
+		t.Fatalf("a keep redeploy touched the seed: %v", kept.P.Spec.DefaultValues)
 	}
 }
 

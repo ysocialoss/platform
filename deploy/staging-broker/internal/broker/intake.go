@@ -270,6 +270,9 @@ func (b *Broker) deploy(ctx context.Context, run github.Run, req request.Request
 		e.SetInput("seedNonce", strconv.Itoa(nonce+1))
 		e.SetInput("seedProfile", req.SeedProfile)
 	}
+	if !exists || reseed {
+		e.SetInput("seedImage", e.Input("api"))
+	}
 	e.Set(annOwner, owner)
 	e.Set(annRun, strconv.FormatInt(run.ID, 10))
 	if apk, err := b.GitHub.HasArtifact(ctx, run.ID, apkArtifact); err != nil {
