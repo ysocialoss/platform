@@ -17,6 +17,7 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
+import io.ktor.util.AttributeKey
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.serialization.json.Json
 
@@ -35,6 +36,12 @@ data class RetryPolicy(
     internal fun delayFor(retry: Int): Long =
         (baseDelayMs shl (retry - 1).coerceIn(0, 5)).coerceAtMost(maxDelayMs)
 }
+
+/**
+ * Per request: non-2xx statuses that are a valid answer with a body to read, rather than an
+ * [ApiError]. E.g. `GET /api/status` answers 503 with the status while the service is down.
+ */
+internal val AcceptedStatuses = AttributeKey<Set<Int>>("AcceptedStatuses")
 
 /**
  * Builds the [HttpClient] used by all API classes.
@@ -102,6 +109,8 @@ object HttpClientFactory {
                     if (response.status.isSuccess() || response.status == HttpStatusCode.SwitchingProtocols) {
                         return@validateResponse
                     }
+                    val accepted = response.call.request.attributes.getOrNull(AcceptedStatuses)
+                    if (accepted != null && response.status.value in accepted) return@validateResponse
                     val code = runCatching { json.decodeFromString<ApiErrorBody>(response.bodyAsText()).error }
                         .getOrDefault(ApiError.UNEXPECTED_RESPONSE)
                     throw ApiError(response.status.value, code, response.call.request.endpoint())
