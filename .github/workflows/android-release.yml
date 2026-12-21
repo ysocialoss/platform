@@ -27,7 +27,7 @@ jobs:
         working-directory: android
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      SIGNER_SHA256: 579eb486c1399fdab057266b7c4e4c7d938b7417d60aae099654d7864f5cdc0d
+      SIGNER_SHA256: 25f56d52a2ab877db72d37ca65bf28c438b5b5009c67834643ee7cb5d59dbd3f
       MANIFEST_TAG: android-latest
     steps:
       - name: Only from main
@@ -74,8 +74,9 @@ jobs:
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEY_ALIAS; do
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEY_ALIAS ANDROID_KEYSTORE_PASSWORD; do
             if [ -z "${!name}" ]; then echo "::error::The secret $name is missing."; exit 1; fi
           done
 
@@ -90,11 +91,14 @@ jobs:
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
           {
             echo "storeFile=$RUNNER_TEMP/release.keystore"
             echo "keyAlias=$ANDROID_KEY_ALIAS"
+            echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
+            echo "keyPassword=$ANDROID_KEYSTORE_PASSWORD"
           } > keystore.properties
 
       - name: Build
