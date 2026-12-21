@@ -38,7 +38,7 @@ type persona struct {
 
 func (p *Portal) view(ctx context.Context, e Env, secrets bool) envView {
 	v := envView{Env: e, Status: status(e), Hosts: map[string]string{}}
-	for _, part := range []string{"web", "api", "admin", "mail"} {
+	for _, part := range []string{"web", "api", "admin"} {
 		if part == "admin" && e.Input("admin") == "" {
 			continue
 		}
@@ -92,7 +92,7 @@ func (p *Portal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch label[cut+1:] {
-	case "web", "api", "admin", "mail":
+	case "web", "api", "admin":
 		p.wakePage(w, r, label[:cut])
 	default:
 		http.NotFound(w, r)

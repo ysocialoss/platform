@@ -136,24 +136,11 @@ type Secret struct {
 	Data       map[string][]byte `json:"data,omitempty"`
 }
 
-type Condition struct {
-	Type               string `json:"type"`
-	Status             string `json:"status"`
-	Reason             string `json:"reason"`
-	LastTransitionTime string `json:"lastTransitionTime"`
-}
-
-type ResourceSet struct {
-	Status struct {
-		Conditions []Condition `json:"conditions"`
-	} `json:"status"`
-}
-
 type Store struct {
-	Client      *Client
-	Namespace   string
-	Label       string
-	ResourceSet string
+	Client          *Client
+	Namespace       string
+	SecretNamespace string
+	Label           string
 }
 
 func (s *Store) providers() string {
@@ -161,7 +148,7 @@ func (s *Store) providers() string {
 }
 
 func (s *Store) secrets() string {
-	return "/api/v1/namespaces/" + s.Namespace + "/secrets"
+	return "/api/v1/namespaces/" + s.SecretNamespace + "/secrets"
 }
 
 func (s *Store) List(ctx context.Context) ([]Provider, error) {
@@ -212,7 +199,7 @@ func (s *Store) PutSecret(ctx context.Context, name string, labels, values map[s
 		data[k] = []byte(v)
 	}
 	secret := Secret{APIVersion: "v1", Kind: "Secret", Type: "Opaque", Data: data,
-		Metadata: Meta{Name: name, Namespace: s.Namespace, Labels: labels}}
+		Metadata: Meta{Name: name, Namespace: s.SecretNamespace, Labels: labels}}
 	err := s.Client.Do(ctx, http.MethodPost, s.secrets(), "", secret, nil)
 	if !errors.Is(err, ErrConflict) {
 		return err
@@ -226,19 +213,4 @@ func (s *Store) DeleteSecret(ctx context.Context, name string) error {
 		return nil
 	}
 	return err
-}
-
-func (s *Store) Ready(ctx context.Context) (bool, time.Time, error) {
-	var rs ResourceSet
-	err := s.Client.Do(ctx, http.MethodGet, "/apis/fluxcd.controlplane.io/v1/namespaces/"+s.Namespace+"/resourcesets/"+s.ResourceSet, "", nil, &rs)
-	if err != nil {
-		return false, time.Time{}, err
-	}
-	for _, c := range rs.Status.Conditions {
-		if c.Type == "Ready" {
-			at, _ := time.Parse(time.RFC3339, c.LastTransitionTime)
-			return c.Status == "True", at, nil
-		}
-	}
-	return false, time.Time{}, nil
 }

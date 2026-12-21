@@ -166,14 +166,20 @@ func randomHex(n int) string {
 const passwordAlphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 func password() string {
-	b := make([]byte, 20)
-	if _, err := rand.Read(b); err != nil {
-		panic(err)
+	limit := byte(256 - 256%len(passwordAlphabet))
+	out := make([]byte, 0, 20)
+	buf := make([]byte, 32)
+	for len(out) < 20 {
+		if _, err := rand.Read(buf); err != nil {
+			panic(err)
+		}
+		for _, b := range buf {
+			if b < limit && len(out) < 20 {
+				out = append(out, passwordAlphabet[int(b)%len(passwordAlphabet)])
+			}
+		}
 	}
-	for i := range b {
-		b[i] = passwordAlphabet[int(b[i])%len(passwordAlphabet)]
-	}
-	return string(b)
+	return string(out)
 }
 
 var Personas = []string{"newbie", "waiting", "creator", "popular", "blocker", "blocked", "moderator", "admin", "suspended"}

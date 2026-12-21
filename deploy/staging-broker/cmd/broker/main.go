@@ -109,7 +109,7 @@ func main() {
 			DeleteWindow:   duration("DELETE_WINDOW", 10*time.Minute),
 		},
 		GitHub: &github.Client{API: api, Repo: repo, Owner: strings.Split(repo, "/")[0], Auth: auth, HTTP: client},
-		Store:  &kube.Store{Client: cluster, Namespace: namespace, Label: "ysocial.dev/staging=env"},
+		Store:  &kube.Store{Client: cluster, Namespace: namespace, SecretNamespace: env("CREDENTIALS_NAMESPACE", "staging-credentials"), Label: "ysocial.dev/staging=env"},
 		Verifier: cosign.Verifier{
 			Binary:     env("COSIGN", "/usr/local/bin/cosign"),
 			Identity:   "https://github.com/" + repo + "/.github/workflows/staging-build.yml@refs/heads/main",
