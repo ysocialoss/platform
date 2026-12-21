@@ -177,7 +177,7 @@ fun ConversationInfoScreen(thread: ThreadController, context: ConversationContex
     }
     if (adding) {
         NewChatSheet(
-            api = dm.suggestions,
+            api = dm.search,
             selfId = context.self.id,
             busy = thread.busy,
             error = thread.actionError,

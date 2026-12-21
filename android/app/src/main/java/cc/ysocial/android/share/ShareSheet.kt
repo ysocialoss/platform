@@ -64,7 +64,7 @@ import cc.ysocial.android.people.PeoplePickerSheet
 import cc.ysocial.android.post.Post
 import cc.ysocial.android.ui.components.GroupAvatar
 import cc.ysocial.android.ui.components.UserAvatar
-import cc.ysocial.shared.api.SuggestionsApi
+import cc.ysocial.shared.api.SearchApi
 import cc.ysocial.shared.contract.User
 import cc.ysocial.shared.dm.Conversation
 import cc.ysocial.shared.dm.DmPayload
@@ -110,7 +110,7 @@ val LocalShare = staticCompositionLocalOf<((ShareTarget) -> Unit)?> { null }
 fun ShareSheet(
     target: ShareTarget,
     dm: DmController,
-    suggestions: SuggestionsApi,
+    search: SearchApi,
     /** Opens "Share as image" for the target's post, once the sheet is gone. */
     onShareImage: (Post) -> Unit,
     /** The link was copied, sent, or handed to another app. */
@@ -344,7 +344,7 @@ fun ShareSheet(
     if (picking) {
         PeoplePickerSheet(
             title = stringResource(R.string.share_send_to_title),
-            api = suggestions,
+            api = search,
             selfId = device?.userId,
             onPick = { user ->
                 picking = false

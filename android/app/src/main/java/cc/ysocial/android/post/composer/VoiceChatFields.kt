@@ -64,7 +64,7 @@ import cc.ysocial.android.people.PeopleResult
 import cc.ysocial.android.people.PersonRow
 import cc.ysocial.android.people.rememberPeople
 import cc.ysocial.android.ui.components.UserAvatar
-import cc.ysocial.shared.api.FoundUser
+import cc.ysocial.shared.contract.SearchUser
 import cc.ysocial.shared.api.VoiceChatAudience
 import cc.ysocial.shared.composer.PostComposer
 import com.composables.icons.lucide.R as LucideR
@@ -209,7 +209,7 @@ private fun Invitees(controller: PostComposerController, chat: ComposerVoiceChat
     var query by rememberSaveable { mutableStateOf("") }
     val full = chat.invitees.size >= PostComposer.VOICE_CHAT_INVITE_MAX
 
-    fun toggle(person: FoundUser) {
+    fun toggle(person: SearchUser) {
         val invited = chat.invitees.any { it.id == person.id }
         if (!invited && full) return
         controller.updateVoiceChat(chat.copy(invitees = if (invited) chat.invitees.filter { it.id != person.id } else chat.invitees + person))
@@ -244,7 +244,7 @@ private fun Invitees(controller: PostComposerController, chat: ComposerVoiceChat
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Search),
             modifier = Modifier.fillMaxWidth(),
         )
-        val result = rememberPeople(controller.suggestionsApi, query, viewerId, limit = 6)
+        val result = rememberPeople(controller.searchApi, query, viewerId, limit = 6)
         when (result) {
             is PeopleResult.Found -> if (result.people.isEmpty()) {
                 Hint(stringResource(R.string.people_search_empty, result.term))
@@ -265,7 +265,7 @@ private fun Invitees(controller: PostComposerController, chat: ComposerVoiceChat
 }
 
 @Composable
-private fun InviteeChip(person: FoundUser, onRemove: () -> Unit) {
+private fun InviteeChip(person: SearchUser, onRemove: () -> Unit) {
     val name = person.displayName.ifBlank { person.handle }
     val remove = stringResource(R.string.voice_chat_uninvite, name)
     Row(

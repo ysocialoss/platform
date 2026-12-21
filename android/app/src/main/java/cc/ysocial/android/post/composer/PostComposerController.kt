@@ -18,7 +18,7 @@ import cc.ysocial.android.post.Post
 import cc.ysocial.android.post.PostAttachments
 import cc.ysocial.shared.api.DraftGif
 import cc.ysocial.shared.api.DraftPoll
-import cc.ysocial.shared.api.FoundUser
+import cc.ysocial.shared.contract.SearchUser
 import cc.ysocial.shared.api.GifItem
 import cc.ysocial.shared.api.PostDraft
 import cc.ysocial.shared.api.PostDraftInput
@@ -89,7 +89,7 @@ sealed interface ComposerVoice {
 /** The voice chat the composer is about to start: who can join, and the people invited. The text is its title. */
 data class ComposerVoiceChat(
     val audience: VoiceChatAudience = VoiceChatAudience.Friends,
-    val invitees: List<FoundUser> = emptyList(),
+    val invitees: List<SearchUser> = emptyList(),
 )
 
 /** A post handed off to be sent, with what's needed to put it back if sending fails. */
@@ -149,7 +149,7 @@ class PostComposerController(
     }
 
     val gifsApi get() = apis.gifs
-    val suggestionsApi get() = apis.suggestions
+    val searchApi get() = apis.search
 
     var text by mutableStateOf(TextFieldValue(""))
         private set

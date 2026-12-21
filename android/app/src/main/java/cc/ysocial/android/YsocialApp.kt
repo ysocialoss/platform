@@ -36,7 +36,6 @@ import cc.ysocial.shared.api.GifsApi
 import cc.ysocial.shared.api.ProfilesApi
 import cc.ysocial.shared.api.ReportsApi
 import cc.ysocial.shared.api.SongsApi
-import cc.ysocial.shared.api.SuggestionsApi
 import cc.ysocial.shared.network.HttpClientFactory
 import cc.ysocial.shared.network.SessionAuth
 import cc.ysocial.android.post.composer.ComposerApis
@@ -147,10 +146,7 @@ class YsocialApp : Application(), SingletonImageLoader.Factory {
     lateinit var translations: PostTranslations
         private set
 
-    /** Finds people by name, and topics. */
-    lateinit var suggestions: SuggestionsApi
-        private set
-
+    /** Finds people by name, topics and posts. */
     lateinit var search: SearchApi
         private set
 
@@ -242,7 +238,6 @@ class YsocialApp : Application(), SingletonImageLoader.Factory {
             scope = scope,
             canPost = { postInteractions.canReply },
         )
-        suggestions = SuggestionsApi(httpClient)
         search = SearchApi(httpClient)
         recentSearches = RecentSearches.create(this)
         accountApis = AccountApis(httpClient, tokenStore::get)
@@ -269,7 +264,7 @@ class YsocialApp : Application(), SingletonImageLoader.Factory {
             trust = DmTrust(KeystoreDmStore(this)),
             scope = scope,
             gifs = GifsApi(httpClient),
-            suggestions = suggestions,
+            search = search,
             baseUrl = BuildConfig.API_URL,
             deviceLabel = deviceLabel(),
             deviceKind = if (resources.configuration.smallestScreenWidthDp >= 600) "tablet" else "phone",

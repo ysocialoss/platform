@@ -49,7 +49,7 @@ import cc.ysocial.android.people.PeopleResult
 import cc.ysocial.android.people.PersonRow
 import cc.ysocial.android.people.rememberPeople
 import cc.ysocial.android.ui.errorMessage
-import cc.ysocial.shared.api.SuggestionsApi
+import cc.ysocial.shared.api.SearchApi
 import cc.ysocial.shared.contract.User
 import com.composables.icons.lucide.R as LucideR
 
@@ -63,7 +63,7 @@ internal const val GROUP_OTHERS_MAX = 9
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun NewChatSheet(
-    api: SuggestionsApi,
+    api: SearchApi,
     selfId: String,
     busy: Boolean,
     error: String?,

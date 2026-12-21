@@ -5,6 +5,7 @@ import cc.ysocial.android.R
 import cc.ysocial.shared.api.DraftsApi
 import cc.ysocial.shared.api.GifsApi
 import cc.ysocial.shared.api.PostImagesApi
+import cc.ysocial.shared.api.SearchApi
 import cc.ysocial.shared.api.SongsApi
 import cc.ysocial.shared.api.SuggestionsApi
 import cc.ysocial.shared.api.VoiceChatsApi
@@ -21,6 +22,7 @@ class ComposerApis(
     val songs: SongsApi,
     val gifs: GifsApi,
     val suggestions: SuggestionsApi,
+    val search: SearchApi,
     val voiceChats: VoiceChatsApi,
     /** The session token, for media only the signed-in uploader may load (unposted images). */
     val sessionToken: () -> String? = { null },
@@ -33,6 +35,7 @@ class ComposerApis(
         songs = SongsApi(client),
         gifs = GifsApi(client),
         suggestions = SuggestionsApi(client),
+        search = SearchApi(client),
         voiceChats = VoiceChatsApi(client),
         sessionToken = sessionToken,
     )

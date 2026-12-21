@@ -171,7 +171,7 @@ fun MessagesScreen(
     }
     if (composing && ready != null) {
         NewChatSheet(
-            api = controller.suggestions,
+            api = controller.search,
             selfId = ready.device.userId,
             busy = controller.busy,
             error = controller.actionError,
