@@ -8,28 +8,29 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { subscribeToPublished } from "@/features/feed/post-outbox";
-import { api, type TopicCount } from "@/lib/api";
+import { TopicsApi } from "@ysocialoss/shared";
 import { countFormat } from "@/lib/count-format";
+import type { Topic, TrendingTopics } from "@/lib/shared-types";
 import { topicPath } from "@/lib/topics";
 
 const REFRESH_EVERY = 60_000;
 
 /** The most used topics of the last 24 hours, kept fresh while the tab is open. */
 const STORAGE_KEY = "trending-topics";
-let remembered: TopicCount[] | null | undefined;
+let remembered: Topic[] | null | undefined;
 
 function readRemembered() {
   if (remembered !== undefined) return remembered;
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
-    remembered = Array.isArray(parsed) ? (parsed as TopicCount[]) : null;
+    remembered = Array.isArray(parsed) ? (parsed as Topic[]) : null;
   } catch {
     remembered = null;
   }
   return remembered;
 }
 
-function remember(topics: TopicCount[]) {
+function remember(topics: Topic[]) {
   remembered = topics;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(topics));
@@ -39,16 +40,15 @@ function remember(topics: TopicCount[]) {
 }
 
 function useTrendingTopics() {
-  const [topics, setTopics] = useState<TopicCount[] | null>(readRemembered);
+  const [topics, setTopics] = useState<Topic[] | null>(readRemembered);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let controller: AbortController | undefined;
     function load() {
       controller?.abort();
       const own = (controller = new AbortController());
-      api
-        .trendingTopics(own.signal)
-        .then((result) => {
+      TopicsApi.trendingTopics(own.signal)
+        .then((result: TrendingTopics) => {
           remember(result.topics);
           setTopics(result.topics);
           setFailed(false);

@@ -8,9 +8,9 @@ import { Feed } from "@/features/feed/feed";
 import { useFeed } from "@/features/feed/use-feed";
 import { useGoBack } from "@/hooks/use-go-back";
 import { usePageTitle } from "@/hooks/use-page-title";
-import { api } from "@/lib/api";
+import { TopicsApi } from "@ysocialoss/shared";
 import { countFormat } from "@/lib/count-format";
-import type { Session } from "@/lib/shared-types";
+import type { Session, TopicSummary } from "@/lib/shared-types";
 
 /** Every post or reply that uses a topic, newest first. */
 export function TopicPage({
@@ -28,9 +28,8 @@ export function TopicPage({
   const [total, setTotal] = useState<number | null>(null);
   const loadTotal = useCallback(
     (signal?: AbortSignal) =>
-      api
-        .topic(topic, signal)
-        .then((result) => setTotal(result.topic.posts))
+      TopicsApi.topicSummary(topic, signal)
+        .then((summary: TopicSummary) => setTotal(summary.posts))
         .catch(() => {}),
     [topic],
   );

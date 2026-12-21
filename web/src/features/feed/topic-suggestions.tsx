@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { api, type TopicCount } from "@/lib/api";
+import { SuggestionsApi } from "@ysocialoss/shared";
+import type { Topic } from "@/lib/shared-types";
 import { cn } from "@/lib/utils";
 import { topicQueryAt } from "@/lib/topics";
 
@@ -18,7 +19,7 @@ export function useTopicSuggestions(
   const prefix = query?.prefix ?? null;
   const [found, setFound] = useState<{
     prefix: string;
-    topics: TopicCount[];
+    topics: Topic[];
   } | null>(null);
   const [highlight, setHighlight] = useState({ prefix: "", index: -1 });
   const [dismissedAt, setDismissedAt] = useState<number | null>(null);
@@ -29,9 +30,8 @@ export function useTopicSuggestions(
     if (!prefix) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      api
-        .suggestTopics(prefix, controller.signal)
-        .then((result) => setFound({ prefix, topics: result.topics }))
+      SuggestionsApi.topics(prefix, controller.signal)
+        .then((topics: Topic[]) => setFound({ prefix, topics }))
         .catch(() => {});
     }, DEBOUNCE);
     return () => {
