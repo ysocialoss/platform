@@ -5,16 +5,15 @@
   "type": "module",
   "scripts": {
     "test": "playwright test",
-    "dev": "vite",
-    "build": "tsc -b && vite build && vite build --config vite.push.config.ts",
+    "dev": "pnpm shared:build && vite",
+    "build": "pnpm shared:build && tsc -b && vite build && vite build --config vite.push.config.ts",
     "lint": "eslint .",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "pnpm shared:build && tsc --noEmit",
     "emoji:data": "node scripts/build-emoji-data.mjs",
     "preview": "vite preview",
-    "shared:local": "node scripts/shared-local.mjs",
-    "shared:watch": "node scripts/shared-local.mjs --watch",
-    "shared:release": "node scripts/shared-local.mjs --release"
+    "shared:watch": "node scripts/shared.mjs --watch",
+    "shared:build": "node scripts/shared.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -24,7 +23,7 @@
     "@radix-ui/react-slot": "^1.5.0",
     "@shadcn/react": "^0.3.1",
     "@tailwindcss/vite": "^4",
-    "@ysocialoss/shared": "1.1.0",
+    "@ysocialoss/shared": "link:../shared/sharedLogic/build/dist/js/productionLibrary",
     "@zriz/core": "^0.2.0",
     "@zriz/react": "^0.2.0",
     "blurhash": "^2.0.5",
