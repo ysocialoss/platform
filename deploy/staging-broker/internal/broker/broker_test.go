@@ -187,7 +187,7 @@ func newHarness(t *testing.T) *harness {
 	}
 	h.b = &Broker{
 		Config: Config{
-			Repo: "ysocialoss/platform", Registry: "ghcr.io/ysocialoss", Namespace: "staging-system", Domain: "stg.example",
+			Repo: "ysocialoss/platform", Registry: "ghcr.io/ysocialoss", Namespace: "staging-system",
 			DeployWorkflow: "staging.yml", TeardownFile: "staging-teardown.yml", BuildWorkflow: "staging-build.yml",
 			Allowed: map[string]bool{"dev": true, "other": true}, MaxTotal: 8, MaxAwake: 3, MaxPerPerson: 3,
 			IdleAfter: 2 * time.Hour, IntakeWindow: 3 * time.Hour, DryRunDelete: false, DeleteBudget: 3, DeleteWindow: 10 * time.Minute,
@@ -509,7 +509,7 @@ func (f *fakePlane) UpsertComment(_ context.Context, item plane.Item, id, html s
 func TestPlaneStages(t *testing.T) {
 	h := newHarness(t)
 	fp := &fakePlane{items: map[string]plane.Item{}, comments: map[string]string{}}
-	h.b.Plane = &PlaneSync{API: fp, Project: "YS", Testing: "Testing", Ready: "Ready to merge", PinLabel: "keep-staging", Portal: "https://portal.stg.example"}
+	h.b.Plane = &PlaneSync{API: fp, Project: "YS", Testing: "Testing", Ready: "Ready to merge", PinLabel: "keep-staging", Portal: "https://ys-staging.example"}
 	set := func(name, group string) {
 		fp.items["YS-123"] = plane.Item{ID: "i1", ProjectID: "p1", State: plane.State{Name: name, Group: group}}
 	}

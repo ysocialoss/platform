@@ -47,7 +47,6 @@ type Config struct {
 	Repo           string
 	Registry       string
 	Namespace      string
-	Domain         string
 	DeployWorkflow string
 	TeardownFile   string
 	BuildWorkflow  string

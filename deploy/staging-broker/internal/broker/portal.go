@@ -16,7 +16,7 @@ import (
 
 type Portal struct {
 	Broker *Broker
-	Domain string
+	Hosts  Hosts
 	Repo   string
 }
 
@@ -38,11 +38,11 @@ type persona struct {
 
 func (p *Portal) view(ctx context.Context, e Env, secrets bool) envView {
 	v := envView{Env: e, Status: status(e), Hosts: map[string]string{}}
-	for _, part := range []string{"web", "api", "admin"} {
+	for _, part := range hostParts {
 		if part == "admin" && e.Input("admin") == "" {
 			continue
 		}
-		v.Hosts[part] = "https://" + e.Slug() + "-" + part + "." + p.Domain
+		v.Hosts[part] = "https://" + p.Hosts.Env(e.Slug(), part)
 	}
 	if t := e.Time(annExpires); !t.IsZero() {
 		v.Expires = t.Format("2 Jan 15:04 MST")
@@ -76,26 +76,14 @@ func (p *Portal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Cross-site request refused.", http.StatusForbidden)
 		return
 	}
-	suffix := "." + p.Domain
-	if !strings.HasSuffix(host, suffix) {
+	slug, _, portal, ok := p.Hosts.Parse(host)
+	switch {
+	case !ok:
 		http.NotFound(w, r)
-		return
-	}
-	label := strings.TrimSuffix(host, suffix)
-	if label == "portal" {
+	case portal:
 		p.portal(w, r)
-		return
-	}
-	cut := strings.LastIndex(label, "-")
-	if cut <= 0 {
-		http.NotFound(w, r)
-		return
-	}
-	switch label[cut+1:] {
-	case "web", "api", "admin":
-		p.wakePage(w, r, label[:cut])
 	default:
-		http.NotFound(w, r)
+		p.wakePage(w, r, slug)
 	}
 }
 
@@ -192,7 +180,7 @@ func (p *Portal) wakePage(w http.ResponseWriter, r *http.Request, slug string) {
 		return
 	}
 	w.WriteHeader(http.StatusServiceUnavailable)
-	render(w, wakePage, map[string]any{"Env": p.view(ctx, e, false), "Waking": e.Awake(), "Portal": "https://portal." + p.Domain + "/#" + slug})
+	render(w, wakePage, map[string]any{"Env": p.view(ctx, e, false), "Waking": e.Awake(), "Portal": "https://" + p.Hosts.Portal() + "/#" + slug})
 }
 
 func (p *Portal) apk(w http.ResponseWriter, r *http.Request, slug string) {

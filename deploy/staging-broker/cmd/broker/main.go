@@ -88,13 +88,12 @@ func main() {
 		fail("kubernetes: %v", err)
 	}
 	namespace := env("POD_NAMESPACE", "staging-system")
-	domain := env("STAGING_DOMAIN", "stg.cns-preview.de")
+	hosts := broker.Hosts{Zone: env("STAGING_ZONE", "cns-preview.de"), Prefix: env("STAGING_PREFIX", "ys-")}
 	b := &broker.Broker{
 		Config: broker.Config{
 			Repo:           repo,
 			Registry:       env("REGISTRY", "ghcr.io/ysocialoss"),
 			Namespace:      namespace,
-			Domain:         domain,
 			DeployWorkflow: "staging.yml",
 			TeardownFile:   "staging-teardown.yml",
 			BuildWorkflow:  "staging-build.yml",
@@ -141,7 +140,7 @@ func main() {
 			Testing:  env("PLANE_TESTING_STATE", "Testing"),
 			Ready:    env("PLANE_READY_STATE", "Ready to merge"),
 			PinLabel: env("PLANE_PIN_LABEL", "keep-staging"),
-			Portal:   "https://portal." + domain,
+			Portal:   "https://" + hosts.Portal(),
 		}
 		if hook := secret("PLANE_WEBHOOK_SECRET_FILE"); hook != "" {
 			internal.Handle("POST /plane", &plane.Doorbell{Secret: []byte(hook), Ring: b.KickPlane})
@@ -150,7 +149,7 @@ func main() {
 
 	servers := []*http.Server{
 		{Addr: env("INTERNAL_ADDR", ":8080"), Handler: internal, ReadHeaderTimeout: 5 * time.Second},
-		{Addr: env("PORTAL_ADDR", ":8081"), Handler: &broker.Portal{Broker: b, Domain: domain, Repo: repo}, ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 10 * time.Minute},
+		{Addr: env("PORTAL_ADDR", ":8081"), Handler: &broker.Portal{Broker: b, Hosts: hosts, Repo: repo}, ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 10 * time.Minute},
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
@@ -162,7 +161,7 @@ func main() {
 			}
 		}()
 	}
-	log.Info("broker started", "namespace", namespace, "domain", domain, "dryRunDelete", b.Config.DryRunDelete, "plane", b.Plane != nil)
+	log.Info("broker started", "namespace", namespace, "portal", hosts.Portal(), "dryRunDelete", b.Config.DryRunDelete, "plane", b.Plane != nil)
 	b.Run(ctx)
 	shutdown, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
