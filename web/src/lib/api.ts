@@ -237,11 +237,6 @@ const postSchema = z.extend(basePostSchema, {
   // Home and topic lists: the author's own first reply to this post.
   selfReply: z.optional(z.nullable(basePostSchema)),
 });
-const topicCountSchema = z.object({ name: z.string(), count: z.number() });
-const searchUserSchema = z.extend(userSchema, {
-  bio: z.string(),
-  followerCount: z.number(),
-});
 const pageSchema = z.object({
   posts: z.array(postSchema),
   repostedBy: repostedBySchema,
@@ -459,8 +454,6 @@ export type PostDraftInput = {
 export type GifSearchItem = Awaited<
   ReturnType<typeof api.searchGifs>
 >["items"][number];
-export type TopicCount = z.infer<typeof topicCountSchema>;
-export type SearchUser = z.infer<typeof searchUserSchema>;
 export type Profile = z.infer<typeof profileSchema>;
 const socialNotificationKind = z.enum([
   "like", "repost", "friends_repost", "reply", "follow", "friend", "mention", "quote", "voice_chat_invite",
@@ -1304,41 +1297,6 @@ export const api = {
     request("/api/feed/preferences", feedPreferencesSchema, "PATCH", { personalize }, AbortSignal.timeout(10_000)),
   clearFeedActivity: () =>
     request("/api/feed/reset", z.object({ cleared: z.number() }), "POST", undefined, AbortSignal.timeout(15_000)),
-  search: (query: string, signal?: AbortSignal) =>
-    request(
-      `/api/search?q=${encodeURIComponent(query)}`,
-      z.object({
-        users: z.array(searchUserSchema),
-        topics: z.array(topicCountSchema),
-        moreUsers: z.boolean(),
-        moreTopics: z.boolean(),
-      }),
-      "GET",
-      undefined,
-      signal,
-    ),
-  searchUsers: (query: string, cursor?: string, signal?: AbortSignal) =>
-    request(
-      `/api/search?type=users&q=${encodeURIComponent(query)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
-      z.object({
-        users: z.array(searchUserSchema),
-        nextCursor: z.nullable(z.string()),
-      }),
-      "GET",
-      undefined,
-      signal,
-    ),
-  searchTopics: (query: string, cursor?: string, signal?: AbortSignal) =>
-    request(
-      `/api/search?type=topics&q=${encodeURIComponent(query)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
-      z.object({
-        topics: z.array(topicCountSchema),
-        nextCursor: z.nullable(z.string()),
-      }),
-      "GET",
-      undefined,
-      signal,
-    ),
   post: (id: string, signal?: AbortSignal) =>
     request(postPath(id), postResponseSchema, "GET", undefined, signal),
   postPreview: (id: string, signal: AbortSignal) =>

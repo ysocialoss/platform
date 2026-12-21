@@ -72,3 +72,20 @@ export type TrendingTopics = { topics: Topic[]; windowHours: number };
 
 /** `GET /api/topics/:name` (`TopicsApi.topicSummary`): the topic as the server normalizes it, and how many posts use it. */
 export type TopicSummary = { name: string; posts: number };
+
+/** Someone found by a search (`SearchApi`). */
+export type SearchUser = User & { bio: string; followerCount: number };
+
+/** `GET /api/search` (`SearchApi.overview`): the best few people and topics, and whether there are more of each. */
+export type SearchOverview = {
+  users: SearchUser[];
+  topics: Topic[];
+  moreUsers: boolean;
+  moreTopics: boolean;
+};
+
+/** `GET /api/search?type=users` (`SearchApi.users`). */
+export type SearchUsersPage = { users: SearchUser[]; nextCursor: string | null };
+
+/** `GET /api/search?type=topics` (`SearchApi.topics`). */
+export type SearchTopicsPage = { topics: Topic[]; nextCursor: string | null };
