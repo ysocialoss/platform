@@ -35,7 +35,7 @@ permissions: {}
 
 env:
   REGISTRY: ghcr.io/ysocialoss
-  STAGING_DOMAIN: stg.cns-preview.de
+  STAGING_ZONE: cns-preview.de
 
 jobs:
   plan:
@@ -226,7 +226,7 @@ jobs:
           SLUG: ${{ needs.plan.outputs.slug }}
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleStagingRelease "-Pysocial.apiUrl=https://$SLUG-api.$STAGING_DOMAIN" --stacktrace
+          ./gradlew :app:assembleStagingRelease "-Pysocial.apiUrl=https://ys-$SLUG-api.$STAGING_ZONE" --stacktrace
           out=app/build/outputs/apk/staging/release
           cp "$out/$(jq -r '.elements[0].outputFile' "$out/output-metadata.json")" "$RUNNER_TEMP/unsigned.apk"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
