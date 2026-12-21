@@ -25,7 +25,7 @@ import cc.ysocial.shared.api.PostDraftInput
 import cc.ysocial.shared.api.PostImagesApi
 import cc.ysocial.shared.api.PostInput
 import cc.ysocial.shared.api.SongSearchItem
-import cc.ysocial.shared.api.TopicCount
+import cc.ysocial.shared.api.Topic
 import cc.ysocial.shared.api.VoiceChatAudience
 import cc.ysocial.shared.api.VoiceDraft
 import cc.ysocial.shared.api.VoicesApi
@@ -273,14 +273,14 @@ class PostComposerController(
     }
 
     /** Topics starting with the `#prefix` being typed. */
-    var topicSuggestions by mutableStateOf<List<TopicCount>>(emptyList())
+    var topicSuggestions by mutableStateOf<List<Topic>>(emptyList())
         private set
 
     /** Accounts matching the `@handle` being typed. */
     var mentionSuggestions by mutableStateOf<List<User>>(emptyList())
         private set
 
-    private var topicsFound: Pair<String, List<TopicCount>>? = null
+    private var topicsFound: Pair<String, List<Topic>>? = null
     private var topicPrefix: String? = null
     private var topicJob: Job? = null
     private var mentionQuery: String? = null
