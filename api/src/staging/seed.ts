@@ -33,6 +33,19 @@ export async function resetSchema(client: pg.PoolClient) {
   await client.query("CREATE SCHEMA public");
 }
 
+export async function seededWith(client: pg.PoolClient, nonce: string) {
+  const { rows } = await client.query("SELECT to_regclass('staging.seed_runs') IS NOT NULL AS present");
+  if (!rows[0].present) return false;
+  const { rowCount } = await client.query("SELECT 1 FROM staging.seed_runs WHERE nonce = $1", [nonce]);
+  return rowCount === 1;
+}
+
+export async function markSeeded(client: pg.PoolClient, nonce: string, name: ProfileName) {
+  await client.query("CREATE SCHEMA IF NOT EXISTS staging");
+  await client.query("CREATE TABLE IF NOT EXISTS staging.seed_runs (nonce text PRIMARY KEY, profile text NOT NULL, seeded_at timestamptz NOT NULL DEFAULT now())");
+  await client.query("INSERT INTO staging.seed_runs (nonce, profile) VALUES ($1, $2) ON CONFLICT (nonce) DO NOTHING", [nonce, name]);
+}
+
 export async function seed(client: pg.PoolClient, name: ProfileName, now = new Date()) {
   const profile = profiles[name];
   const at = now.toISOString();

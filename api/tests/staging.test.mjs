@@ -45,7 +45,7 @@ test("staging seed and persona login", async (t) => {
     });
     database = await import("../src/db/index.ts");
     const { app } = await import("../src/app.ts");
-    const { seed, resetSchema } = await import("../src/staging/seed.ts");
+    const { seed, resetSchema, seededWith, markSeeded } = await import("../src/staging/seed.ts");
     const migrationsFolder = fileURLToPath(new URL("../drizzle", import.meta.url));
     const client = await database.pool.connect();
     const counts = async () => (await client.query(`SELECT
@@ -62,7 +62,12 @@ test("staging seed and persona login", async (t) => {
       assert.ok(first.posts > 400);
       assert.equal(first.reports, 3);
       assert.ok(first.notifications > 0);
+      assert.equal(await seededWith(client, "1"), false);
+      await markSeeded(client, "1", "standard");
+      assert.equal(await seededWith(client, "1"), true);
       await resetSchema(client);
+      assert.equal(await seededWith(client, "1"), true);
+      assert.equal(await seededWith(client, "2"), false);
       await migrate(database.createDatabase(client), { migrationsFolder });
       await seed(client, "standard", new Date("2026-12-01T00:00:00Z"));
       assert.deepEqual(await counts(), first);
