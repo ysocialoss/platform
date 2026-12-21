@@ -175,6 +175,22 @@ async function sharedPublicRank() {
   return { ranked: await publicRanking, owner: true };
 }
 
+type PublicStart = { cached: { id: string; candidateCount: number } | null; ranked: Awaited<ReturnType<typeof rank>> | null; ranker: boolean };
+let publicStart: Promise<PublicStart> | null = null;
+
+async function sharedPublicStart(cacheSeconds: number) {
+  if (publicStart) return { ...(await publicStart), owner: false };
+  publicStart = (async (): Promise<PublicStart> => {
+    const cached = await latestPublic(cacheSeconds);
+    if (cached) return { cached, ranked: null, ranker: false };
+    const shared = await sharedPublicRank();
+    return { cached: null, ranked: shared.ranked, ranker: shared.owner };
+  })().finally(() => {
+    publicStart = null;
+  });
+  return { ...(await publicStart), owner: true };
+}
+
 async function finishTimings(requestId: string, started: number, timings: Record<string, number>, hydrateMs: number) {
   const all = { ...timings, hydrate: hydrateMs };
   await db.update(feedRequests).set({ timings: all, latencyMs: Math.round(performance.now() - started) })
@@ -305,16 +321,15 @@ async function rankedPage(viewerId: string | null, mode: FeedMode, rawCursor: un
       return { posts: [], repostedBy: {}, nextCursor: null, requestId: request.id, placements: {}, caughtUp: true, fallback: false };
     }
   } else if (mode === "public") {
-    const cachedRequest = await latestPublic(config.publicCacheSeconds);
-    if (cachedRequest) {
+    const start = await sharedPublicStart(config.publicCacheSeconds);
+    if (start.cached) {
       await bumpCounter("public_cache_hit");
-      requestId = cachedRequest.id;
-      candidateCount = cachedRequest.candidateCount;
+      requestId = start.cached.id;
+      candidateCount = start.cached.candidateCount;
     } else {
-      await bumpCounter("public_cache_miss");
-      const shared = await sharedPublicRank();
-      fresh = shared.ranked;
-      ownsTimings = shared.owner;
+      await bumpCounter(start.owner ? "public_cache_miss" : "public_cache_hit");
+      fresh = start.ranked!;
+      ownsTimings = start.owner && start.ranker;
       requestId = fresh.requestId;
       candidateCount = fresh.candidateCount;
     }
