@@ -224,6 +224,7 @@ fun PostScreen(
                         isThreadPost = target.id == loaded.post.id,
                         composers = composers,
                         composing = composing,
+                        onTop = onTop,
                         onComposingChange = { composing = it },
                         onResetTarget = { replyTargetId = null },
                         onSend = { pendingId ->
@@ -281,6 +282,7 @@ private fun ReplyBar(
     isThreadPost: Boolean,
     composers: PostComposers?,
     composing: Boolean,
+    onTop: Boolean,
     onComposingChange: (Boolean) -> Unit,
     onResetTarget: () -> Unit,
     /** Called with the pending reply's id as it's sent. */
@@ -345,7 +347,7 @@ private fun ReplyBar(
             postError = interactions.replyError,
             onClearPostError = interactions::clearReplyError,
             placeholder = stringResource(R.string.reply_to, target.author.handle),
-            requestFocus = composing,
+            requestFocus = composing && onTop,
             onFocusRequested = { onComposingChange(false) },
             onPublish = { outgoing ->
                 val pendingId = interactions.sendReply(target, outgoing) { failed ->
