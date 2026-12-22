@@ -49,6 +49,7 @@ import androidx.compose.animation.core.Animatable
 import cc.ysocial.android.ui.theme.Corners
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
+import cc.ysocial.android.ui.components.predictiveBack
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -195,12 +196,10 @@ fun ThreadScreen(
     var reactingTo by remember { mutableStateOf<String?>(null) }
     var saveError by remember { mutableStateOf<String?>(null) }
 
-    BackHandler {
-        when {
-            infoOpen -> infoOpen = false
-            thread.search != null -> thread.closeSearch()
-            else -> dm.close()
-        }
+    val leaveOnBack = Modifier.predictiveBack(onBack = dm::close)
+    // Must stay after leaveOnBack: the last registered handler goes first.
+    BackHandler(enabled = infoOpen || thread.search != null) {
+        if (infoOpen) infoOpen = false else thread.closeSearch()
     }
 
     // Decrypted files are written only where the user chose to save them.
@@ -239,7 +238,7 @@ fun ThreadScreen(
         thread.messages.lastOrNull()?.let { dm.stopTyping(conversationId, it.senderId) }
     }
 
-    Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(modifier = modifier.then(leaveOnBack).fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
             val search = thread.search
             if (search != null && context != null) {

@@ -2,7 +2,7 @@ package cc.ysocial.android.auth
 
 import cc.ysocial.android.ui.components.AppTextField
 import cc.ysocial.android.ui.theme.Corners
-import androidx.activity.compose.BackHandler
+import cc.ysocial.android.ui.components.predictiveBack
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -79,8 +79,7 @@ fun InviteScreen(
             failed = true
         }
     }
-    BackHandler(onBack = onClose)
-    AuthPage {
+    AuthPage(Modifier.predictiveBack(onBack = onClose)) {
         val result = check
         val inviter = result?.inviter
         val name = inviter?.let { it.displayName.ifBlank { it.handle } }
