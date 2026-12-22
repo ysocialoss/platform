@@ -137,6 +137,7 @@ func (b *Broker) syncEnv(ctx context.Context, e Env, envs []Env) error {
 	for _, key := range b.Plane.keys(texts...) {
 		item, err := b.Plane.API.Item(ctx, key)
 		if errors.Is(err, plane.ErrNotFound) {
+			b.Log.Warn("plane work item not found", "slug", e.Slug(), "key", key)
 			continue
 		}
 		if err != nil {
