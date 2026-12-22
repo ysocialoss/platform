@@ -4,6 +4,7 @@ import cc.ysocial.android.ui.components.SlidingPage
 import cc.ysocial.android.ui.theme.Corners
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import cc.ysocial.android.ui.components.PredictiveBackPage
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -121,8 +122,9 @@ private val GrowEasing = CubicBezierEasing(0.34f, 1.25f, 0.64f, 1f)
 fun AdventCalendarOverlay(advent: AdventController, viewer: SessionUser?, onStarEarned: () -> Unit) {
     val visible = advent.calendarOpen && advent.available && viewer != null
     SlidingPage(visible = visible) {
-        BackHandler(onBack = advent::closeCalendar)
-        if (viewer != null) AdventCalendar(advent, viewer, onStarEarned)
+        PredictiveBackPage(onBack = advent::closeCalendar) {
+            if (viewer != null) AdventCalendar(advent, viewer, onStarEarned)
+        }
     }
 }
 
