@@ -89,7 +89,7 @@ func (c *Client) call(ctx context.Context, method, path string, in, out any) err
 }
 
 func (c *Client) ws() string {
-	return "/api/v2/workspaces/" + url.PathEscape(c.Workspace)
+	return "/api/v1/workspaces/" + url.PathEscape(c.Workspace)
 }
 
 func (c *Client) Item(ctx context.Context, key string) (Item, error) {
