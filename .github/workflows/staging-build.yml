@@ -66,6 +66,7 @@ jobs:
           [ "$REF_TYPE" = branch ] || fail "Staging builds run from a branch."
           [ "$BRANCH" != main ] || fail "main is production. Pick a feature branch."
           case "$ACTION" in deploy|build-only) ;; *) fail "Unknown action." ;; esac
+          [ "$ACTION" != deploy ] || [ "$API" = true ] || fail "A deploy needs the API image. Tick api."
           case "$DATA" in keep|reseed) ;; *) fail "Unknown data mode." ;; esac
           case "$PROFILE" in standard|minimal|bulk|compliance) ;; *) fail "Unknown seed profile." ;; esac
           case "$TTL" in 3d|7d|14d) ;; *) fail "Unknown ttl." ;; esac

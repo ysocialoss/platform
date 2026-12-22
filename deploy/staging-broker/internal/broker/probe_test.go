@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/ysocialoss/platform/deploy/staging-broker/internal/kube"
 )
 
 func TestParseRequests(t *testing.T) {
@@ -53,5 +55,22 @@ func TestTraefikMetricsSumsEveryInstance(t *testing.T) {
 	}
 	if got := counters["ys-stg-a-ysocial-web-http@kubernetes"]; got != 8 {
 		t.Fatalf("summed %v", got)
+	}
+}
+
+func TestProbeSkipsServicesThatAreNotDeployed(t *testing.T) {
+	asked := map[string]int{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked[r.URL.Path]++
+	}))
+	defer server.Close()
+	targets := []string{server.URL + "/api", "http://ysocial-web.{namespace}.svc.cluster.local:8080/"}
+	prober := HTTPProber{HTTP: server.Client(), Targets: targets}
+	e := Env{P: kube.Provider{Spec: kube.ProviderSpec{DefaultValues: map[string]string{"slug": "a", "web": ""}}}}
+	if !prober.Ready(context.Background(), e) {
+		t.Fatal("not ready although the only deployed service answered")
+	}
+	if asked["/api"] != 1 {
+		t.Fatalf("asked %v", asked)
 	}
 }

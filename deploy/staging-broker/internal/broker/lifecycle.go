@@ -86,7 +86,7 @@ func (b *Broker) advance(ctx context.Context, e *Env, envs []Env) (bool, error) 
 	}
 	switch e.Phase() {
 	case Provisioning, Failed:
-		if b.Prober.Ready(ctx, e.Slug()) {
+		if b.Prober.Ready(ctx, *e) {
 			e.SetPhase(Awake)
 			e.Set(annFailedOnce, "")
 			e.Set(annMessage, "")
