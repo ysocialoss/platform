@@ -6,9 +6,9 @@ on:
       web:
         description: Build the web image from this branch
         type: boolean
-        default: true
+        default: false
       api:
-        description: Build the API image from this branch
+        description: Build the API image from this branch (required to deploy)
         type: boolean
         default: true
       admin:
