@@ -270,6 +270,14 @@ private fun ConversationList(controller: DmController, ready: DeviceState.Ready,
     val listState = rememberLazyListState()
     val toTop = LocalMessagesTop.current
     LaunchedEffect(toTop) { if (toTop > 0) listState.animateScrollToItem(0) }
+    val newest = remember(controller.conversations, filter) { shown.maxOfOrNull { it.lastMessageAtMillis ?: 0L } ?: 0L }
+    var seenNewest by rememberSaveable { mutableStateOf(0L) }
+    LaunchedEffect(newest) {
+        val arrived = newest > seenNewest
+        seenNewest = newest
+        if (!arrived) return@LaunchedEffect
+        if (listState.firstVisibleItemIndex == 0) listState.requestScrollToItem(0) else listState.animateScrollToItem(0)
+    }
     JellyRadio(
         items = ChatFilter.entries,
         selected = filter,
