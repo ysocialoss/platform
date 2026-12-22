@@ -56,7 +56,7 @@
     <string name="blocked_accounts">Blocked accounts</string>
     <string name="blocked_accounts_body">Blocked people can\'t follow you, message you, or interact with your posts, and their posts are hidden from you.</string>
     <string name="blocked_accounts_empty">You haven\'t blocked anyone</string>
-    <string name="blocked_accounts_empty_body">Block someone from the … menu on their profile or posts.</string>
+    <string name="blocked_accounts_empty_body">Block someone from the ... menu on their profile or posts.</string>
     <string name="blocked_accounts_failed">Couldn\'t load your blocked accounts.</string>
     <string name="more_options">More options</string>
     <string name="follows_you">Follows you</string>
@@ -106,18 +106,25 @@
     <string name="update_required_body">Version %1$s is out. Install it to keep using ysocial.</string>
     <string name="update_available_title">Update available</string>
     <string name="update_available_body">Version %1$s is out.</string>
+    <string name="update_ready_title">Update ready</string>
     <string name="update_later">Later</string>
-    <string name="update_required_download">Update now</string>
-    <string name="update_downloading">Downloading…</string>
-    <string name="update_downloading_percent">Downloading… %1$d%%</string>
-    <string name="update_installing">Installing… Confirm the update when Android asks.</string>
+    <string name="update_now">Update</string>
+    <string name="update_hide">Hide</string>
+    <string name="update_size">The download is %1$s.</string>
+    <string name="update_downloading">Downloading...</string>
+    <string name="update_downloading_percent">Downloading... %1$d%%</string>
+    <string name="update_installing">Installing...</string>
     <string name="update_permission_body">To install updates, allow ysocial to install apps. Come back here afterwards.</string>
     <string name="update_permission_open">Open settings</string>
     <string name="update_failed_network">The download didn\'t finish. Check your connection and try again.</string>
     <string name="update_failed_checksum">The download was damaged. Try again.</string>
     <string name="update_failed_install">Android couldn\'t install the update.</string>
     <string name="update_cancelled">The update was cancelled.</string>
-    <string name="update_in_browser">Download in the browser instead</string>
+    <string name="update_channel">App updates</string>
+    <string name="update_notification_downloading">Downloading ysocial %1$s</string>
+    <string name="update_notification_progress">%1$d%% of %2$s</string>
+    <string name="update_notification_ready">Version %1$s is downloaded. Tap to install it.</string>
+    <string name="update_in_browser">Use browser</string>
     <string name="handle">Handle</string>
     <string name="handle_rules">3 to 32 characters: a–z, 0–9 and _</string>
     <string name="display_name">Display name (optional)</string>
@@ -203,14 +210,14 @@
     <string name="unnamed_device">A new device</string>
     <string name="message_request">Message request</string>
     <string name="request_sent">Request sent</string>
-    <string name="typing">Typing…</string>
+    <string name="typing">Typing...</string>
     <string name="group_chat">Group chat</string>
     <string name="handle_label">Handle</string>
     <string name="start_chat">Start chat</string>
     <string name="send">Send</string>
     <string name="message_placeholder">Message</string>
     <string name="message_unreadable">This message can\'t be opened on this phone.</string>
-    <string name="message_sending">Sending…</string>
+    <string name="message_sending">Sending...</string>
     <string name="message_failed">Not sent: %1$s</string>
     <string name="discard">Discard</string>
     <string name="invite_body">%1$s wants to message you.</string>
@@ -218,7 +225,7 @@
     <string name="decline">Decline</string>
     <string name="request_progress">Message request: %1$d of 3 messages sent. They can reply once they accept.</string>
     <string name="identity_unverified">%1$s\'s security code could not be verified, so messages can\'t be sent right now.</string>
-    <string name="is_typing">%1$s is typing…</string>
+    <string name="is_typing">%1$s is typing...</string>
     <string name="no_messages_yet">No messages yet. Say hi!</string>
     <string name="encrypted_note">Messages are end-to-end encrypted.</string>
     <string name="system_created">%1$s created the group</string>
@@ -384,7 +391,7 @@
     <string name="dm_yesterday_at">Yesterday %1$s</string>
     <string name="dm_seen_by">Seen by %1$s</string>
     <string name="dm_settings_title">Messages settings</string>
-    <string name="dm_sharing_history">Sharing your message history with your other devices…</string>
+    <string name="dm_sharing_history">Sharing your message history with your other devices...</string>
     <string name="dm_start_group">Start group</string>
     <string name="dm_system_added_names">%1$s added %2$s</string>
     <string name="dm_system_promoted">%1$s made %2$s an owner</string>
@@ -467,7 +474,7 @@
 
     <!-- Post composer -->
     <string name="composer_quote_title">Quote post</string>
-    <string name="composer_quote_placeholder">Add a comment…</string>
+    <string name="composer_quote_placeholder">Add a comment...</string>
     <string name="composer_close">Close</string>
     <string name="composer_publish">Publish post</string>
     <string name="composer_publish_quote">Publish quote</string>
@@ -484,9 +491,9 @@
     <string name="composer_remove_song">Remove song</string>
     <string name="composer_record">Record voice message</string>
     <string name="composer_remove_voice">Remove voice message</string>
-    <string name="composer_processing_voice">Processing voice message…</string>
-    <string name="composer_processing_audio">Processing %1$s…</string>
-    <string name="composer_processing_audio_file">Processing audio file…</string>
+    <string name="composer_processing_voice">Processing voice message...</string>
+    <string name="composer_processing_audio">Processing %1$s...</string>
+    <string name="composer_processing_audio_file">Processing audio file...</string>
     <string name="composer_add_poll">Add poll</string>
     <string name="composer_poll">Poll</string>
     <string name="composer_remove_poll">Remove poll</string>
@@ -659,7 +666,7 @@
     <string name="report_illegal_placeholder">Explain why, at least %1$d characters</string>
     <string name="report_good_faith">I believe in good faith that the information in this report is accurate and complete.</string>
     <string name="report_send">Send report</string>
-    <string name="report_sending">Sending…</string>
+    <string name="report_sending">Sending...</string>
     <string name="report_received">Report received. Moderators will review it.</string>
     <string name="report_received_reference">Report received. Moderators will review it. Reference %1$s.</string>
     <string name="report_already">You already reported this.</string>
@@ -706,7 +713,7 @@
 
     <!-- Translating posts -->
     <string name="translate">Translate</string>
-    <string name="translating">Translating…</string>
+    <string name="translating">Translating...</string>
     <string name="show_original">Show original</string>
     <string name="translated">Translated.</string>
     <string name="translated_from">Translated from %1$s.</string>
@@ -749,7 +756,7 @@
     <string name="crop_flip">Flip image horizontally</string>
     <string name="crop_zoom">Zoom</string>
     <string name="crop_save">Save</string>
-    <string name="cropping">Cropping…</string>
+    <string name="cropping">Cropping...</string>
     <string name="crop_failed">This image could not be cropped. You can still post it as it is.</string>
     <string name="crop_open_failed">This image could not open for cropping. You can still post it as it is.</string>
 
@@ -927,7 +934,7 @@
     <string name="profile_pronouns_placeholder">Type your pronouns</string>
     <string name="profile_bio">Bio</string>
     <string name="picture_open_failed">This picture could not open. Try a JPEG, PNG or WebP.</string>
-    <string name="picture_saving">Saving…</string>
+    <string name="picture_saving">Saving...</string>
     <string name="avatar_change">Change profile picture</string>
     <string name="avatar_pick">Choose a picture</string>
     <string name="avatar_types">JPEG, PNG or WebP</string>
@@ -954,7 +961,7 @@
     <string name="account_delete_title">Delete your account?</string>
     <string name="account_delete_body">Permanently delete your profile, posts, media, messages and activity data. Backups are overwritten within 30 days. This can\'t be undone.</string>
     <string name="account_delete_type">Type %1$s to confirm</string>
-    <string name="account_deleting">Deleting…</string>
+    <string name="account_deleting">Deleting...</string>
     <string name="account_deleted">Your account was deleted</string>
     <string name="invites">Invites</string>
     <string name="invites_body">Invite people so they can join without waiting for approval. Each link works once and expires after 30 days. You can create a fixed number of links in total, so revoked, used and expired links still count.</string>
@@ -1072,7 +1079,7 @@
     <string name="your_data">Your data</string>
     <string name="your_data_body">Your rights under the GDPR. Get a copy of everything ysocial keeps about you, as a ZIP file.</string>
     <string name="your_data_download">Download your data</string>
-    <string name="your_data_preparing">Preparing…</string>
+    <string name="your_data_preparing">Preparing...</string>
     <string name="your_data_saved">Your data was saved</string>
     <string name="your_data_not_saved">The file could not be saved. Try again.</string>
     <string name="moderation_notices">Moderation notices</string>
@@ -1084,8 +1091,8 @@
         <item quantity="one">%1$d in vc</item>
         <item quantity="other">%1$d in vc</item>
     </plurals>
-    <string name="voice_chat_connecting">Connecting…</string>
-    <string name="voice_chat_reconnecting">Reconnecting…</string>
+    <string name="voice_chat_connecting">Connecting...</string>
+    <string name="voice_chat_reconnecting">Reconnecting...</string>
     <string name="voice_chat_connect_failed">Could not connect to the voice chat. Try again.</string>
     <string name="voice_chat_removed">You were removed from this voice chat.</string>
     <string name="voice_chat_elsewhere">You joined this voice chat from another device.</string>
@@ -1262,7 +1269,7 @@
     <string name="call_in">In the call</string>
     <string name="call_join">Join</string>
     <string name="call_is_calling">%1$s is calling</string>
-    <string name="call_ringing">Calling %1$s…</string>
+    <string name="call_ringing">Calling %1$s...</string>
     <string name="call_incoming">Incoming call</string>
     <string name="call_incoming_group">Incoming call in %1$s</string>
     <string name="call_ignore">Answer later from the chat</string>
@@ -1299,7 +1306,7 @@
     <string name="stream_stop_watching">Stop watching</string>
     <string name="stream_watched_by">Watched by %1$s</string>
     <string name="stream_nobody_watching">Nobody is watching yet</string>
-    <string name="stream_waiting">Waiting for the picture…</string>
+    <string name="stream_waiting">Waiting for the picture...</string>
     <string name="stream_volume">Volume of shared screens</string>
     <string name="stream_mute">Mute shared screens</string>
     <string name="stream_unmute">Unmute shared screens</string>
@@ -1323,7 +1330,7 @@
     <string name="onboarding_handle_body">It\'s how people find you and tag you.</string>
     <string name="onboarding_handle_free">Nice, it\'s yours.</string>
     <string name="onboarding_handle_taken">Someone got there first. Try another one.</string>
-    <string name="onboarding_handle_checking">Checking…</string>
+    <string name="onboarding_handle_checking">Checking...</string>
     <string name="onboarding_you_title">Make it yours</string>
     <string name="onboarding_you_body">Skip whatever you like, you can change it later.</string>
     <string name="onboarding_pronouns_skip">Skip</string>
@@ -1690,7 +1697,7 @@
     <string name="contact_placeholder">What can we help with? At least %1$d characters</string>
     <string name="contact_privacy">We only use your details to answer your message. Only administrators can read it, and we delete it after a few months. Without an email address we cannot reply.</string>
     <string name="contact_send">Send message</string>
-    <string name="contact_sending">Sending…</string>
+    <string name="contact_sending">Sending...</string>
     <string name="contact_sent_title">Message sent</string>
     <string name="contact_sent_reply">Thank you, we received your message. We will reply to the email address you gave.</string>
     <string name="contact_sent_no_reply">Thank you, we received your message. You did not give an email address, so we cannot reply.</string>
