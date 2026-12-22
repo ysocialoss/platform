@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -291,10 +292,11 @@ private fun ReplyBar(
     val interactions = LocalPostInteractions.current ?: return
     // A failed reply comes back into its composer, unless this view is gone by then (a toast then).
     val alive = remember { booleanArrayOf(true) }
+    val seen by rememberUpdatedState(onTop)
     DisposableEffect(threadId) {
         onDispose {
             alive[0] = false
-            interactions.clearReplyError()
+            interactions.clearReplyError(threadId)
         }
     }
     val background = MaterialTheme.colorScheme.background
@@ -344,14 +346,15 @@ private fun ReplyBar(
         FeedComposer(
             controller = controller,
             viewerId = null,
-            postError = interactions.replyError,
-            onClearPostError = interactions::clearReplyError,
+            postError = interactions.replyError(threadId),
+            onClearPostError = { interactions.clearReplyError(threadId) },
             placeholder = stringResource(R.string.reply_to, target.author.handle),
             requestFocus = composing && onTop,
             onFocusRequested = { onComposingChange(false) },
             onPublish = { outgoing ->
-                val pendingId = interactions.sendReply(target, outgoing) { failed ->
-                    alive[0] && controller.restore(failed)
+                val pendingId = interactions.sendReply(threadId, target, outgoing) { failed ->
+                    if (!alive[0]) interactions.clearReplyError(threadId)
+                    alive[0] && controller.restore(failed) && seen
                 }
                 if (pendingId != null) onSend(pendingId) else controller.restore(outgoing)
             },
