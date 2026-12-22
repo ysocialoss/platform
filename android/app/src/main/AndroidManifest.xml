@@ -100,6 +100,11 @@
 
         <receiver android:name=".update.UpdateInstallReceiver" android:exported="false" />
 
+        <service
+            android:name=".update.UpdateDownloadJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <!-- Gets this phone's push notifications. -->
         <service
             android:name=".push.YsocialPushService"

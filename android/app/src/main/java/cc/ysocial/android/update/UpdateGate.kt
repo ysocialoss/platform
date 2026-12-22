@@ -46,7 +46,17 @@ private fun UpdateDialog(updater: AppUpdater, update: AvailableUpdate, step: Upd
         onDismissRequest = { if (required) (context as? Activity)?.finish() else updater.dismiss() },
         properties = DialogProperties(dismissOnClickOutside = !required),
         icon = { Icon(painterResource(LucideR.drawable.lucide_ic_download), null) },
-        title = { Text(stringResource(if (required) R.string.update_required_title else R.string.update_available_title)) },
+        title = {
+            Text(
+                stringResource(
+                    when {
+                        required -> R.string.update_required_title
+                        step == UpdateStep.Downloaded -> R.string.update_ready_title
+                        else -> R.string.update_available_title
+                    },
+                ),
+            )
+        },
         text = {
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -60,7 +70,7 @@ private fun UpdateDialog(updater: AppUpdater, update: AvailableUpdate, step: Upd
         },
         confirmButton = {
             when (step) {
-                UpdateStep.Ready -> Button(onClick = updater::install) { Text(stringResource(R.string.update_now)) }
+                UpdateStep.Ready, UpdateStep.Downloaded -> Button(onClick = updater::install) { Text(stringResource(R.string.update_now)) }
                 UpdateStep.NeedsPermission -> Button(onClick = { updater.openInstallPermission(context) }) {
                     Text(stringResource(R.string.update_permission_open))
                 }
@@ -90,6 +100,7 @@ private fun UpdateProgress(update: AvailableUpdate, step: UpdateStep) {
         UpdateStep.Ready -> update.size?.let {
             Text(stringResource(R.string.update_size, Formatter.formatShortFileSize(context, it)))
         }
+        UpdateStep.Downloaded -> Unit
         is UpdateStep.Downloading -> {
             val fraction = step.fraction
             if (fraction == null) {

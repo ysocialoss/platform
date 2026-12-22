@@ -17,6 +17,8 @@ data class AvailableUpdate(
 ) {
     fun requiredFor(installed: Int) = (minVersionCode ?: 0) > installed
 
+    fun newerThan(installed: Int) = versionCode > installed && url.isNotBlank()
+
     companion object {
         fun parse(text: String): AvailableUpdate {
             val json = JSONObject(text)
@@ -35,7 +37,7 @@ data class AvailableUpdate(
 }
 
 class UpdateManifest(private val url: String) {
-    suspend fun newerThan(installed: Int): AvailableUpdate? = withContext(Dispatchers.IO) {
+    suspend fun latest(): AvailableUpdate? = withContext(Dispatchers.IO) {
         runCatching {
             val bust = System.currentTimeMillis() / 60_000
             val separator = if ('?' in url) '&' else '?'
@@ -47,7 +49,6 @@ class UpdateManifest(private val url: String) {
                 connection.setRequestProperty("Cache-Control", "no-cache")
                 if (connection.responseCode !in 200..299) return@runCatching null
                 AvailableUpdate.parse(connection.inputStream.bufferedReader().use { it.readText() })
-                    .takeIf { it.versionCode > installed && it.url.isNotBlank() }
             } finally {
                 connection.disconnect()
             }

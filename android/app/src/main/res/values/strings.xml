@@ -106,6 +106,7 @@
     <string name="update_required_body">Version %1$s is out. Install it to keep using ysocial.</string>
     <string name="update_available_title">Update available</string>
     <string name="update_available_body">Version %1$s is out.</string>
+    <string name="update_ready_title">Update ready</string>
     <string name="update_later">Later</string>
     <string name="update_now">Update</string>
     <string name="update_hide">Hide</string>
