@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import cc.ysocial.android.R
+import cc.ysocial.android.feed.LocalFeedPlace
 import cc.ysocial.android.post.menu.LocalPostMenu
 import cc.ysocial.android.ui.components.ProfileDivider
 import cc.ysocial.shared.api.FeedApi
@@ -103,7 +104,7 @@ fun TopicScreen(topic: String, feed: FeedApi, onBack: () -> Unit) {
         if (nearEnd && request == null) nextCursor?.let { request = it }
     }
 
-    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.predictiveBack(onBack = onBack).fillMaxSize()) {
+    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.predictiveBack(enabled = LocalFeedPlace.current?.active != false, onBack = onBack).fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {

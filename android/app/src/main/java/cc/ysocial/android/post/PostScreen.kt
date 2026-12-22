@@ -116,7 +116,9 @@ fun PostScreen(
     /** Where replies are written; without it (previews) the reply bar does nothing. */
     composers: PostComposers? = null,
 ) {
-    TrackDetail(postId, active = LocalFeedPlace.current?.active == true)
+    val place = LocalFeedPlace.current
+    TrackDetail(postId, active = place?.active == true)
+    val onTop = place?.active != false
     val scope = rememberCoroutineScope()
     var thread by remember(postId) { mutableStateOf<LoadedThread?>(null) }
     var error by remember(postId) { mutableStateOf<ApiError?>(null) }
@@ -163,7 +165,7 @@ fun PostScreen(
     val removed = menu?.removed.orEmpty()
     val blocked = menu?.relations?.blocked.orEmpty()
     val gone = thread?.let { it.post.id in deleted || it.post.author.id in blocked || it.ancestors.any { above -> above.id in deleted } } == true
-    LaunchedEffect(gone) { if (gone) onBack() }
+    LaunchedEffect(gone, onTop) { if (gone && onTop) onBack() }
     LaunchedEffect(postId, menu) { menu?.deletions?.collect { load() } }
     // New replies and changed counts, one load for several at once.
     LaunchedEffect(postId, menu) {
@@ -174,7 +176,7 @@ fun PostScreen(
             load()
         }
     }
-    Surface(modifier = modifier.predictiveBack(onBack = onBack).fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(modifier = modifier.predictiveBack(enabled = onTop, onBack = onBack).fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
             Row(modifier = Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
