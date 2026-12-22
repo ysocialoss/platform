@@ -30,6 +30,11 @@ type envView struct {
 	PRURL     string
 	APK       bool
 	Passwords []persona
+	Work      []workItem
+}
+
+type workItem struct {
+	Key, State string
 }
 
 type persona struct {
@@ -55,6 +60,15 @@ func (p *Portal) view(ctx context.Context, e Env, secrets bool) envView {
 		v.PRURL = "https://github.com/" + p.Repo + "/pull/" + pr
 	}
 	v.APK = e.Ann(annAPKRun) != ""
+	for _, key := range e.Items() {
+		w := workItem{Key: key}
+		if p.Broker.Plane != nil {
+			if item, ok := p.Broker.Plane.item(key); ok {
+				w.State = item.State.Name
+			}
+		}
+		v.Work = append(v.Work, w)
+	}
 	if secrets {
 		values, err := p.Broker.Store.Secret(ctx, Credentials(e.Slug()))
 		if err == nil {
@@ -252,15 +266,36 @@ h1{font-size:1.4rem}h2{font-size:1.1rem;margin:0 0 .25rem}
 table{border-collapse:collapse;font-size:.9rem}td{padding:.15rem .75rem .15rem 0}
 code{font-family:ui-monospace,monospace}
 form{display:inline}button{margin:.5rem .25rem 0 0;padding:.3rem .8rem;border-radius:6px;border:1px solid #8886;background:none;color:inherit;cursor:pointer}
-details{margin-top:.5rem}.muted{opacity:.7;font-size:.9rem}
+details{margin-top:.5rem}.overview h3{font-size:1rem;margin:.75rem 0 .25rem}.overview ul{margin:0;padding-left:1.25rem}.muted{opacity:.7;font-size:.9rem}
 </style>`
 
 var portalPage = template.Must(template.New("portal").Parse(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ysocial staging</title>` + style + `</head><body>
 <h1>ysocial staging environments</h1>
 <p class="muted">Start one with the <a href="https://github.com/{{.Repo}}/actions/workflows/staging.yml">staging workflow</a> on your branch.</p>
+<details class="overview"><summary>How GitHub and Plane are linked</summary>
+<h3>GitHub</h3>
+<ul>
+<li>Running the <a href="https://github.com/{{.Repo}}/actions/workflows/staging.yml">staging workflow</a> on a branch builds it and registers one environment here. The main branch is refused.</li>
+<li>Only allow-listed GitHub users can start an environment.</li>
+<li>Run the workflow again to update an environment with new commits. Deleting the branch, for example after the pull request is merged, removes the environment.</li>
+<li>Each card links the build run and the pull request of its branch.</li>
+</ul>
+<h3>Plane</h3>
+<ul>
+<li>A work item is linked when its key, like <code>YSOCIAL-12</code>, is in the branch name or a pull request title.</li>
+<li><b>Testing</b> wakes the environment and extends its lifetime. <b>In progress</b> after testing, or <b>Ready to merge</b>, puts it to sleep.</li>
+<li><b>Done</b> or <b>cancelled</b> starts the removal, unless the environment is pinned or the work item has the <code>keep-staging</code> label.</li>
+<li>The broker keeps one comment on each linked work item with the current environment status.</li>
+</ul>
+<h3>Lifetime</h3>
+<ul>
+<li>Idle environments sleep and keep their data. Environments past their lifetime or marked for removal are deleted after a grace period shown on the card.</li>
+</ul>
+</details>
 {{range .Envs}}<section id="{{.Slug}}">
 <h2>{{.Slug}} <span class="status {{.Phase}}">{{.Status}}</span>{{if .Pinned}} <span class="status">pinned</span>{{end}}</h2>
 <div class="muted">{{.Branch}} at <code>{{printf "%.7s" .SHA}}</code> by {{.Owner}}{{if .PRURL}} · <a href="{{.PRURL}}">pull request</a>{{end}} · <a href="{{.RunURL}}">build</a>{{if .Expires}} · ends {{.Expires}}{{end}}{{if .DrainAt}} · removal {{.DrainAt}}{{end}}</div>
+<div class="muted">Plane: {{range .Work}}<code>{{.Key}}</code>{{if .State}} ({{.State}}){{end}} {{else}}no linked work item{{end}}</div>
 {{with .Ann "staging.ysocial.dev/message"}}<p>{{.}}</p>{{end}}
 <p>{{range $k, $v := .Hosts}}<a href="{{$v}}">{{$k}}</a> &nbsp; {{end}}{{if .APK}}<a href="/apk/{{.Slug}}">Android APK</a>{{end}}</p>
 {{if .Passwords}}<details><summary>Test accounts</summary><table>{{range .Passwords}}<tr><td>{{.Name}}</td><td><code>{{.Password}}</code></td></tr>{{end}}</table></details>{{end}}
