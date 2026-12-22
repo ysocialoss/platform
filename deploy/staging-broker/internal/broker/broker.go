@@ -36,7 +36,7 @@ type Verifier interface {
 }
 
 type Prober interface {
-	Ready(ctx context.Context, slug string) bool
+	Ready(ctx context.Context, e Env) bool
 }
 
 type Activity interface {

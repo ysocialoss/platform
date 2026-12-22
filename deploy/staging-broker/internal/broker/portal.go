@@ -44,7 +44,7 @@ type persona struct {
 func (p *Portal) view(ctx context.Context, e Env, secrets bool) envView {
 	v := envView{Env: e, Status: status(e), Hosts: map[string]string{}}
 	for _, part := range hostParts {
-		if part == "admin" && e.Input("admin") == "" {
+		if (part == "admin" || part == "web") && e.Input(part) == "" {
 			continue
 		}
 		v.Hosts[part] = "https://" + p.Hosts.Env(e.Slug(), part)

@@ -162,7 +162,7 @@ func (v fakeVerifier) Verify(_ context.Context, image, sha string) error {
 
 type fakeProber struct{ ready bool }
 
-func (p *fakeProber) Ready(context.Context, string) bool { return p.ready }
+func (p *fakeProber) Ready(context.Context, Env) bool { return p.ready }
 
 type harness struct {
 	t      *testing.T
@@ -264,6 +264,33 @@ func TestDispatchCreatesAnEnvironment(t *testing.T) {
 	}
 	if e.Time(annExpires).Sub(h.now) != 7*24*time.Hour {
 		t.Fatalf("expiry %v", e.Time(annExpires))
+	}
+}
+
+func TestEnvironmentWithoutWeb(t *testing.T) {
+	h := newHarness(t)
+	h.dispatch("dev", "feat/api-only", func(r map[string]any) {
+		services := r["services"].(map[string]any)
+		delete(services, "web")
+	})
+	h.intake()
+	e, ok := h.env("feat/api-only")
+	if !ok {
+		t.Fatal("no environment without web")
+	}
+	if e.Input("web") != "" || e.Input("api") == "" {
+		t.Fatalf("unexpected inputs %v", e.P.Spec.DefaultValues)
+	}
+}
+
+func TestEnvironmentWithoutApiIsRejected(t *testing.T) {
+	h := newHarness(t)
+	h.dispatch("dev", "feat/web-only", func(r map[string]any) {
+		delete(r["services"].(map[string]any), "api")
+	})
+	h.intake()
+	if len(h.store.providers) != 0 {
+		t.Fatal("created an environment without the api")
 	}
 }
 

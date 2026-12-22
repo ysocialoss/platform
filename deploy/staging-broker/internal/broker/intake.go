@@ -225,8 +225,8 @@ func (b *Broker) deploy(ctx context.Context, run github.Run, req request.Request
 		return err
 	}
 	if !exists {
-		if req.Services["api"].Image == "" || req.Services["web"].Image == "" {
-			return reject("a new environment needs the api and web images")
+		if req.Services["api"].Image == "" {
+			return reject("a new environment needs the api image")
 		}
 		if len(envs) >= b.Config.MaxTotal {
 			return reject("all %d environments are in use", b.Config.MaxTotal)

@@ -18,9 +18,12 @@ type HTTPProber struct {
 	Targets []string
 }
 
-func (p HTTPProber) Ready(ctx context.Context, slug string) bool {
+func (p HTTPProber) Ready(ctx context.Context, e Env) bool {
 	for _, target := range p.Targets {
-		url := strings.ReplaceAll(target, "{namespace}", Namespace(slug))
+		url := strings.ReplaceAll(target, "{namespace}", Namespace(e.Slug()))
+		if skipped(url, e) {
+			continue
+		}
 		ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 		if err != nil {
@@ -38,6 +41,15 @@ func (p HTTPProber) Ready(ctx context.Context, slug string) bool {
 		}
 	}
 	return true
+}
+
+func skipped(target string, e Env) bool {
+	u, err := url.Parse(target)
+	if err != nil {
+		return false
+	}
+	service := strings.TrimPrefix(strings.SplitN(u.Hostname(), ".", 2)[0], "ysocial-")
+	return (service == "web" || service == "admin") && e.Input(service) == ""
 }
 
 type TraefikMetrics struct {
