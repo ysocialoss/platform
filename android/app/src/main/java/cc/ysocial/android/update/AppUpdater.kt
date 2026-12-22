@@ -53,14 +53,15 @@ class AppUpdater(
         private set
 
     private var dismissedCode by mutableStateOf<Int?>(null)
+    private var hidden by mutableStateOf(false)
 
     val required get() = available?.requiredFor(installedVersionCode) == true
 
-    val shown get() = available?.takeIf { required || busy || it.versionCode != dismissedCode }
+    val shown get() = available?.takeIf { required || (!hidden && it.versionCode != dismissedCode) }
 
     fun dismiss() {
-        if (required || busy) return
-        dismissedCode = available?.versionCode
+        if (required) return
+        if (busy) hidden = true else dismissedCode = available?.versionCode
     }
 
     private var checking: Job? = null
@@ -90,6 +91,7 @@ class AppUpdater(
         if (installing?.isActive == true) return
         installing = scope.launch {
             val apk = apkFile(update).takeIf { it.exists() } ?: download(update) ?: return@launch
+            hidden = false
             if (!canInstall()) {
                 step = UpdateStep.NeedsPermission
                 return@launch

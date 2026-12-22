@@ -107,7 +107,9 @@
     <string name="update_available_title">Update available</string>
     <string name="update_available_body">Version %1$s is out.</string>
     <string name="update_later">Later</string>
-    <string name="update_required_download">Update now</string>
+    <string name="update_now">Update</string>
+    <string name="update_hide">Hide</string>
+    <string name="update_size">The download is %1$s.</string>
     <string name="update_downloading">Downloading…</string>
     <string name="update_downloading_percent">Downloading… %1$d%%</string>
     <string name="update_installing">Installing… Confirm the update when Android asks.</string>
@@ -117,7 +119,7 @@
     <string name="update_failed_checksum">The download was damaged. Try again.</string>
     <string name="update_failed_install">Android couldn\'t install the update.</string>
     <string name="update_cancelled">The update was cancelled.</string>
-    <string name="update_in_browser">Download in the browser instead</string>
+    <string name="update_in_browser">Use browser</string>
     <string name="handle">Handle</string>
     <string name="handle_rules">3 to 32 characters: a–z, 0–9 and _</string>
     <string name="display_name">Display name (optional)</string>
