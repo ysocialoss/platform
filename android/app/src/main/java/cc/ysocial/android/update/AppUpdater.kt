@@ -52,6 +52,7 @@ class AppUpdater(
     private val manifest = UpdateManifest(manifestUrl)
     private val dir get() = File(app.cacheDir, "updates")
     private val prefs by lazy { app.getSharedPreferences("updates", Context.MODE_PRIVATE) }
+    private val notification by lazy { UpdateNotification(app) }
     private val connectivity get() = app.getSystemService(ConnectivityManager::class.java)
 
     var available by mutableStateOf<AvailableUpdate?>(null)
@@ -83,6 +84,7 @@ class AppUpdater(
 
     fun onResume() {
         if (!enabled) return
+        if (step !is UpdateStep.Downloading) notification.clear()
         if (step == UpdateStep.NeedsPermission && canInstall()) install()
         if (checking?.isActive == true) return
         checking = scope.launch {
@@ -141,9 +143,11 @@ class AppUpdater(
             }
             available = update
             step = UpdateStep.Downloading(null)
+            notification.progress(update, null)
             val failure = fetch(update, network)
+            if (failure != null) notification.clear()
             when {
-                failure == null -> onDownloaded(asked)
+                failure == null -> onDownloaded(update, asked)
                 asked -> step = UpdateStep.Failed(failure)
                 else -> {
                     step = UpdateStep.Ready
@@ -156,19 +160,24 @@ class AppUpdater(
 
     internal fun pauseDownload(asked: Boolean) {
         downloading?.cancel()
+        notification.clear()
         step = if (asked) UpdateStep.Downloading(null) else UpdateStep.Ready
     }
 
     private suspend fun fetch(update: AvailableUpdate, network: Network?): UpdateFailure? = try {
         val apk = apkFile(update)
-        if (!apk.exists()) UpdateDownload(update, apk).run(network) { step = UpdateStep.Downloading(it) }
+        if (!apk.exists()) UpdateDownload(update, apk).run(network) {
+            step = UpdateStep.Downloading(it)
+            notification.progress(update, it)
+        }
         null
     } catch (cause: IOException) {
         currentCoroutineContext().ensureActive()
         if (cause is ChecksumMismatch) UpdateFailure.Checksum else UpdateFailure.Network
     }
 
-    private fun onDownloaded(asked: Boolean) {
+    private fun onDownloaded(update: AvailableUpdate, asked: Boolean) {
+        if (onScreen) notification.clear() else notification.ready(update)
         step = UpdateStep.Downloaded
         if (asked && shown != null && onScreen) install() else asking = true
     }

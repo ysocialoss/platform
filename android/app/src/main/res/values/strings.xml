@@ -120,6 +120,10 @@
     <string name="update_failed_checksum">The download was damaged. Try again.</string>
     <string name="update_failed_install">Android couldn\'t install the update.</string>
     <string name="update_cancelled">The update was cancelled.</string>
+    <string name="update_channel">App updates</string>
+    <string name="update_notification_downloading">Downloading ysocial %1$s</string>
+    <string name="update_notification_progress">%1$d%% of %2$s</string>
+    <string name="update_notification_ready">Version %1$s is downloaded. Tap to install it.</string>
     <string name="update_in_browser">Use browser</string>
     <string name="handle">Handle</string>
     <string name="handle_rules">3 to 32 characters: a–z, 0–9 and _</string>
