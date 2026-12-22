@@ -126,7 +126,8 @@ jobs:
             --arg url "https://github.com/${GITHUB_REPOSITORY}/releases/download/$TAG/$apk" \
             --arg sha256 "$(sha256sum "$RUNNER_TEMP/dist/$apk" | cut -d' ' -f1)" \
             --argjson size "$(stat -c %s "$RUNNER_TEMP/dist/$apk")" \
-            '{versionCode: $code, versionName: $name, url: $url, sha256: $sha256, size: $size}' \
+            --rawfile notes "changelog/$NAME.md" \
+            '{versionCode: $code, versionName: $name, url: $url, sha256: $sha256, size: $size, notes: $notes}' \
             > "$RUNNER_TEMP/dist/latest.json"
           cat "$RUNNER_TEMP/dist/latest.json"
 

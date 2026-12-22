@@ -64,7 +64,7 @@ private fun UpdateDialog(updater: AppUpdater, update: AvailableUpdate, step: Upd
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(stringResource(if (required) R.string.update_required_body else R.string.update_available_body, update.versionName))
-                update.notes?.let { Text(it) }
+                update.notes?.let { UpdateChangelog(it) }
                 UpdateProgress(update, step)
             }
         },
