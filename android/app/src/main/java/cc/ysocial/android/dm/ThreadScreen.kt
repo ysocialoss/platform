@@ -796,7 +796,7 @@ private fun MessageRow(
         tween(if (pointedOut) 150 else 700),
         label = "pointed out",
     )
-    val settle = remember { Animatable(0f) }
+    val settle = remember(onEdit == null) { Animatable(0f).apply { if (onEdit == null) updateBounds(lowerBound = 0f) } }
     val maxPx = with(density) { 44.dp.toPx() }
     var pulled by remember { mutableFloatStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
