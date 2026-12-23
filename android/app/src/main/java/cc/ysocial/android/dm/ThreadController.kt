@@ -4,6 +4,7 @@ package cc.ysocial.android.dm
 
 import android.util.LruCache
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -85,6 +86,10 @@ class ThreadController(
     var loadingOlder by mutableStateOf(false)
         private set
     var outgoing by mutableStateOf<List<OutgoingMessage>>(emptyList())
+        private set
+
+    /** How many messages were sent since the chat was opened. */
+    var sent by mutableIntStateOf(0)
         private set
     var busy by mutableStateOf(false)
         private set
@@ -323,6 +328,7 @@ class ThreadController(
     private fun start(message: OutgoingMessage) {
         firstUnread = null
         outgoing = outgoing + message
+        sent++
         transmit(message)
     }
 

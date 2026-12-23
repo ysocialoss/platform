@@ -35,6 +35,7 @@ import cc.ysocial.android.ui.components.Bone
 import cc.ysocial.android.ui.components.Skeleton
 import cc.ysocial.shared.dm.Receipt
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.FlowRow
@@ -494,25 +495,33 @@ private fun MessageList(
     val listState = rememberLazyListState()
     // Newest at the bottom: the list is reversed, so index 0 is the newest.
     val items = thread.messages.asReversed()
-    val newestId = thread.messages.lastOrNull()?.id
-    val pendingCount = thread.outgoing.size
     val byId = remember(thread.messages) { thread.messages.associateBy { it.id } }
     val seen = remember(thread.messages, readReceipts) {
         if (!readReceipts) emptyMap() else seenMarkers(thread.messages, thread.selfId)
     }
     val canWrite = context.inviteStatus == InviteStatus.Accepted || context.isGroup
-    LaunchedEffect(newestId, pendingCount) {
-        if (listState.firstVisibleItemIndex <= 2) listState.animateScrollToItem(0)
+    val density = LocalDensity.current
+    val following = rememberSaveable { mutableStateOf(true) }
+    val follow = remember(listState) { BottomFollow(listState, following, with(density) { 24.dp.toPx() }) }
+    val newestId = thread.outgoing.lastOrNull()?.id ?: thread.messages.lastOrNull()?.id
+    var seenSent by remember(thread) { mutableIntStateOf(thread.sent) }
+    DisposableEffect(newestId, typing.isEmpty(), thread.sent) {
+        follow.onNewest(own = thread.sent != seenSent)
+        seenSent = thread.sent
+        onDispose {}
     }
+    LaunchedEffect(newestId, typing.isEmpty(), thread.sent) { follow.catchUp() }
     val mentions = remember(context) {
         (context.members.map { it.toUser() } + context.former).map { PostMention(it.id, it.handle, it.handle) }
     }
+    val confirmedIds = items.mapTo(HashSet()) { it.id }
+    val outgoing = thread.outgoing.asReversed().filter { it.id !in confirmedIds }
     // Lazy items before the newest message.
-    val before = thread.outgoing.size + if (typing.isNotEmpty()) 1 else 0
+    val before = outgoing.size + if (typing.isNotEmpty()) 1 else 0
     // The list is reversed: a negative offset moves the item up from the bottom edge.
     suspend fun show(id: String, up: Float) {
         val index = items.indexOfFirst { it.id == id }
-        if (index >= 0) listState.scrollToItem(before + index, -(listState.layoutInfo.viewportSize.height * up).toInt())
+        if (index >= 0) follow.show(before + index, -(listState.layoutInfo.viewportSize.height * up).toInt())
     }
     LaunchedEffect(thread.firstUnread) { thread.firstUnread?.let { show(it, 0.6f) } }
     var pointedOut by remember { mutableStateOf<String?>(null) }
@@ -530,11 +539,11 @@ private fun MessageList(
             .collect { thread.loadOlder() }
     }
     val arrivals = remember(thread) { HashMap<String, Arrival>() }
-    val lift = with(LocalDensity.current) { 28.dp.toPx() }
+    val lift = with(density) { 28.dp.toPx() }
     LazyColumn(
         state = listState,
         reverseLayout = true,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().nestedScroll(follow),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
     ) {
         if (typing.isNotEmpty()) {
@@ -553,8 +562,6 @@ private fun MessageList(
                 }
             }
         }
-        val confirmedIds = items.mapTo(HashSet()) { it.id }
-        val outgoing = thread.outgoing.asReversed().filter { it.id !in confirmedIds }
         val newest = items.firstOrNull()
         val outgoingHeader = newest == null || newest.system != null || newest.senderId != thread.selfId ||
             System.currentTimeMillis() - newest.createdAtMillis > RUN_GAP_MS
