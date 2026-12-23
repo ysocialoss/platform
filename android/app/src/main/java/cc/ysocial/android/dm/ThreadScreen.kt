@@ -1,5 +1,10 @@
 package cc.ysocial.android.dm
 
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.core.VisibilityThreshold
@@ -516,6 +521,8 @@ private fun MessageList(
     }
     val confirmedIds = items.mapTo(HashSet()) { it.id }
     val outgoing = thread.outgoing.asReversed().filter { it.id !in confirmedIds }
+    fun messageAt(index: Int): DmMessage? =
+        if (index < outgoing.size) outgoing[index].asMessage(thread.selfId) else items.getOrNull(index - outgoing.size)
     // Lazy items before the newest message.
     val before = outgoing.size + if (typing.isNotEmpty()) 1 else 0
     // The list is reversed: a negative offset moves the item up from the bottom edge.
@@ -562,40 +569,26 @@ private fun MessageList(
                 }
             }
         }
-        val newest = items.firstOrNull()
-        val outgoingHeader = newest == null || newest.system != null || newest.senderId != thread.selfId ||
-            System.currentTimeMillis() - newest.createdAtMillis > RUN_GAP_MS
         items(
             count = outgoing.size + items.size,
             key = { index -> outgoing.getOrNull(index)?.id ?: items[index - outgoing.size].id },
             contentType = { index -> if (index < outgoing.size || items[index - outgoing.size].system == null) "message" else "event" },
         ) { index ->
             val pending = outgoing.getOrNull(index)
-            val message = if (pending == null) items[index - outgoing.size] else null
-            val arrival = if (pending != null) arrivals.getOrPut(pending.id) { Arrival() } else arrivals[message?.id]
+            val message = messageAt(index) ?: return@items
+            val older = messageAt(index + 1)
+            val arrival = if (pending != null) arrivals.getOrPut(pending.id) { Arrival() } else arrivals[message.id]
             if (arrival != null) {
                 val strength = if (pending != null && pending.failed == null) PENDING_STRENGTH else 1f
                 LaunchedEffect(arrival) { arrival.enter.animateTo(1f, ArrivalSpring) }
                 LaunchedEffect(arrival, strength) { arrival.strength.animateTo(strength, ItemFade) }
             }
             Column(Modifier.animateItem(ItemFade, ItemPlacement, ItemFadeOut).arrival(arrival, lift)) {
-                if (pending != null) {
-                    OutgoingRow(
-                        message = pending,
-                        thread = thread,
-                        context = context,
-                        header = outgoingHeader && index == outgoing.lastIndex || pending.preview.replyTo != null,
-                        quoted = pending.preview.replyTo?.let { byId[it] },
-                        mentions = mentions,
-                        arrival = arrival,
-                    )
-                }
-                if (message == null) return@Column
-                val older = items.getOrNull(index - outgoing.size + 1)
                 if (older == null || !sameDay(older.createdAtMillis, message.createdAtMillis)) DayDivider(message.createdAtMillis)
                 if (message.id == thread.firstUnread) UnreadSeparator()
                 MessageRow(
                     message = message,
+                    pending = pending,
                     context = context,
                     own = message.senderId == thread.selfId,
                     header = startsGroup(older, message),
@@ -613,7 +606,7 @@ private fun MessageList(
                         thread.stopEditing()
                         thread.replyingTo = message
                     },
-                    onEdit = if (message.senderId == thread.selfId && message.payload?.voice == null) ({ thread.startEditing(message) }) else null,
+                    onEdit = if (pending == null && message.senderId == thread.selfId && message.payload?.voice == null) ({ thread.startEditing(message) }) else null,
                     onHeart = {
                         if (message.reactions.none { it.userId == thread.selfId && it.emoji == HEART }) thread.react(message, HEART)
                     },
@@ -638,53 +631,6 @@ private fun MessageList(
     }
 }
 
-@Composable
-private fun OutgoingRow(message: OutgoingMessage, thread: ThreadController, context: ConversationContext, header: Boolean, quoted: DmMessage?, mentions: List<PostMention>, arrival: Arrival?) {
-    val preview = message.preview
-    val failed = message.failed
-    MessageFrame(
-        header = header,
-        avatar = { UserAvatar(context.self.avatarUrl, Modifier.size(AvatarSize), userId = context.self.id, name = context.self.displayName) },
-        name = context.self.displayName,
-        paint = context.self.paint,
-        star = context.self.eveStar,
-        time = messageClock(System.currentTimeMillis()),
-    ) {
-        if (preview.replyTo != null) {
-            ReplyLine(name = quoted?.let { context.nameOf(it.senderId) }, summary = quoted?.payload?.summary(), onClick = {})
-        }
-        Column(Modifier.strength(arrival), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            val label = when {
-                preview.file != null -> (if (preview.file!!.isImage) stringResource(R.string.dm_photo) else preview.file!!.name)
-                preview.voice != null -> stringResource(R.string.dm_voice_message)
-                preview.gif != null -> "GIF"
-                preview.poll != null -> stringResource(R.string.dm_poll_label, preview.poll!!.title)
-                else -> null
-            }
-            label?.let { Text(it, style = BodyStyle, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            if (preview.text.isNotBlank()) {
-                if (!isOnlyCard(preview.text)) MessageTextView(message.id, preview.text, mentions, BodyStyle, MaterialTheme.colorScheme.onSurface)
-                MessageEmbedCards(preview.text, thread)
-            }
-            message.progress?.let {
-                LinearProgressIndicator(progress = { it }, modifier = Modifier.widthIn(max = 160.dp).padding(vertical = 4.dp))
-            }
-        }
-        if (failed != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.message_failed, failed),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                TextButton(onClick = { thread.retry(message) }) { Text(stringResource(R.string.retry)) }
-                TextButton(onClick = { thread.discard(message) }) { Text(stringResource(R.string.discard)) }
-            }
-        }
-    }
-}
-
 private val BodyStyle = TextStyle(fontSize = 14.sp, lineHeight = 22.sp)
 private val ItemFade = tween<Float>(220)
 private val ArrivalSpring = spring<Float>(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
@@ -698,6 +644,16 @@ private class Arrival {
 
 private fun Modifier.strength(arrival: Arrival?): Modifier =
     if (arrival == null) this else graphicsLayer { alpha = arrival.strength.value }
+
+private fun Modifier.uploading(progress: Float?, track: Color, bar: Color): Modifier =
+    if (progress == null) this else semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f) }.drawWithContent {
+        drawContent()
+        val start = 8.dp.toPx()
+        val width = minOf(size.width - 2 * start, 160.dp.toPx())
+        val y = size.height - start
+        drawLine(track, Offset(start, y), Offset(start + width, y), 3.dp.toPx(), StrokeCap.Round)
+        drawLine(bar, Offset(start, y), Offset(start + width * progress, y), 3.dp.toPx(), StrokeCap.Round)
+    }
 
 private fun Modifier.arrival(arrival: Arrival?, lift: Float): Modifier =
     if (arrival == null) this else graphicsLayer {
@@ -757,6 +713,7 @@ private fun MessageFrame(
 @Composable
 private fun MessageRow(
     message: DmMessage,
+    pending: OutgoingMessage?,
     context: ConversationContext,
     own: Boolean,
     header: Boolean,
@@ -864,7 +821,7 @@ private fun MessageRow(
                 .background(glow)
                 .drawBehind { if (mentionsMe) drawRect(MentionBar, size = Size(2.dp.toPx(), size.height)) }
                 .then(
-                    if (payload != null && canWrite) {
+                    if (payload != null && canWrite && pending == null) {
                         Modifier
                             .draggable(
                                 state = swipe,
@@ -899,7 +856,7 @@ private fun MessageRow(
                         Modifier
                     },
                 )
-                .then(if (payload != null) Modifier.holdAnywhere(stringResource(R.string.dm_message_actions), onActions) else Modifier),
+                .then(if (payload != null && pending == null) Modifier.holdAnywhere(stringResource(R.string.dm_message_actions), onActions) else Modifier),
         ) {
             if (payload == null) {
                 Text(stringResource(R.string.message_unreadable), style = BodyStyle, fontStyle = FontStyle.Italic, color = colors.onSurfaceVariant)
@@ -911,11 +868,11 @@ private fun MessageRow(
                         onClick = { media.thread.jump(payload.replyTo!!) },
                     )
                 }
-                Column(Modifier.strength(arrival), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.strength(arrival).uploading(pending?.progress, colors.outlineVariant, colors.primary), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (payload.text.isNotBlank() && !isOnlyCard(payload.text)) {
                         MessageTextView(message.id, payload.text, mentions, BodyStyle, colors.onSurface)
                     }
-                    MessageAttachments(message, payload, false, media, selfId)
+                    MessageAttachments(message, payload, false, media, selfId, pending != null)
                     if (payload.text.isNotBlank()) MessageEmbedCards(payload.text, media.thread)
                     if (message.edited) {
                         Text(stringResource(R.string.dm_edited_mark), fontSize = 10.5.sp, color = colors.onSurfaceVariant)
@@ -926,7 +883,22 @@ private fun MessageRow(
                 Reactions(message, selfId, canWrite, onReact = { media.thread.react(message, it) }, onMore = onActions)
             }
             if (seen.isNotEmpty()) SeenBy(seen, context)
+            if (pending?.failed != null) FailedLine(pending, pending.failed, media.thread)
         }
+    }
+}
+
+@Composable
+private fun FailedLine(message: OutgoingMessage, reason: String, thread: ThreadController) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.message_failed, reason),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        TextButton(onClick = { thread.retry(message) }) { Text(stringResource(R.string.retry)) }
+        TextButton(onClick = { thread.discard(message) }) { Text(stringResource(R.string.discard)) }
     }
 }
 

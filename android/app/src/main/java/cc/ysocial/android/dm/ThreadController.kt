@@ -2,6 +2,7 @@
 
 package cc.ysocial.android.dm
 
+import java.time.Instant
 import android.util.LruCache
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -56,7 +57,11 @@ data class OutgoingMessage(
     internal val payload: DmPayload? = null,
     internal val file: PreparedFile? = null,
     internal val voice: PreparedVoice? = null,
-)
+    val createdAt: String = Instant.now().toString(),
+) {
+    fun asMessage(senderId: String) =
+        DmMessage(id, senderId, "", createdAt, null, emptyList(), emptyList(), emptyList(), null, payload ?: preview)
+}
 
 /**
  * One open conversation: its verified context, decrypted messages (oldest first), sending every
@@ -306,17 +311,19 @@ class ThreadController(
 
     /** [caption] is sent as the file's message text. */
     fun sendFile(file: PreparedFile, caption: String = "") {
+        val id = Uuid.random().toString()
         val preview = DmPayload(
             caption.trim(),
             replyTo = takeReply(),
-            file = MessageFile("", "", "", file.mime, DmPayload.cleanFileName(file.name), file.bytes.size.toLong(), file.width, file.height),
+            file = MessageFile(id, "", "", file.mime, DmPayload.cleanFileName(file.name), file.bytes.size.toLong(), file.width, file.height),
         )
-        start(OutgoingMessage(Uuid.random().toString(), preview, progress = 0f, file = file))
+        start(OutgoingMessage(id, preview, progress = 0f, file = file))
     }
 
     fun sendVoice(voice: PreparedVoice) {
-        val preview = DmPayload("", replyTo = takeReply(), voice = MessageVoice("", "", "", voice.mime, voice.seconds, voice.wave))
-        start(OutgoingMessage(Uuid.random().toString(), preview, progress = 0f, voice = voice))
+        val id = Uuid.random().toString()
+        val preview = DmPayload("", replyTo = takeReply(), voice = MessageVoice(id, "", "", voice.mime, voice.seconds, voice.wave))
+        start(OutgoingMessage(id, preview, progress = 0f, voice = voice))
     }
 
     private fun takeReply(): String? = replyingTo?.id.also { replyingTo = null }
@@ -479,10 +486,11 @@ class ThreadController(
 
     suspend fun open(voice: MessageVoice): ByteArray = cached(voice.id) { session.downloadVoice(conversationId, voice) }
 
-    fun cachedFile(id: String): ByteArray? = files.get(id)
+    fun cachedFile(id: String): ByteArray? =
+        files.get(id) ?: outgoing.firstOrNull { it.id == id }?.let { it.file?.bytes ?: it.voice?.bytes }
 
     private suspend fun cached(id: String, load: suspend () -> ByteArray): ByteArray {
-        files.get(id)?.let { return it }
+        cachedFile(id)?.let { return it }
         val job = downloads.getOrPut(id) {
             // Never let this async fail. [scope] is a composition scope, and a failed async cancels
             // it (even if await() catches) and with it Compose's Recomposer. The UI then froze
