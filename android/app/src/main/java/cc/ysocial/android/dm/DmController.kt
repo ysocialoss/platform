@@ -403,6 +403,7 @@ class DmController(
         val device = ready?.device ?: return
         listJob?.cancel()
         listJob = scope.launch {
+            if (conversationsLoaded) delay(LIST_DEBOUNCE_MS)
             try {
                 conversations = session.conversations(device)
                 listError = null
@@ -601,6 +602,7 @@ class DmController(
     private companion object {
         const val TYPING_VISIBLE_MS = 5_000L
         const val UNREAD_DEBOUNCE_MS = 120L
+        const val LIST_DEBOUNCE_MS = 150L
         const val SOUND_MAX_AGE_MS = 60_000L
 
         // Messages came in or were read, or the viewer changed which notifications they get.

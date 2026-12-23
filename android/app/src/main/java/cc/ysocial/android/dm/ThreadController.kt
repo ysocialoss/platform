@@ -2,8 +2,11 @@
 
 package cc.ysocial.android.dm
 
+import kotlinx.coroutines.delay
+import java.time.Instant
 import android.util.LruCache
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -55,7 +58,11 @@ data class OutgoingMessage(
     internal val payload: DmPayload? = null,
     internal val file: PreparedFile? = null,
     internal val voice: PreparedVoice? = null,
-)
+    val createdAt: String = Instant.now().toString(),
+) {
+    fun asMessage(senderId: String) =
+        DmMessage(id, senderId, "", createdAt, null, emptyList(), emptyList(), emptyList(), null, payload ?: preview)
+}
 
 /**
  * One open conversation: its verified context, decrypted messages (oldest first), sending every
@@ -86,6 +93,10 @@ class ThreadController(
         private set
     var outgoing by mutableStateOf<List<OutgoingMessage>>(emptyList())
         private set
+
+    /** How many messages were sent since the chat was opened. */
+    var sent by mutableIntStateOf(0)
+        private set
     var busy by mutableStateOf(false)
         private set
     var actionError by mutableStateOf<String?>(null)
@@ -114,9 +125,11 @@ class ThreadController(
         private set
 
     private val newer = Mutex()
+    private val changed = HashSet<String?>()
     private val older = Mutex()
     private var loadJob: Job? = null
     private val previewJobs = HashSet<String>()
+    private var lastSend: Job? = null
 
     private val downloads = HashMap<String, Deferred<Result<ByteArray>>>()
 
@@ -237,15 +250,22 @@ class ThreadController(
 
     /**
      * Something changed: load the context again (members, invites, devices), what's new, and
-     * [messageId] (an edit, reaction or vote) or the newest page (receipts).
+     * [messageId] (an edit, reaction or vote) or the newest page (receipts). Changes that come
+     * together, like a sent message and its live event, load once.
      */
     fun onChanged(messageId: String? = null) {
         if (context == null) {
             if (!loading) load()
             return
         }
+        val waiting = changed.isNotEmpty()
+        changed += messageId
+        if (waiting) return
         scope.launch {
+            delay(CHANGE_WINDOW_MS)
             newer.withLock {
+                val ids = changed.toSet()
+                changed.clear()
                 try {
                     val context = session.context(conversationId, device)
                     this@ThreadController.context = context
@@ -257,21 +277,24 @@ class ThreadController(
                         fresh += session.decrypt(context, device, page.messages)
                     }
                     // Receipts, reactions, votes and edits on loaded messages may have changed too.
-                    val refreshed = when {
-                        after == null -> emptyList()
-                        messageId != null && messages.any { it.id == messageId } ->
-                            listOfNotNull(runCatching { session.reload(context, device, messageId) }.getOrNull())
-                        else -> session.decrypt(context, device, session.api.messages(conversationId, device).messages)
+                    val single = ids.filterNotNull().filter { id -> messages.any { it.id == id } }
+                    val newest = if (after != null && single.size < ids.size) {
+                        session.decrypt(context, device, session.api.messages(conversationId, device).messages)
+                    } else {
+                        emptyList()
                     }
-                    val byId = refreshed.associateBy { it.id }
+                    val byId = newest.associateBy { it.id }.toMutableMap()
+                    single.filter { it !in byId }.forEach { id ->
+                        runCatching { session.reload(context, device, id) }.getOrNull()?.let { byId[id] = it }
+                    }
                     val known = messages.mapTo(HashSet()) { it.id }
                     // A deleted message is missing from the newest page; drop it if it was there.
-                    val newestPage = if (messageId == null && refreshed.isNotEmpty()) refreshed.first().sequence.toLong() else null
+                    val newestPage = if (null in ids && newest.isNotEmpty()) newest.first().sequence.toLong() else null
                     messages = messages
                         .filter { old -> newestPage == null || old.sequence.toLong() < newestPage || old.id in byId }
-                        .map { byId[it.id] ?: it } + fresh.filter { it.id !in known }
+                        .map { old -> byId[old.id]?.takeIf { it != old } ?: old } + fresh.filter { it.id !in known }
                     outgoing = outgoing.filter { pending -> messages.none { it.id == pending.id } }
-                    if (fresh.isNotEmpty()) markRead()
+                    if (fresh.any { it.senderId != selfId }) markRead()
                 } catch (cancel: CancellationException) {
                     throw cancel
                 } catch (_: Exception) {
@@ -300,17 +323,19 @@ class ThreadController(
 
     /** [caption] is sent as the file's message text. */
     fun sendFile(file: PreparedFile, caption: String = "") {
+        val id = Uuid.random().toString()
         val preview = DmPayload(
             caption.trim(),
             replyTo = takeReply(),
-            file = MessageFile("", "", "", file.mime, DmPayload.cleanFileName(file.name), file.bytes.size.toLong(), file.width, file.height),
+            file = MessageFile(id, "", "", file.mime, DmPayload.cleanFileName(file.name), file.bytes.size.toLong(), file.width, file.height),
         )
-        start(OutgoingMessage(Uuid.random().toString(), preview, progress = 0f, file = file))
+        start(OutgoingMessage(id, preview, progress = 0f, file = file))
     }
 
     fun sendVoice(voice: PreparedVoice) {
-        val preview = DmPayload("", replyTo = takeReply(), voice = MessageVoice("", "", "", voice.mime, voice.seconds, voice.wave))
-        start(OutgoingMessage(Uuid.random().toString(), preview, progress = 0f, voice = voice))
+        val id = Uuid.random().toString()
+        val preview = DmPayload("", replyTo = takeReply(), voice = MessageVoice(id, "", "", voice.mime, voice.seconds, voice.wave))
+        start(OutgoingMessage(id, preview, progress = 0f, voice = voice))
     }
 
     private fun takeReply(): String? = replyingTo?.id.also { replyingTo = null }
@@ -323,6 +348,7 @@ class ThreadController(
     private fun start(message: OutgoingMessage) {
         firstUnread = null
         outgoing = outgoing + message
+        sent++
         transmit(message)
     }
 
@@ -341,9 +367,11 @@ class ThreadController(
     }
 
     private fun transmit(message: OutgoingMessage) {
-        scope.launch {
+        val previous = lastSend
+        lastSend = scope.launch {
             try {
                 val payload = message.payload ?: upload(message)
+                previous?.join()
                 context = session.send(conversationId, device, payload, message.id)
                 onSent()
                 onChanged()
@@ -470,10 +498,11 @@ class ThreadController(
 
     suspend fun open(voice: MessageVoice): ByteArray = cached(voice.id) { session.downloadVoice(conversationId, voice) }
 
-    fun cachedFile(id: String): ByteArray? = files.get(id)
+    fun cachedFile(id: String): ByteArray? =
+        files.get(id) ?: outgoing.firstOrNull { it.id == id }?.let { it.file?.bytes ?: it.voice?.bytes }
 
     private suspend fun cached(id: String, load: suspend () -> ByteArray): ByteArray {
-        files.get(id)?.let { return it }
+        cachedFile(id)?.let { return it }
         val job = downloads.getOrPut(id) {
             // Never let this async fail. [scope] is a composition scope, and a failed async cancels
             // it (even if await() catches) and with it Compose's Recomposer. The UI then froze
@@ -583,6 +612,7 @@ class ThreadController(
         /** Pages to load at most to find the oldest unread message, or one to jump to. */
         private const val UNREAD_PAGES = 5
         private const val JUMP_PAGES = 40
+        private const val CHANGE_WINDOW_MS = 100L
         const val BYTE_LIMIT = DmCrypto.MESSAGE_BYTE_LIMIT
         const val FILE_LIMIT = DmPayload.FILE_SIZE - 16
     }

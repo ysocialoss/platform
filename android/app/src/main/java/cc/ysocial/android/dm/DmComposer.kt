@@ -1,7 +1,14 @@
 package cc.ysocial.android.dm
 
+import androidx.compose.foundation.content.contentReceiver
+import androidx.compose.foundation.content.consume
+import androidx.compose.foundation.content.ReceiveContentListener
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.fadeOut
@@ -104,7 +111,6 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
@@ -137,6 +143,7 @@ private const val BARS = 40
 
 private class PlusOption(val label: String, @DrawableRes val icon: Int, val onPick: () -> Unit)
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun Composer(thread: ThreadController, context: ConversationContext, dm: DmController, onTyping: () -> Unit) {
     val appContext = LocalContext.current
@@ -144,15 +151,11 @@ internal fun Composer(thread: ThreadController, context: ConversationContext, dm
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
     val draft = remember(context.id) { dm.draft(context.id) }
-    var field by rememberSaveable(context.id, stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(TextFieldValue(draft.text, TextRange(draft.text.length)))
-    }
-    val text = field.text
+    val field = rememberSaveable(context.id, saver = TextFieldState.Saver) { TextFieldState(draft.text) }
+    val text = field.text.toString()
     val attached = draft.files
     var cropping by remember { mutableStateOf<Int?>(null) }
-    fun write(value: String) {
-        field = TextFieldValue(value, TextRange(value.length))
-    }
+    fun write(value: String) = field.setTextAndPlaceCursorAtEnd(value)
     var lastTyping by remember { mutableLongStateOf(0L) }
     var menu by remember { mutableStateOf(false) }
     var gifs by remember { mutableStateOf(false) }
@@ -164,6 +167,17 @@ internal fun Composer(thread: ThreadController, context: ConversationContext, dm
     var pickError by remember { mutableStateOf<String?>(null) }
     val editing = thread.editing
     val replying = thread.replyingTo
+    val onInput by rememberUpdatedState { value: String ->
+        if (editing == null) {
+            draft.text = value
+            val now = System.currentTimeMillis()
+            if (value.isNotBlank() && now - lastTyping > 2_500) {
+                lastTyping = now
+                onTyping()
+            }
+        }
+    }
+    val input = remember { InputTransformation { onInput(asCharSequence().toString()) } }
 
     LaunchedEffect(editing?.id) {
         if (editing != null) write(editing.payload?.text.orEmpty()) else if (text != draft.text) write(draft.text)
@@ -196,6 +210,12 @@ internal fun Composer(thread: ThreadController, context: ConversationContext, dm
                 pickError = failure.message ?: appContext.getString(R.string.dm_file_unreadable)
             }
         }
+    }
+    val paste = ReceiveContentListener { content ->
+        val images = mutableListOf<Uri>()
+        val rest = content.consume { item -> item.uri?.takeIf { editing == null && DmMedia.isPhoto(appContext, it) }?.let(images::add) == true }
+        pick(images)
+        rest
     }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { pick(it) }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_FILES)) { pick(it) }
@@ -260,7 +280,10 @@ internal fun Composer(thread: ThreadController, context: ConversationContext, dm
             Box(Modifier.padding(horizontal = 8.dp)) {
                 MentionSuggestions(people, onPick = { person ->
                     val done = mention.complete(text, person.handle)
-                    field = TextFieldValue(done.text, TextRange(done.caret))
+                    field.edit {
+                        replace(0, length, done.text)
+                        selection = TextRange(done.caret)
+                    }
                     if (editing == null) draft.text = done.text
                 })
             }
@@ -269,27 +292,28 @@ internal fun Composer(thread: ThreadController, context: ConversationContext, dm
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = 6.dp)
-                .animateContentSize(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow))
                 .clip(BoxShape)
                 .background(colors.surfaceContainerHigh),
         ) {
-            when {
-                editing != null -> ComposerContext(
-                    title = buildAnnotatedString { append(stringResource(R.string.dm_editing)) },
-                    summary = editing.payload?.summary().orEmpty(),
-                    onClose = thread::stopEditing,
-                )
-                replying != null -> {
-                    val name = context.nameOf(replying.senderId) ?: stringResource(R.string.someone)
-                    ComposerContext(
-                        title = buildAnnotatedString {
-                            append(stringResource(R.string.dm_replying_to))
-                            append(" ")
-                            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = colors.onSurface)) { append(name) }
-                        },
-                        summary = replying.payload?.summary().orEmpty(),
-                        onClose = { thread.replyingTo = null },
+            Column(Modifier.animateContentSize(tween(140))) {
+                when {
+                    editing != null -> ComposerContext(
+                        title = buildAnnotatedString { append(stringResource(R.string.dm_editing)) },
+                        summary = editing.payload?.summary().orEmpty(),
+                        onClose = thread::stopEditing,
                     )
+                    replying != null -> {
+                        val name = context.nameOf(replying.senderId) ?: stringResource(R.string.someone)
+                        ComposerContext(
+                            title = buildAnnotatedString {
+                                append(stringResource(R.string.dm_replying_to))
+                                append(" ")
+                                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = colors.onSurface)) { append(name) }
+                            },
+                            summary = replying.payload?.summary().orEmpty(),
+                            onClose = { thread.replyingTo = null },
+                        )
+                    }
                 }
             }
             if (attached.isNotEmpty() && editing == null && recording == null) {
@@ -308,22 +332,14 @@ internal fun Composer(thread: ThreadController, context: ConversationContext, dm
                 } else {
                     if (editing == null) PlusButton(options, onTap = { menu = true })
                     BasicTextField(
-                        value = field,
-                        onValueChange = { value ->
-                            field = value
-                            if (editing == null) draft.text = value.text
-                            val now = System.currentTimeMillis()
-                            if (editing == null && value.text.isNotBlank() && now - lastTyping > 2_500) {
-                                lastTyping = now
-                                onTyping()
-                            }
-                        },
+                        state = field,
+                        inputTransformation = input,
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = if (tooLong) colors.error else colors.onSurface),
                         cursorBrush = caretBrush(),
-                        maxLines = 6,
+                        lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 6),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                        modifier = Modifier.weight(1f).focusRequester(focus).padding(horizontal = 6.dp, vertical = 14.dp),
-                        decorationBox = { inner ->
+                        modifier = Modifier.weight(1f).contentReceiver(paste).focusRequester(focus).padding(horizontal = 6.dp, vertical = 14.dp),
+                        decorator = { inner ->
                             Box(contentAlignment = Alignment.CenterStart) {
                                 if (text.isEmpty()) {
                                     Text(

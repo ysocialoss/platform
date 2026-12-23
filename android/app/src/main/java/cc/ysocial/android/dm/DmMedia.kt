@@ -23,6 +23,15 @@ object DmMedia {
     private const val MAX_EDGE = 2560
     private const val QUALITY = 85
 
+    private val PHOTO_TYPES = buildSet {
+        addAll(listOf("image/png", "image/jpeg", "image/webp", "image/gif"))
+        if (Build.VERSION.SDK_INT >= 28) addAll(listOf("image/heic", "image/heif"))
+        if (Build.VERSION.SDK_INT >= 31) add("image/avif")
+    }
+
+    /** Whether [uri], e.g. from the clipboard or a keyboard, is an image this phone can read. */
+    fun isPhoto(context: Context, uri: Uri): Boolean = runCatching { context.contentResolver.getType(uri)?.lowercase() in PHOTO_TYPES }.getOrDefault(false)
+
     class TooLargeException : IllegalArgumentException("Files can be up to 25 MB.")
 
     /**
@@ -35,8 +44,10 @@ object DmMedia {
         var size = -1L
         resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
             if (cursor.moveToFirst()) {
-                cursor.getString(0)?.let { name = it }
-                if (!cursor.isNull(1)) size = cursor.getLong(1)
+                val named = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                val sized = cursor.getColumnIndex(OpenableColumns.SIZE)
+                if (named >= 0) cursor.getString(named)?.let { name = it }
+                if (sized >= 0 && !cursor.isNull(sized)) size = cursor.getLong(sized)
             }
         }
         if (size > ThreadController.FILE_LIMIT) throw TooLargeException()
