@@ -1,7 +1,6 @@
 package cc.ysocial.android.dm
 
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.fadeOut
@@ -269,27 +268,28 @@ internal fun Composer(thread: ThreadController, context: ConversationContext, dm
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = 6.dp)
-                .animateContentSize(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow))
                 .clip(BoxShape)
                 .background(colors.surfaceContainerHigh),
         ) {
-            when {
-                editing != null -> ComposerContext(
-                    title = buildAnnotatedString { append(stringResource(R.string.dm_editing)) },
-                    summary = editing.payload?.summary().orEmpty(),
-                    onClose = thread::stopEditing,
-                )
-                replying != null -> {
-                    val name = context.nameOf(replying.senderId) ?: stringResource(R.string.someone)
-                    ComposerContext(
-                        title = buildAnnotatedString {
-                            append(stringResource(R.string.dm_replying_to))
-                            append(" ")
-                            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = colors.onSurface)) { append(name) }
-                        },
-                        summary = replying.payload?.summary().orEmpty(),
-                        onClose = { thread.replyingTo = null },
+            Column(Modifier.animateContentSize(tween(140))) {
+                when {
+                    editing != null -> ComposerContext(
+                        title = buildAnnotatedString { append(stringResource(R.string.dm_editing)) },
+                        summary = editing.payload?.summary().orEmpty(),
+                        onClose = thread::stopEditing,
                     )
+                    replying != null -> {
+                        val name = context.nameOf(replying.senderId) ?: stringResource(R.string.someone)
+                        ComposerContext(
+                            title = buildAnnotatedString {
+                                append(stringResource(R.string.dm_replying_to))
+                                append(" ")
+                                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = colors.onSurface)) { append(name) }
+                            },
+                            summary = replying.payload?.summary().orEmpty(),
+                            onClose = { thread.replyingTo = null },
+                        )
+                    }
                 }
             }
             if (attached.isNotEmpty() && editing == null && recording == null) {
