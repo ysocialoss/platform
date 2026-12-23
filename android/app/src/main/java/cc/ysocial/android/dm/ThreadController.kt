@@ -2,6 +2,7 @@
 
 package cc.ysocial.android.dm
 
+import kotlinx.coroutines.delay
 import java.time.Instant
 import android.util.LruCache
 import androidx.compose.runtime.getValue
@@ -124,6 +125,7 @@ class ThreadController(
         private set
 
     private val newer = Mutex()
+    private val changed = HashSet<String?>()
     private val older = Mutex()
     private var loadJob: Job? = null
     private val previewJobs = HashSet<String>()
@@ -248,15 +250,22 @@ class ThreadController(
 
     /**
      * Something changed: load the context again (members, invites, devices), what's new, and
-     * [messageId] (an edit, reaction or vote) or the newest page (receipts).
+     * [messageId] (an edit, reaction or vote) or the newest page (receipts). Changes that come
+     * together, like a sent message and its live event, load once.
      */
     fun onChanged(messageId: String? = null) {
         if (context == null) {
             if (!loading) load()
             return
         }
+        val waiting = changed.isNotEmpty()
+        changed += messageId
+        if (waiting) return
         scope.launch {
+            delay(CHANGE_WINDOW_MS)
             newer.withLock {
+                val ids = changed.toSet()
+                changed.clear()
                 try {
                     val context = session.context(conversationId, device)
                     this@ThreadController.context = context
@@ -268,21 +277,24 @@ class ThreadController(
                         fresh += session.decrypt(context, device, page.messages)
                     }
                     // Receipts, reactions, votes and edits on loaded messages may have changed too.
-                    val refreshed = when {
-                        after == null -> emptyList()
-                        messageId != null && messages.any { it.id == messageId } ->
-                            listOfNotNull(runCatching { session.reload(context, device, messageId) }.getOrNull())
-                        else -> session.decrypt(context, device, session.api.messages(conversationId, device).messages)
+                    val single = ids.filterNotNull().filter { id -> messages.any { it.id == id } }
+                    val newest = if (after != null && single.size < ids.size) {
+                        session.decrypt(context, device, session.api.messages(conversationId, device).messages)
+                    } else {
+                        emptyList()
                     }
-                    val byId = refreshed.associateBy { it.id }
+                    val byId = newest.associateBy { it.id }.toMutableMap()
+                    single.filter { it !in byId }.forEach { id ->
+                        runCatching { session.reload(context, device, id) }.getOrNull()?.let { byId[id] = it }
+                    }
                     val known = messages.mapTo(HashSet()) { it.id }
                     // A deleted message is missing from the newest page; drop it if it was there.
-                    val newestPage = if (messageId == null && refreshed.isNotEmpty()) refreshed.first().sequence.toLong() else null
+                    val newestPage = if (null in ids && newest.isNotEmpty()) newest.first().sequence.toLong() else null
                     messages = messages
                         .filter { old -> newestPage == null || old.sequence.toLong() < newestPage || old.id in byId }
-                        .map { byId[it.id] ?: it } + fresh.filter { it.id !in known }
+                        .map { old -> byId[old.id]?.takeIf { it != old } ?: old } + fresh.filter { it.id !in known }
                     outgoing = outgoing.filter { pending -> messages.none { it.id == pending.id } }
-                    if (fresh.isNotEmpty()) markRead()
+                    if (fresh.any { it.senderId != selfId }) markRead()
                 } catch (cancel: CancellationException) {
                     throw cancel
                 } catch (_: Exception) {
@@ -600,6 +612,7 @@ class ThreadController(
         /** Pages to load at most to find the oldest unread message, or one to jump to. */
         private const val UNREAD_PAGES = 5
         private const val JUMP_PAGES = 40
+        private const val CHANGE_WINDOW_MS = 100L
         const val BYTE_LIMIT = DmCrypto.MESSAGE_BYTE_LIMIT
         const val FILE_LIMIT = DmPayload.FILE_SIZE - 16
     }
