@@ -1,6 +1,7 @@
 package cc.ysocial.shared.api
 
 import cc.ysocial.shared.composer.PostComposerJs
+import cc.ysocial.shared.contract.ServiceStatus
 import cc.ysocial.shared.contract.TopicSummary
 import cc.ysocial.shared.contract.TrendingTopics
 import cc.ysocial.shared.dm.DmClientJs
@@ -191,6 +192,12 @@ class WebFacadesTest {
         assertEquals("""{"topics":[{"name":"cats","count":4}],"windowHours":24}""", JSON.stringify(trending))
         val summary = toPlain(TopicSummary.serializer(), TopicSummary("größe", 7))
         assertEquals("""{"name":"größe","posts":7}""", JSON.stringify(summary))
+    }
+
+    @Test
+    fun statusIsThePlainApiShape() {
+        val status = toPlain(ServiceStatus.serializer(), ServiceStatus("degraded", mapOf("database" to "ok", "klipy" to "rate_limited")))
+        assertEquals("""{"status":"degraded","components":{"database":"ok","klipy":"rate_limited"}}""", JSON.stringify(status))
     }
 
     @Test
