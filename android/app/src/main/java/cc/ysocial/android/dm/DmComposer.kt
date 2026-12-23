@@ -1,5 +1,9 @@
 package cc.ysocial.android.dm
 
+import androidx.compose.foundation.content.contentReceiver
+import androidx.compose.foundation.content.consume
+import androidx.compose.foundation.content.ReceiveContentListener
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -139,6 +143,7 @@ private const val BARS = 40
 
 private class PlusOption(val label: String, @DrawableRes val icon: Int, val onPick: () -> Unit)
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun Composer(thread: ThreadController, context: ConversationContext, dm: DmController, onTyping: () -> Unit) {
     val appContext = LocalContext.current
@@ -205,6 +210,12 @@ internal fun Composer(thread: ThreadController, context: ConversationContext, dm
                 pickError = failure.message ?: appContext.getString(R.string.dm_file_unreadable)
             }
         }
+    }
+    val paste = ReceiveContentListener { content ->
+        val images = mutableListOf<Uri>()
+        val rest = content.consume { item -> item.uri?.takeIf { editing == null && DmMedia.isPhoto(appContext, it) }?.let(images::add) == true }
+        pick(images)
+        rest
     }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { pick(it) }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_FILES)) { pick(it) }
@@ -327,7 +338,7 @@ internal fun Composer(thread: ThreadController, context: ConversationContext, dm
                         cursorBrush = caretBrush(),
                         lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 6),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                        modifier = Modifier.weight(1f).focusRequester(focus).padding(horizontal = 6.dp, vertical = 14.dp),
+                        modifier = Modifier.weight(1f).contentReceiver(paste).focusRequester(focus).padding(horizontal = 6.dp, vertical = 14.dp),
                         decorator = { inner ->
                             Box(contentAlignment = Alignment.CenterStart) {
                                 if (text.isEmpty()) {
