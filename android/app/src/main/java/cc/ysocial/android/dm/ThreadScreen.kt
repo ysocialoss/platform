@@ -586,6 +586,7 @@ private fun MessageList(
                         context = context,
                         header = outgoingHeader && index == outgoing.lastIndex || pending.preview.replyTo != null,
                         quoted = pending.preview.replyTo?.let { byId[it] },
+                        mentions = mentions,
                         arrival = arrival,
                     )
                 }
@@ -638,7 +639,7 @@ private fun MessageList(
 }
 
 @Composable
-private fun OutgoingRow(message: OutgoingMessage, thread: ThreadController, context: ConversationContext, header: Boolean, quoted: DmMessage?, arrival: Arrival?) {
+private fun OutgoingRow(message: OutgoingMessage, thread: ThreadController, context: ConversationContext, header: Boolean, quoted: DmMessage?, mentions: List<PostMention>, arrival: Arrival?) {
     val preview = message.preview
     val failed = message.failed
     MessageFrame(
@@ -661,7 +662,10 @@ private fun OutgoingRow(message: OutgoingMessage, thread: ThreadController, cont
                 else -> null
             }
             label?.let { Text(it, style = BodyStyle, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            if (preview.text.isNotBlank()) Text(preview.text, style = BodyStyle, color = MaterialTheme.colorScheme.onSurface)
+            if (preview.text.isNotBlank()) {
+                if (!isOnlyCard(preview.text)) MessageTextView(message.id, preview.text, mentions, BodyStyle, MaterialTheme.colorScheme.onSurface)
+                MessageEmbedCards(preview.text, thread)
+            }
             message.progress?.let {
                 LinearProgressIndicator(progress = { it }, modifier = Modifier.widthIn(max = 160.dp).padding(vertical = 4.dp))
             }
