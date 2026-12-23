@@ -174,11 +174,13 @@ fun FeedList(
     onLoadMore: () -> Unit = {},
     /** Scrolls to the top each time it changes to something other than null. */
     scrollToTopKey: Any? = null,
-    unread: Int = 0,
+    unread: () -> Int = { 0 },
     unreadMore: Boolean = false,
     onReveal: () -> Unit = {},
     /** The first post on screen and how far it's scrolled out, or null at the top. */
     onScrolled: (FeedItem?, Int) -> Unit = { _, _ -> },
+    /** The top of this post, the first one on screen, came into view. */
+    onSeen: (FeedItem) -> Unit = {},
     /** Scroll here once, then call [onRestored]. */
     restore: FeedPosition? = null,
     onRestored: () -> Unit = {},
@@ -228,6 +230,12 @@ fun FeedList(
             }
         }
     }
+    val seen by rememberUpdatedState(onSeen)
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.firstOrNull { it.offset >= 0 && it.contentType == POST_CONTENT }?.key }.collect { key ->
+            if (!restoring && key != null) currentFeed.find { it.key == key }?.let(seen)
+        }
+    }
     // Ask for the next page when the last few posts come into view.
     val nearEnd by remember {
         derivedStateOf {
@@ -271,7 +279,7 @@ fun FeedList(
                         Box(Modifier.graphicsLayer { translationY = stretch(if (composer != null) 3 else 2) }) { header() }
                     }
                 }
-                itemsIndexed(feed, key = { _, it -> "${it.post.id}-${it.repostedBy?.handle}" }) { index, item ->
+                itemsIndexed(feed, key = { _, it -> it.key }, contentType = { _, _ -> POST_CONTENT }) { index, item ->
                     val rank = index + if (composer != null) 4 else 3
                     Column(Modifier.graphicsLayer { translationY = stretch(rank) }) {
                     PostPosition(index) {
@@ -304,7 +312,7 @@ fun FeedList(
             }
         }
         NewPostsButton(
-            count = unread,
+            unread = unread,
             more = unreadMore,
             onClick = {
                 onReveal()
@@ -321,7 +329,8 @@ fun FeedList(
 
 /** "3 new posts", over the top of the list while there are some. */
 @Composable
-private fun NewPostsButton(count: Int, more: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun NewPostsButton(unread: () -> Int, more: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val count = unread()
     // What it says while it fades out.
     var shown by remember { mutableIntStateOf(count) }
     if (count > 0) shown = count
@@ -355,6 +364,8 @@ private fun NewPostsButton(count: Int, more: Boolean, onClick: () -> Unit, modif
 
 /** The header item comes before the posts. */
 private const val LEADING_ITEMS = 1
+private const val POST_CONTENT = "post"
+private val FeedItem.key get() = "${post.id}-${repostedBy?.handle}"
 private const val TOP_TOLERANCE_PX = 8
 private const val LOAD_MORE_THRESHOLD = 5
 
