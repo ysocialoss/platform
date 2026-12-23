@@ -2,6 +2,7 @@ package cc.ysocial.shared.api
 
 import cc.ysocial.shared.contract.BannerCrop
 import cc.ysocial.shared.contract.TrendingTopics
+import cc.ysocial.shared.contract.User
 import cc.ysocial.shared.network.ApiError
 import cc.ysocial.shared.network.HttpClientFactory
 import cc.ysocial.shared.network.RetryPolicy
@@ -49,10 +50,14 @@ class AccountApisTest {
             ),
         )
         val found = api.overview("kit")
-        assertEquals(3, found.users.single().followerCount)
+        val kit = found.users.single()
+        assertEquals(3, kit.followerCount)
+        assertEquals("Hi", kit.bio)
+        assertEquals(User("u1", "kit", "Kit", null), kit.toUser())
         assertEquals(Topic("cats", 4), found.topics.single())
         assertTrue(found.moreUsers)
         assertEquals("n", api.users("kit", "c").nextCursor)
+        api.users("An na")
         api.topics("cats")
         api.posts("a b", PostSearchFilters(from = "2026-12-01T00:00:00Z", user = "kit", oldestFirst = true), "c")
         api.posts(null, PostSearchFilters(to = "2026-12-02T00:00:00Z"))
@@ -60,6 +65,7 @@ class AccountApisTest {
             listOf(
                 "GET /api/search?q=kit",
                 "GET /api/search?type=users&q=kit&cursor=c",
+                "GET /api/search?type=users&q=An+na",
                 "GET /api/search?type=topics&q=cats",
                 "GET /api/posts?q=a+b&from=2026-12-01T00%3A00%3A00Z&user=kit&sort=oldest&cursor=c",
                 "GET /api/posts?to=2026-12-02T00%3A00%3A00Z",

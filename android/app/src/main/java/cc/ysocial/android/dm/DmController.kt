@@ -26,7 +26,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
-import cc.ysocial.shared.api.SuggestionsApi
+import cc.ysocial.shared.api.SearchApi
 import cc.ysocial.shared.dm.ConversationContext
 import cc.ysocial.shared.dm.OpenedNotification
 
@@ -61,7 +61,7 @@ class DmController(
     private val scope: CoroutineScope,
     val gifs: GifsApi,
     /** Finds people to write to. */
-    val suggestions: SuggestionsApi,
+    val search: SearchApi,
     val baseUrl: String,
     private val deviceLabel: String,
     private val deviceKind: String,

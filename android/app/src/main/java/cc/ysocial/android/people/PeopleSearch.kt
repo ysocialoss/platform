@@ -47,8 +47,8 @@ import androidx.compose.ui.unit.dp
 import cc.ysocial.android.R
 import cc.ysocial.android.post.composer.composerMessage
 import cc.ysocial.android.ui.components.UserAvatar
-import cc.ysocial.shared.api.FoundUser
-import cc.ysocial.shared.api.SuggestionsApi
+import cc.ysocial.shared.api.SearchApi
+import cc.ysocial.shared.contract.SearchUser
 import cc.ysocial.shared.contract.User
 import com.composables.icons.lucide.R as LucideR
 import kotlinx.coroutines.CancellationException
@@ -61,7 +61,7 @@ sealed interface PeopleResult {
     /** Nothing typed yet. */
     data object Idle : PeopleResult
     data object Loading : PeopleResult
-    data class Found(val term: String, val people: List<FoundUser>) : PeopleResult
+    data class Found(val term: String, val people: List<SearchUser>) : PeopleResult
     data class Failed(val error: Exception) : PeopleResult
 }
 
@@ -70,7 +70,7 @@ sealed interface PeopleResult {
  * keeps showing the last results while the next ones load.
  */
 @Composable
-fun rememberPeople(api: SuggestionsApi, query: String, selfId: String?, limit: Int): PeopleResult {
+fun rememberPeople(api: SearchApi, query: String, selfId: String?, limit: Int): PeopleResult {
     val term = query.trim().removePrefix("@")
     var result by remember { mutableStateOf<PeopleResult>(PeopleResult.Idle) }
     LaunchedEffect(term, selfId) {
@@ -81,7 +81,7 @@ fun rememberPeople(api: SuggestionsApi, query: String, selfId: String?, limit: I
         if (result !is PeopleResult.Found) result = PeopleResult.Loading
         delay(180)
         result = try {
-            PeopleResult.Found(term, api.people(term).filter { it.id != selfId }.take(limit))
+            PeopleResult.Found(term, api.users(term).users.filter { it.id != selfId }.take(limit))
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (failure: Exception) {
@@ -95,7 +95,7 @@ fun rememberPeople(api: SuggestionsApi, query: String, selfId: String?, limit: I
 /** Someone found: their picture, name, handle and what they say about themselves. */
 @Composable
 fun PersonRow(
-    person: FoundUser,
+    person: SearchUser,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
@@ -122,7 +122,7 @@ fun PersonRow(
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
             )
-            val bio = person.bio?.trim()?.replace(Regex("\\s+"), " ").orEmpty()
+            val bio = person.bio.trim().replace(Regex("\\s+"), " ")
             Text(
                 "@" + person.handle + if (showBio && bio.isNotEmpty()) " · $bio" else "",
                 style = MaterialTheme.typography.bodySmall,
@@ -138,7 +138,7 @@ fun PersonRow(
 /** Picks someone by name or handle. [onPick] gets them once the sheet has slid away. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PeoplePickerSheet(title: String, api: SuggestionsApi, selfId: String?, onPick: (User) -> Unit, onDismiss: () -> Unit) {
+fun PeoplePickerSheet(title: String, api: SearchApi, selfId: String?, onPick: (User) -> Unit, onDismiss: () -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
@@ -146,7 +146,7 @@ fun PeoplePickerSheet(title: String, api: SuggestionsApi, selfId: String?, onPic
     var picked by remember { mutableStateOf(false) }
     val result = rememberPeople(api, query, selfId, limit = 20)
 
-    fun pick(person: FoundUser) {
+    fun pick(person: SearchUser) {
         if (picked) return
         picked = true
         scope.launch { sheetState.hide() }.invokeOnCompletion { onPick(person.toUser()) }

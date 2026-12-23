@@ -19,10 +19,18 @@ import { LoadingSkeleton } from "@/components/loading-skeletons";
 import { DisplayName } from "@/components/display-name";
 import { Feed } from "@/features/feed/feed";
 import { useFeed } from "@/features/feed/use-feed";
-import { api, errorMessage, type SearchUser, type TopicCount } from "@/lib/api";
+import { SearchApi } from "@ysocialoss/shared";
+import { errorMessage } from "@/lib/api";
 import { countFormat } from "@/lib/count-format";
 import { topicPath } from "@/lib/topics";
-import type { Session } from "@/lib/shared-types";
+import type {
+  SearchOverview,
+  SearchTopicsPage,
+  SearchUser,
+  SearchUsersPage,
+  Session,
+  Topic,
+} from "@/lib/shared-types";
 
 type Page<T> = { items: T[]; nextCursor: string | null };
 type FetchPage<T> = (
@@ -36,13 +44,15 @@ const plural = (count: number, one: string, many: string) =>
   `${compactCount.format(count)} ${count === 1 ? one : many}`;
 
 const fetchUsers: FetchPage<SearchUser> = (query, cursor, signal) =>
-  api
-    .searchUsers(query, cursor, signal)
-    .then((page) => ({ items: page.users, nextCursor: page.nextCursor }));
-const fetchTopics: FetchPage<TopicCount> = (query, cursor, signal) =>
-  api
-    .searchTopics(query, cursor, signal)
-    .then((page) => ({ items: page.topics, nextCursor: page.nextCursor }));
+  SearchApi.users(query, cursor, signal).then((page: SearchUsersPage) => ({
+    items: page.users,
+    nextCursor: page.nextCursor,
+  }));
+const fetchTopics: FetchPage<Topic> = (query, cursor, signal) =>
+  SearchApi.topics(query, cursor, signal).then((page: SearchTopicsPage) => ({
+    items: page.topics,
+    nextCursor: page.nextCursor,
+  }));
 
 function usePagedResults<T>(query: string, fetchPage: FetchPage<T>) {
   const [items, setItems] = useState<T[]>([]);
@@ -136,7 +146,7 @@ export function TopicResult({
   topic,
   onOpen,
 }: {
-  topic: TopicCount;
+  topic: Topic;
   onOpen: () => void;
 }) {
   return (
@@ -307,15 +317,12 @@ function SearchPreview({
   onSeeAllPeople: () => void;
   onSeeAllTopics: () => void;
 }) {
-  const [result, setResult] = useState<Awaited<
-    ReturnType<typeof api.search>
-  > | null>(null);
+  const [result, setResult] = useState<SearchOverview | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
-    api
-      .search(query, controller.signal)
-      .then(setResult)
+    SearchApi.overview(query, controller.signal)
+      .then((overview: SearchOverview) => setResult(overview))
       .catch(() => {
         if (!controller.signal.aborted) setFailed(true);
       });

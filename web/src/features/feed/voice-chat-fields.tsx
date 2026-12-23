@@ -6,7 +6,9 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { JellyRadio } from "@/components/ui/jelly-radio";
-import { api, type VoiceChatAudience } from "@/lib/api";
+import { SearchApi } from "@ysocialoss/shared";
+import type { VoiceChatAudience } from "@/lib/api";
+import type { SearchUsersPage } from "@/lib/shared-types";
 import { cn } from "@/lib/utils";
 
 export type VoiceChatPerson = { id: string; handle: string; displayName: string; avatarUrl: string | null };
@@ -67,8 +69,8 @@ export function VoiceChatFields({
     if (value.audience !== "people" || !term) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      api.searchUsers(term, undefined, controller.signal).then(
-        ({ users }) => {
+      SearchApi.users(term, undefined, controller.signal).then(
+        ({ users }: SearchUsersPage) => {
           setFound({ term, people: users.filter((user) => user.id !== viewerId).slice(0, 6) });
           setActive(0);
         },

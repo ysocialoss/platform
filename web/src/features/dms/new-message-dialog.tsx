@@ -5,7 +5,8 @@ import { DisplayName } from "@/components/display-name";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { api, type SearchUser } from "@/lib/api";
+import { SearchApi } from "@ysocialoss/shared";
+import type { SearchUser, SearchUsersPage } from "@/lib/shared-types";
 import { cn } from "@/lib/utils";
 import { dmApi, dmError, groupLimit } from "./dm-api";
 import type { LocalDevice } from "./dm-crypto";
@@ -74,7 +75,7 @@ export function NewMessageDialog({
     if (!open || !searching) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      api.searchUsers(term, undefined, controller.signal).then(({ users }) => {
+      SearchApi.users(term, undefined, controller.signal).then(({ users }: SearchUsersPage) => {
         if (controller.signal.aborted) return;
         setResults({ term, users: users.filter((user) => user.id !== selfId && !taken.includes(user.id)).slice(0, 8) });
         setActive(0);

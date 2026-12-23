@@ -64,8 +64,8 @@ import cc.ysocial.android.ui.ListPage
 import cc.ysocial.android.ui.LoadWhileScrolling
 import cc.ysocial.android.ui.PagedList
 import cc.ysocial.shared.api.SearchApi
-import cc.ysocial.shared.api.SearchOverview
-import cc.ysocial.shared.api.SearchUser
+import cc.ysocial.shared.contract.SearchOverview
+import cc.ysocial.shared.contract.SearchUser
 import cc.ysocial.shared.api.Topic
 import cc.ysocial.shared.network.ApiError
 import com.composables.icons.lucide.R as LucideR

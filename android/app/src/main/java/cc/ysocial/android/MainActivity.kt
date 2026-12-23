@@ -80,7 +80,6 @@ import cc.ysocial.android.share.ShareImageDialog
 import cc.ysocial.android.share.openInBrowser
 import cc.ysocial.android.post.LocalPostTranslations
 import cc.ysocial.android.post.PostTranslations
-import cc.ysocial.shared.api.SuggestionsApi
 import cc.ysocial.android.post.composer.FeedComposer
 import cc.ysocial.android.post.composer.OutgoingPost
 import cc.ysocial.android.post.composer.PostComposerController
@@ -235,7 +234,6 @@ class MainActivity : ComponentActivity() {
                                 events = app.events,
                                 support = app.support,
                                 translations = app.translations,
-                                suggestions = app.suggestions,
                                 search = app.search,
                                 recentSearches = app.recentSearches,
                                 accountApis = app.accountApis,
@@ -300,7 +298,6 @@ private fun AuthGate(
     events: EventsApi,
     support: SupportApi,
     translations: PostTranslations,
-    suggestions: SuggestionsApi,
     search: SearchApi,
     recentSearches: RecentSearches,
     accountApis: AccountApis,
@@ -836,7 +833,7 @@ private fun AuthGate(
             ShareSheet(
                 target = target,
                 dm = dm,
-                suggestions = suggestions,
+                search = search,
                 onShareImage = { sharingImage = it },
                 onShared = { target.post?.let { feedTracker.track(FeedEventType.Share, it.id) } },
                 onDismiss = { sharing = null },
