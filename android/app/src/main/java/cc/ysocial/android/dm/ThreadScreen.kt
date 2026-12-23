@@ -1,6 +1,5 @@
 package cc.ysocial.android.dm
 
-import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.core.VisibilityThreshold
@@ -72,7 +71,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -531,7 +529,7 @@ private fun MessageList(
             .filter { it >= listState.layoutInfo.totalItemsCount - 5 }
             .collect { thread.loadOlder() }
     }
-    val arrivals = remember(thread) { HashMap<String, Animatable<Float, AnimationVector1D>>() }
+    val arrivals = remember(thread) { HashMap<String, Arrival>() }
     val lift = with(LocalDensity.current) { 28.dp.toPx() }
     LazyColumn(
         state = listState,
@@ -560,23 +558,32 @@ private fun MessageList(
         val newest = items.firstOrNull()
         val outgoingHeader = newest == null || newest.system != null || newest.senderId != thread.selfId ||
             System.currentTimeMillis() - newest.createdAtMillis > RUN_GAP_MS
-        itemsIndexed(outgoing, key = { _, message -> message.id }, contentType = { _, _ -> "message" }) { index, message ->
-            val enter = arrivals.getOrPut(message.id) { Animatable(0f) }
-            LaunchedEffect(message.id) { enter.animateTo(1f, ArrivalSpring) }
-            Box(Modifier.animateItem(ItemFade, ItemPlacement, ItemFadeOut).arrival(enter, lift)) {
-                OutgoingRow(message, thread, context, header = outgoingHeader && index == outgoing.lastIndex || message.preview.replyTo != null, quoted = message.preview.replyTo?.let { byId[it] })
+        items(
+            count = outgoing.size + items.size,
+            key = { index -> outgoing.getOrNull(index)?.id ?: items[index - outgoing.size].id },
+            contentType = { index -> if (index < outgoing.size || items[index - outgoing.size].system == null) "message" else "event" },
+        ) { index ->
+            val pending = outgoing.getOrNull(index)
+            val message = if (pending == null) items[index - outgoing.size] else null
+            val arrival = if (pending != null) arrivals.getOrPut(pending.id) { Arrival() } else arrivals[message?.id]
+            if (arrival != null) {
+                val strength = if (pending != null && pending.failed == null) PENDING_STRENGTH else 1f
+                LaunchedEffect(arrival) { arrival.enter.animateTo(1f, ArrivalSpring) }
+                LaunchedEffect(arrival, strength) { arrival.strength.animateTo(strength, ItemFade) }
             }
-        }
-        itemsIndexed(items, key = { _, message -> message.id }, contentType = { _, message -> if (message.system == null) "message" else "event" }) { index, message ->
-            val older = items.getOrNull(index + 1)
-            val enter = arrivals[message.id]
-            if (enter != null) {
-                LaunchedEffect(message.id) {
-                    enter.animateTo(1f, ArrivalSpring)
-                    arrivals.remove(message.id)
+            Column(Modifier.animateItem(ItemFade, ItemPlacement, ItemFadeOut).arrival(arrival, lift)) {
+                if (pending != null) {
+                    OutgoingRow(
+                        message = pending,
+                        thread = thread,
+                        context = context,
+                        header = outgoingHeader && index == outgoing.lastIndex || pending.preview.replyTo != null,
+                        quoted = pending.preview.replyTo?.let { byId[it] },
+                        arrival = arrival,
+                    )
                 }
-            }
-            Column(Modifier.animateItem(ItemFade, ItemPlacement, ItemFadeOut).arrival(enter, lift)) {
+                if (message == null) return@Column
+                val older = items.getOrNull(index - outgoing.size + 1)
                 if (older == null || !sameDay(older.createdAtMillis, message.createdAtMillis)) DayDivider(message.createdAtMillis)
                 if (message.id == thread.firstUnread) UnreadSeparator()
                 MessageRow(
@@ -591,6 +598,7 @@ private fun MessageList(
                     selfId = thread.selfId,
                     seen = seen[message.id].orEmpty(),
                     canWrite = canWrite,
+                    arrival = arrival,
                     onActions = { onActions(message) },
                     onInfo = onInfo,
                     onReply = { thread.replyingTo = message },
@@ -620,7 +628,7 @@ private fun MessageList(
 }
 
 @Composable
-private fun OutgoingRow(message: OutgoingMessage, thread: ThreadController, context: ConversationContext, header: Boolean, quoted: DmMessage?) {
+private fun OutgoingRow(message: OutgoingMessage, thread: ThreadController, context: ConversationContext, header: Boolean, quoted: DmMessage?, arrival: Arrival?) {
     val preview = message.preview
     val failed = message.failed
     MessageFrame(
@@ -634,7 +642,7 @@ private fun OutgoingRow(message: OutgoingMessage, thread: ThreadController, cont
         if (preview.replyTo != null) {
             ReplyLine(name = quoted?.let { context.nameOf(it.senderId) }, summary = quoted?.payload?.summary(), onClick = {})
         }
-        Column(Modifier.graphicsLayer { alpha = if (failed == null) 0.65f else 1f }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.strength(arrival), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val label = when {
                 preview.file != null -> (if (preview.file!!.isImage) stringResource(R.string.dm_photo) else preview.file!!.name)
                 preview.voice != null -> stringResource(R.string.dm_voice_message)
@@ -667,10 +675,20 @@ private val BodyStyle = TextStyle(fontSize = 14.sp, lineHeight = 22.sp)
 private val ItemFade = tween<Float>(220)
 private val ArrivalSpring = spring<Float>(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
 
-private fun Modifier.arrival(enter: Animatable<Float, AnimationVector1D>?, lift: Float): Modifier =
-    if (enter == null) this else graphicsLayer {
-        translationY = (1f - enter.value) * lift
-        val scale = 0.94f + 0.06f * enter.value
+private const val PENDING_STRENGTH = 0.65f
+
+private class Arrival {
+    val enter = Animatable(0f)
+    val strength = Animatable(PENDING_STRENGTH)
+}
+
+private fun Modifier.strength(arrival: Arrival?): Modifier =
+    if (arrival == null) this else graphicsLayer { alpha = arrival.strength.value }
+
+private fun Modifier.arrival(arrival: Arrival?, lift: Float): Modifier =
+    if (arrival == null) this else graphicsLayer {
+        translationY = (1f - arrival.enter.value) * lift
+        val scale = 0.94f + 0.06f * arrival.enter.value
         scaleX = scale
         scaleY = scale
         transformOrigin = TransformOrigin(0f, 1f)
@@ -735,6 +753,7 @@ private fun MessageRow(
     selfId: String,
     seen: List<Receipt>,
     canWrite: Boolean,
+    arrival: Arrival?,
     onActions: () -> Unit,
     onInfo: () -> Unit,
     onReply: () -> Unit,
@@ -887,7 +906,7 @@ private fun MessageRow(
                         onClick = { media.thread.jump(payload.replyTo!!) },
                     )
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.strength(arrival), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (payload.text.isNotBlank() && !isOnlyCard(payload.text)) {
                         MessageTextView(message.id, payload.text, mentions, BodyStyle, colors.onSurface)
                     }
