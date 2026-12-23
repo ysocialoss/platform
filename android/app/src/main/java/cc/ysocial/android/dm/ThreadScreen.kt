@@ -1,5 +1,6 @@
 package cc.ysocial.android.dm
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.graphics.StrokeCap
@@ -510,12 +511,12 @@ private fun MessageList(
     val follow = remember(listState) { BottomFollow(listState, following, with(density) { 24.dp.toPx() }) }
     val newestId = thread.outgoing.lastOrNull()?.id ?: thread.messages.lastOrNull()?.id
     var seenSent by remember(thread) { mutableIntStateOf(thread.sent) }
-    DisposableEffect(newestId, typing.isEmpty(), thread.sent) {
+    DisposableEffect(newestId, thread.sent) {
         follow.onNewest(own = thread.sent != seenSent)
         seenSent = thread.sent
         onDispose {}
     }
-    LaunchedEffect(newestId, typing.isEmpty(), thread.sent) { follow.catchUp() }
+    LaunchedEffect(newestId, thread.sent) { follow.catchUp() }
     val mentions = remember(context) {
         (context.members.map { it.toUser() } + context.former).map { PostMention(it.id, it.handle, it.handle) }
     }
@@ -523,12 +524,10 @@ private fun MessageList(
     val outgoing = thread.outgoing.asReversed().filter { it.id !in confirmedIds }
     fun messageAt(index: Int): DmMessage? =
         if (index < outgoing.size) outgoing[index].asMessage(thread.selfId) else items.getOrNull(index - outgoing.size)
-    // Lazy items before the newest message.
-    val before = outgoing.size + if (typing.isNotEmpty()) 1 else 0
     // The list is reversed: a negative offset moves the item up from the bottom edge.
     suspend fun show(id: String, up: Float) {
         val index = items.indexOfFirst { it.id == id }
-        if (index >= 0) follow.show(before + index, -(listState.layoutInfo.viewportSize.height * up).toInt())
+        if (index >= 0) follow.show(outgoing.size + index, -(listState.layoutInfo.viewportSize.height * up).toInt())
     }
     LaunchedEffect(thread.firstUnread) { thread.firstUnread?.let { show(it, 0.6f) } }
     var pointedOut by remember { mutableStateOf<String?>(null) }
@@ -547,86 +546,75 @@ private fun MessageList(
     }
     val arrivals = remember(thread) { HashMap<String, Arrival>() }
     val lift = with(density) { 28.dp.toPx() }
-    LazyColumn(
-        state = listState,
-        reverseLayout = true,
-        modifier = Modifier.fillMaxSize().nestedScroll(follow),
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
-    ) {
-        if (typing.isNotEmpty()) {
-            item(key = "typing") {
-                val name = context.nameOf(typing.first()) ?: stringResource(R.string.someone)
-                val label = stringResource(R.string.is_typing, name)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.animateItem(ItemFade, ItemPlacement, ItemFadeOut).padding(vertical = 6.dp).semantics { contentDescription = label },
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
-                        typing.take(3).forEach { id -> UserAvatar(context.avatarOf(id), Modifier.size(28.dp), userId = id) }
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            reverseLayout = true,
+            modifier = Modifier.fillMaxSize().nestedScroll(follow),
+            contentPadding = PaddingValues(start = 8.dp, top = 12.dp, end = 8.dp, bottom = TypingSlot),
+        ) {
+            items(
+                count = outgoing.size + items.size,
+                key = { index -> outgoing.getOrNull(index)?.id ?: items[index - outgoing.size].id },
+                contentType = { index -> if (index < outgoing.size || items[index - outgoing.size].system == null) "message" else "event" },
+            ) { index ->
+                val pending = outgoing.getOrNull(index)
+                val message = messageAt(index) ?: return@items
+                val older = messageAt(index + 1)
+                val arrival = if (pending != null) arrivals.getOrPut(pending.id) { Arrival() } else arrivals[message.id]
+                if (arrival != null) {
+                    val strength = if (pending != null && pending.failed == null) PENDING_STRENGTH else 1f
+                    LaunchedEffect(arrival) { arrival.enter.animateTo(1f, ArrivalSpring) }
+                    LaunchedEffect(arrival, strength) { arrival.strength.animateTo(strength, ItemFade) }
+                }
+                Column(Modifier.animateItem(ItemFade, ItemPlacement, ItemFadeOut).arrival(arrival, lift)) {
+                    if (older == null || !sameDay(older.createdAtMillis, message.createdAtMillis)) DayDivider(message.createdAtMillis)
+                    if (message.id == thread.firstUnread) UnreadSeparator()
+                    MessageRow(
+                        message = message,
+                        pending = pending,
+                        context = context,
+                        own = message.senderId == thread.selfId,
+                        header = startsGroup(older, message),
+                        quoted = message.payload?.replyTo?.let { byId[it] },
+                        media = media,
+                        mentions = mentions,
+                        pointedOut = message.id == pointedOut,
+                        selfId = thread.selfId,
+                        seen = seen[message.id].orEmpty(),
+                        canWrite = canWrite,
+                        arrival = arrival,
+                        onActions = { onActions(message) },
+                        onInfo = onInfo,
+                        onReply = {
+                            thread.stopEditing()
+                            thread.replyingTo = message
+                        },
+                        onEdit = if (pending == null && message.senderId == thread.selfId && message.payload?.voice == null) ({ thread.startEditing(message) }) else null,
+                        onHeart = {
+                            if (message.reactions.none { it.userId == thread.selfId && it.emoji == HEART }) thread.react(message, HEART)
+                        },
+                    )
+                }
+            }
+            if (thread.loadingOlder) {
+                items(2, key = { "older$it" }, contentType = { "older" }) { EarlierSkeleton(it) }
+            }
+            if (items.isEmpty() && thread.outgoing.isEmpty()) {
+                item(key = "empty") { Caption(stringResource(R.string.no_messages_yet), own = false, center = true) }
+            }
+            if (!thread.hasOlder) {
+                item(key = "e2e") {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(LucideR.drawable.lucide_ic_lock), null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.size(6.dp))
+                        Text(stringResource(R.string.encrypted_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Spacer(Modifier.width(10.dp))
-                    TypingDots()
                 }
             }
         }
-        items(
-            count = outgoing.size + items.size,
-            key = { index -> outgoing.getOrNull(index)?.id ?: items[index - outgoing.size].id },
-            contentType = { index -> if (index < outgoing.size || items[index - outgoing.size].system == null) "message" else "event" },
-        ) { index ->
-            val pending = outgoing.getOrNull(index)
-            val message = messageAt(index) ?: return@items
-            val older = messageAt(index + 1)
-            val arrival = if (pending != null) arrivals.getOrPut(pending.id) { Arrival() } else arrivals[message.id]
-            if (arrival != null) {
-                val strength = if (pending != null && pending.failed == null) PENDING_STRENGTH else 1f
-                LaunchedEffect(arrival) { arrival.enter.animateTo(1f, ArrivalSpring) }
-                LaunchedEffect(arrival, strength) { arrival.strength.animateTo(strength, ItemFade) }
-            }
-            Column(Modifier.animateItem(ItemFade, ItemPlacement, ItemFadeOut).arrival(arrival, lift)) {
-                if (older == null || !sameDay(older.createdAtMillis, message.createdAtMillis)) DayDivider(message.createdAtMillis)
-                if (message.id == thread.firstUnread) UnreadSeparator()
-                MessageRow(
-                    message = message,
-                    pending = pending,
-                    context = context,
-                    own = message.senderId == thread.selfId,
-                    header = startsGroup(older, message),
-                    quoted = message.payload?.replyTo?.let { byId[it] },
-                    media = media,
-                    mentions = mentions,
-                    pointedOut = message.id == pointedOut,
-                    selfId = thread.selfId,
-                    seen = seen[message.id].orEmpty(),
-                    canWrite = canWrite,
-                    arrival = arrival,
-                    onActions = { onActions(message) },
-                    onInfo = onInfo,
-                    onReply = {
-                        thread.stopEditing()
-                        thread.replyingTo = message
-                    },
-                    onEdit = if (pending == null && message.senderId == thread.selfId && message.payload?.voice == null) ({ thread.startEditing(message) }) else null,
-                    onHeart = {
-                        if (message.reactions.none { it.userId == thread.selfId && it.emoji == HEART }) thread.react(message, HEART)
-                    },
-                )
-            }
-        }
-        if (thread.loadingOlder) {
-            items(2, key = { "older$it" }, contentType = { "older" }) { EarlierSkeleton(it) }
-        }
-        if (items.isEmpty() && thread.outgoing.isEmpty()) {
-            item(key = "empty") { Caption(stringResource(R.string.no_messages_yet), own = false, center = true) }
-        }
-        if (!thread.hasOlder) {
-            item(key = "e2e") {
-                Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    Icon(painterResource(LucideR.drawable.lucide_ic_lock), null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.size(6.dp))
-                    Text(stringResource(R.string.encrypted_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
+        Crossfade(typing, Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 4.dp), ItemFade, label = "typing") { people ->
+            if (people.isNotEmpty()) TypingIndicator(people, context)
         }
     }
 }
@@ -1028,6 +1016,23 @@ private fun SeenBy(receipts: List<Receipt>, context: ConversationContext) {
     }
 }
 
+private val TypingSlot = 28.dp
+
+@Composable
+private fun TypingIndicator(people: Set<String>, context: ConversationContext) {
+    val label = stringResource(R.string.is_typing, context.nameOf(people.first()) ?: stringResource(R.string.someone))
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.semantics { contentDescription = label },
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
+            people.take(3).forEach { id -> UserAvatar(context.avatarOf(id), Modifier.size(20.dp), userId = id) }
+        }
+        TypingDots()
+    }
+}
+
 @Composable
 private fun TypingDots() {
     val transition = rememberInfiniteTransition(label = "typing")
@@ -1037,7 +1042,7 @@ private fun TypingDots() {
         Modifier
             .clip(RoundedCornerShape(50))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(horizontal = 14.dp, vertical = 11.dp),
+            .padding(horizontal = 10.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1046,7 +1051,7 @@ private fun TypingDots() {
             val lift = (1f - distance).coerceIn(0f, 1f)
             Box(
                 Modifier
-                    .size(7.dp)
+                    .size(6.dp)
                     .graphicsLayer {
                         translationY = -lift * 3.dp.toPx()
                         alpha = 0.4f + lift * 0.6f
