@@ -1,6 +1,7 @@
 package cc.ysocial.shared.api
 
 import cc.ysocial.shared.contract.BannerCrop
+import cc.ysocial.shared.contract.TrendingTopics
 import cc.ysocial.shared.network.ApiError
 import cc.ysocial.shared.network.HttpClientFactory
 import cc.ysocial.shared.network.RetryPolicy
@@ -49,7 +50,7 @@ class AccountApisTest {
         )
         val found = api.overview("kit")
         assertEquals(3, found.users.single().followerCount)
-        assertEquals(TopicCount("cats", 4), found.topics.single())
+        assertEquals(Topic("cats", 4), found.topics.single())
         assertTrue(found.moreUsers)
         assertEquals("n", api.users("kit", "c").nextCursor)
         api.topics("cats")
@@ -194,7 +195,7 @@ class AccountApisTest {
         ).following(anchor = "p1")
         assertEquals("p2", page.posts.single().selfReply?.id)
         val trending = FeedApi(client("""{"topics": [{"name": "cats", "count": 4}], "windowHours": 24}""")).trendingTopics()
-        assertEquals(listOf(TopicCount("cats", 4)), trending)
+        assertEquals(TrendingTopics(listOf(Topic("cats", 4)), 24), trending)
         assertEquals(listOf("GET /api/feed/following?anchor=p1", "GET /api/topics"), requests)
     }
 

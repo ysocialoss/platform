@@ -229,7 +229,7 @@ class SuggestionsApiJs private constructor() {
         /** Topics starting with [prefix] (lowercase, without `#`). Resolves to `{ name, count }[]`. */
         @JsStatic
         fun topics(prefix: String, signal: AbortSignal? = null): Promise<dynamic> =
-            scope.abortablePromise(signal) { toPlain(ListSerializer(TopicCount.serializer()), api.topics(prefix)) }
+            scope.abortablePromise(signal) { toPlain(ListSerializer(Topic.serializer()), api.topics(prefix)) }
 
         /** Up to three accounts whose handle contains [query]. Resolves to `User[]`. */
         @JsStatic

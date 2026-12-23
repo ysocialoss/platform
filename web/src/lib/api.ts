@@ -1339,35 +1339,6 @@ export const api = {
       undefined,
       signal,
     ),
-  /** The most used topics of the last 24 hours. */
-  trendingTopics: (signal?: AbortSignal) =>
-    request(
-      "/api/topics",
-      z.object({
-        topics: z.array(topicCountSchema),
-        windowHours: z.number(),
-      }),
-      "GET",
-      undefined,
-      signal,
-    ),
-  /** Existing topics starting with a prefix, for autocomplete. */
-  suggestTopics: (prefix: string, signal?: AbortSignal) =>
-    request(
-      `/api/topics?prefix=${encodeURIComponent(prefix)}`,
-      z.object({ topics: z.array(topicCountSchema) }),
-      "GET",
-      undefined,
-      signal,
-    ),
-  topic: (name: string, signal?: AbortSignal) =>
-    request(
-      `/api/topics/${encodeURIComponent(name)}`,
-      z.object({ topic: z.object({ name: z.string(), posts: z.number() }) }),
-      "GET",
-      undefined,
-      signal,
-    ),
   post: (id: string, signal?: AbortSignal) =>
     request(postPath(id), postResponseSchema, "GET", undefined, signal),
   postPreview: (id: string, signal: AbortSignal) =>

@@ -63,3 +63,12 @@ export type Session =
       termsVersion: string;
       feedChoiceNeeded: boolean;
     };
+
+/** A topic and how many posts use it; `name` is lowercase, without `#` (`SuggestionsApi.topics`). */
+export type Topic = { name: string; count: number };
+
+/** `GET /api/topics` (`TopicsApi.trendingTopics`): the most used topics of the last `windowHours` hours. */
+export type TrendingTopics = { topics: Topic[]; windowHours: number };
+
+/** `GET /api/topics/:name` (`TopicsApi.topicSummary`): the topic as the server normalizes it, and how many posts use it. */
+export type TopicSummary = { name: string; posts: number };
