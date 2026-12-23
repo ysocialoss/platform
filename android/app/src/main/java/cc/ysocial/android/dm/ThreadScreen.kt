@@ -608,7 +608,10 @@ private fun MessageList(
                     arrival = arrival,
                     onActions = { onActions(message) },
                     onInfo = onInfo,
-                    onReply = { thread.replyingTo = message },
+                    onReply = {
+                        thread.stopEditing()
+                        thread.replyingTo = message
+                    },
                     onEdit = if (message.senderId == thread.selfId && message.payload?.voice == null) ({ thread.startEditing(message) }) else null,
                     onHeart = {
                         if (message.reactions.none { it.userId == thread.selfId && it.emoji == HEART }) thread.react(message, HEART)
@@ -798,20 +801,10 @@ private fun MessageRow(
     var pulled by remember { mutableFloatStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
     var armed by remember { mutableStateOf(false) }
-    var ticks by remember { mutableIntStateOf(0) }
     val offset = if (dragging) rubberBand(pulled, maxPx) else settle.value
     val swipe = rememberDraggableState { delta ->
         pulled = (pulled + delta).coerceIn(if (onEdit != null) -maxPx * 4 else 0f, maxPx * 4)
-        val shown = abs(rubberBand(pulled, maxPx))
-        val step = (shown / maxPx * 3).toInt().coerceAtMost(3)
-        val ready = shown >= maxPx
-        when {
-            ready && !armed -> haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-            !ready && armed -> haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-            step > ticks && !ready -> haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-        }
-        ticks = step
-        armed = ready
+        armed = abs(rubberBand(pulled, maxPx)) >= maxPx
     }
     Box(Modifier.fillMaxWidth()) {
         val progress = (offset / maxPx).coerceIn(0f, 1f)
@@ -875,7 +868,6 @@ private fun MessageRow(
                                 onDragStarted = {
                                     settle.stop()
                                     pulled = 0f
-                                    ticks = 0
                                     armed = false
                                     dragging = true
                                 },
@@ -885,9 +877,11 @@ private fun MessageRow(
                                     dragging = false
                                     armed = false
                                     pulled = 0f
-                                    ticks = 0
                                     settle.snapTo(from)
-                                    if (act) if (from > 0f) onReply() else onEdit?.invoke()
+                                    if (act) {
+                                        if (from > 0f) onReply() else onEdit?.invoke()
+                                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                    }
                                     settle.animateTo(0f, spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow), initialVelocity = velocity)
                                 },
                             )
