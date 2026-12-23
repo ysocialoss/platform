@@ -1,5 +1,6 @@
 package cc.ysocial.android.dm
 
+import androidx.compose.ui.layout.Layout
 import androidx.compose.animation.Crossfade
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -846,31 +847,32 @@ private fun MessageRow(
                 )
                 .then(if (payload != null && pending == null) Modifier.holdAnywhere(stringResource(R.string.dm_message_actions), onActions) else Modifier),
         ) {
-            if (payload == null) {
-                Text(stringResource(R.string.message_unreadable), style = BodyStyle, fontStyle = FontStyle.Italic, color = colors.onSurfaceVariant)
-            } else {
-                if (payload.replyTo != null) {
-                    ReplyLine(
-                        name = quoted?.let { context.nameOf(it.senderId) },
-                        summary = quoted?.payload?.summary(),
-                        onClick = { media.thread.jump(payload.replyTo!!) },
-                    )
+            BesideOrBelow(aside = { if (seen.isNotEmpty()) SeenBy(seen, context) }) {
+                if (payload == null) {
+                    Text(stringResource(R.string.message_unreadable), style = BodyStyle, fontStyle = FontStyle.Italic, color = colors.onSurfaceVariant)
+                } else {
+                    if (payload.replyTo != null) {
+                        ReplyLine(
+                            name = quoted?.let { context.nameOf(it.senderId) },
+                            summary = quoted?.payload?.summary(),
+                            onClick = { media.thread.jump(payload.replyTo!!) },
+                        )
+                    }
+                    Column(Modifier.strength(arrival).uploading(pending?.progress, colors.outlineVariant, colors.primary), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (payload.text.isNotBlank() && !isOnlyCard(payload.text)) {
+                            MessageTextView(message.id, payload.text, mentions, BodyStyle, colors.onSurface)
+                        }
+                        MessageAttachments(message, payload, false, media, selfId, pending != null)
+                        if (payload.text.isNotBlank()) MessageEmbedCards(payload.text, media.thread)
+                        if (message.edited) {
+                            Text(stringResource(R.string.dm_edited_mark), fontSize = 10.5.sp, color = colors.onSurfaceVariant)
+                        }
+                    }
                 }
-                Column(Modifier.strength(arrival).uploading(pending?.progress, colors.outlineVariant, colors.primary), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (payload.text.isNotBlank() && !isOnlyCard(payload.text)) {
-                        MessageTextView(message.id, payload.text, mentions, BodyStyle, colors.onSurface)
-                    }
-                    MessageAttachments(message, payload, false, media, selfId, pending != null)
-                    if (payload.text.isNotBlank()) MessageEmbedCards(payload.text, media.thread)
-                    if (message.edited) {
-                        Text(stringResource(R.string.dm_edited_mark), fontSize = 10.5.sp, color = colors.onSurfaceVariant)
-                    }
+                if (message.reactions.isNotEmpty()) {
+                    Reactions(message, selfId, canWrite, onReact = { media.thread.react(message, it) }, onMore = onActions)
                 }
             }
-            if (message.reactions.isNotEmpty()) {
-                Reactions(message, selfId, canWrite, onReact = { media.thread.react(message, it) }, onMore = onActions)
-            }
-            if (seen.isNotEmpty()) SeenBy(seen, context)
             if (pending?.failed != null) FailedLine(pending, pending.failed, media.thread)
         }
     }
@@ -984,15 +986,36 @@ private fun Reactions(message: DmMessage, selfId: String, canWrite: Boolean, onR
     }
 }
 
+/** Puts [aside] at the end of [content]'s last line when there is room, so it does not make the message taller. */
+@Composable
+private fun BesideOrBelow(aside: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Layout(contents = listOf({ Column(content = content) }, aside)) { (main, side), constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val body = main.first().measure(loose)
+        val tag = side.firstOrNull()?.measure(loose)
+        if (tag == null) {
+            layout(body.width, body.height) { body.placeRelative(0, 0) }
+        } else {
+            val beside = body.width + 8.dp.roundToPx() + tag.width <= constraints.maxWidth
+            val height = if (beside) maxOf(body.height, tag.height) else body.height + tag.height
+            layout(constraints.maxWidth, height) {
+                body.placeRelative(0, 0)
+                tag.placeRelative(constraints.maxWidth - tag.width, height - tag.height)
+            }
+        }
+    }
+}
+
 @Composable
 private fun SeenBy(receipts: List<Receipt>, context: ConversationContext) {
     val colors = MaterialTheme.colorScheme
-    Box(Modifier.fillMaxWidth().padding(top = 2.dp), contentAlignment = Alignment.CenterEnd) {
+    Box(Modifier.padding(top = 2.dp)) {
         if (!context.isGroup) {
             val at = receipts.first().readAt.takeIf { it.isNotEmpty() }?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
             Text(
                 if (at != null) stringResource(R.string.dm_seen_at, messageClock(at)) else stringResource(R.string.dm_seen),
                 fontSize = 11.sp,
+                lineHeight = 16.sp,
                 color = colors.onSurfaceVariant,
             )
         } else {
