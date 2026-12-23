@@ -23,5 +23,17 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Install system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libasound2-dev libglib2.0-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libva-dev
+      # LiveKit's WebRTC build needs a newer clang than Ubuntu has.
+      - name: Install clang 22
+        run: |
+          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc > /dev/null
+          echo "deb https://apt.llvm.org/noble/ llvm-toolchain-noble-22 main" | sudo tee /etc/apt/sources.list.d/llvm.list
+          sudo apt-get update
+          sudo apt-get install -y clang-22
+          echo /usr/lib/llvm-22/bin >> "$GITHUB_PATH"
       - run: cargo build
       - run: cargo test

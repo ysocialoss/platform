@@ -1,0 +1,56 @@
+{
+  "text": "Grüße \"quoted\" \\ 👋🏽\n line",
+  "conversationId": "11111111-1111-4111-8111-111111111111",
+  "attachmentId": "33333333-3333-4333-8333-333333333333",
+  "peer": "{\n  \"format\": \"ysocial-chat-recovery\",\n  \"version\": 1,\n  \"userId\": \"bob\",\n  \"deviceId\": \"29987a45-6008-476f-96d1-1a103ab0ba8b\",\n  \"encryptionKey\": \"MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtJoS4AC4hN/okEikmbl2W1FwjhGextMDlZWEts6e3+wxTBSjq4JQ4NiXhDWbsf9EbawgJZBNJGpa4dVtZYY3RP4wvsoFck+j70XmL2oF9aAid+BGWdNImEJK9AaUK135g0TWVurV341yBCtTiT6iOngqG5GiMsIHUNqhL3ICVG/rhpvD+6QsUrUhEljTtVOt2C/4nikYJon6InfmevJyrH3RvhB6xKiFpaDOGJCeZY2yAzBC5rEgM6rjAnGdPe69T8BkS6cIoWPKNk4kN6AXYB1zv8X70Av1mx1kNWs9aG6rvUUxPl39XB1SLRRRFJAZ+sYsVD8e1gKB3XPqwCOpHwIDAQAB\",\n  \"signingKey\": \"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEgzWkRRZhfLkJNowGES0My4qsBoGS+XpD8OUiQdn+AiaYMLr4d1B0iWNU7RuaCUdEue70DyiCeh/CvPj3E/51Lg==\",\n  \"proof\": \"/Ye2y/t+47snwDznVDVYY6CXd95JX7ib9ylcS8UFiwyIABZ8yy6VPmgBgNA4ljqx4UysDKhhFwD5L+HTTT4SOg==\",\n  \"encryptionPrivateKey\": \"MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC0mhLgALiE3+iQSKSZuXZbUXCOEZ7G0wOVlYS2zp7f7DFMFKOrglDg2JeENZux/0RtrCAlkE0kalrh1W1lhjdE/jC+ygVyT6PvReYvagX1oCJ34EZZ00iYQkr0BpQrXfmDRNZW6tXfjXIEK1OJPqI6eCobkaIywgdQ2qEvcgJUb+uGm8P7pCxStSESWNO1U63YL/ieKRgmifoid+Z68nKsfdG+EHrEqIWloM4YkJ5ljbIDMELmsSAzquMCcZ097r1PwGRLpwihY8o2TiQ3oBdgHXO/xfvQC/WbHWQ1az1obqu9RTE+Xf1cHVItFFEUkBn6xixUPx7WAoHdc+rAI6kfAgMBAAECggEAGBpZ+4hNF/q0FJGFWjjMyXowfd1vJdTirROD30vrGzJwD9nPUCP3vFJbwlrPOS26ybJHpgvAp+QD1hEAZSTI+o28HrJikLN9SwE2q8xIGFRzVTFa4kEW9q8eRrwcCT+k/bZxrq7vtUKw3UqU/wObbhc8c2p3zbNke496JJVgJzmAs6PyNLGP2dWGMF0BNHT/Dpbm2ne+vbStC8uL1/Am4kzi9lya9qtO26qXRdxDndJSSIuIM4AUz/j1hYFDABsB2Dr35AZzJAelcBDGM5azABED/nEQ/B00KRAqLrUUh0PRrMnbmZ8Llv3TQ2H0r9yEbXFGnImuesVP4KGI8rJRXQKBgQD2pE9I4gB1aq1USlQmUTzKLfhGzZp/FzBfE1KyB+iSh428zXWoHIehE3NLxGLv8VQ539NLO2iZlMrmb58TSr2GCn6ODI/AbS9nREKgYPrpT2viIenKYjiRC24bCOL1SBll1K6etyjsqzj6KLHLq5IULDyKw2Sj4yiUnC5z40mhfQKBgQC7dE1Vi0wYzJC4DDHDk/Amzh30TXz8j5RMCLuVjJrkrq8J6bICSKVCq83cOsHijM/oedQoW1s/r5vZUfvOy1AvDb1ZEFLxFfYlsbhxMr4ZijtooHpZdqjQMI0qcgYHSSNqVJqZoF/OYZ6pb95ITVeEs/wdWWjfalUz7SA/JIX3ywKBgChROainUP3gn07NC65rzy0ZkKE6UMv/pWeVSApUIp95SyEW0OnXKBCbllhHVQj2AReoz+hXYMTiPrymeHF14T89Dez4frMs5ffSf7WpxLpIwlDnzEjJ/4cuQCRpMnh3/bbYqmbFeAof/yNdbZrmg+2KQadJQ3VK18JbOXi2Kb4dAoGAGW5Gy5MxSK//9igZXDomu2z9HVah3TWxXbtVj41auimEr6iXsL2gRfI+5GDISu7lidl1UeBK+dHeJ9Z6feyRPUD07i9LwU9EbIq2xgynQ5nAQ4p57sctUck0bYy4iqZ+en9t1eeu97XAq6X0lwR/Gg685lJp6t1nH7tMw6Q11I8CgYEAzxmhAZd+UnnWTfN6Isffy5aU75FEBlwlx7evs5uc8b9itCmAlxJhrroM/3gd8GYS9aEnhKFnyxtdYaxaXaZ4d1PJcaVprCGTo0kXvLGuJTlis24KXF8EEBf28O4ntT3c3JO2kEBbCkIdb/k3iq7mXICA6IXCZ3zqqTziYMq5BwU=\",\n  \"signingPrivateKey\": \"MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgf59wbwwikOx3xkzz/YjaG/ZjwkXjngkqryVY7FeVmPuhRANCAASDNaRFFmF8uQk2jAYRLQzLiqwGgZL5ekPw5SJB2f4CJpgwuvh3UHSJY1TtG5oJR0S57vQPKIJ6H8K8+PcT/nUu\"\n}",
+  "directory": [
+    {
+      "id": "98449a7b-0ef7-4c9b-b285-61a96523f228",
+      "userId": "alice",
+      "encryptionKey": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtikw610oHaBZjxIUkLuuW/23QprZ+sU5L5x/+vLSliXhe02cl523I0v/A3EYswLaq5O7FixdC4c0sNokFuR9N5Ctyfw9MUktOgIbgmwV/JSwQ3dljwBe2eAl3WPkuKBr6nzDayjTNnEbzEIJUmbbrJT7X8WS4AxVqIYNnKU4P005fXDekE2n8UHJxVRVwow54839UTTepfLo7lQL4Z3JI9BlGvVAkWCCeQUyXFuBN3vM83q1CVfFe5rCaGfe1cocOZ2FhftqMr2jeznXK7OIO/Or2qTvcYjaCT+SNvYi36sQPzmfKZmxMCa5xi8NhaMy2YP4VAgDLD6+VdE05huDawIDAQAB",
+      "signingKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJTKJM266u5n5P0v8Lo9QKSebGvdyja5WI5G77zZejngDFIgHuC5uJlyZTIbz3tsPu6ohyvhZ0/EPm7MxmQ2gIA==",
+      "proof": "tIvBA35cVHxGjCI1r+pq0m12Rytv/him1lzojLt+XZZ1aIPu55BoMstd8XSWdw2fGkyM4lNGGnBWiA5GAe5MgQ==",
+      "root": true,
+      "generation": 1,
+      "approvedBy": null,
+      "approval": null,
+      "revokedAt": null,
+      "revokedBy": null,
+      "revocation": null
+    },
+    {
+      "id": "14cd9118-a229-478d-a8f6-9a0e38988cdd",
+      "userId": "alice",
+      "encryptionKey": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0t+KWqhoxzoy6Wx8rnTX6c2apSjM3ZMIMfEueUAK139V76/q6mg+J2BQXz7/oMqDUCjkeYM0/HAtGqVl2jBp6QiFTmjQm5d+1WtDIC7PdQ/KtXKreQ+hnMm/kGSCAFkHKM/xoSdPty2jVssGk3xiBMlyex7ONiRE8VOGTG93KHRaaILAapwN2d1CHqKlpNsW9Q+ec2Kytp/7ECP4n+p2f/pM6lcM3OAq60rNJ+Y44LlRXk6X/4tUzIKELEfEg71GPvshPj8mtQ+h6KKpSxN1Fb5ntLXAH8el7TCxTUxUJnNg695loNeo1b4IzWnADCRYwQtTEw2WIOiOynYZqaSE5QIDAQAB",
+      "signingKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEBL2meamQUXkobvPR3LIF5pp5ounaMECuLKf6CM9rtJG94KSUyMV/DtYdDltAGoRez8F4p6R9SWvk8c34XIWfKQ==",
+      "proof": "xVHgTXKILHRD5rOK8NXKBQMfuk+jG4p5TPVfxBWEXn9FjYQOS7XcybhWKglXq0DzCkoptrAWBdGTpAkvpHE08g==",
+      "root": false,
+      "generation": 1,
+      "approvedBy": "98449a7b-0ef7-4c9b-b285-61a96523f228",
+      "approval": "rBzYcilHp7o9EJoTb8Lm86C5AnOTnGJxtiK733ZNehxVCrc7ekA+sEu/spiSWclDDihtmd/hEMEoIavAEFlerA==",
+      "revokedAt": "2026-01-01T00:00:00Z",
+      "revokedBy": "98449a7b-0ef7-4c9b-b285-61a96523f228",
+      "revocation": "dhF9p3fGit9os4AJZye10iKD1wfp7xYcPfQwxdHpI52i+Angf/Ov2Yxlj59JSNAovJ1xqOpyajLqmtJwDt/MFA=="
+    }
+  ],
+  "fingerprint": "B05ADFE637AF3AB30B573D4FE1EDCAD6EF4D65D45614F6C9033F443838EA07DE",
+  "pairing": "933C12DEE7616183",
+  "message": {
+    "id": "22222222-2222-4222-8222-222222222222",
+    "senderDeviceId": "98449a7b-0ef7-4c9b-b285-61a96523f228",
+    "version": 1,
+    "iv": "w7DrBiYL+UkoCQbG",
+    "ciphertext": "ngLouv4VFYp+S0tPIUeufnA8xQikvqu3+TFoAU4YzU5KBwEbEgaNmDrGL/k9Caecw/sv",
+    "signature": "NlQtT+4zStFEGzJs4lRqaBDqgflM+nAfAaAyHHQ71t+/0WdLTIyjWVYiULmoihq6d1F0BNltvodZAP7wm50yXg==",
+    "senderId": "alice",
+    "sequence": "1",
+    "createdAt": "2026-01-01T00:00:00Z",
+    "envelope": "GbuXxg9GG5OewvU5a1Fg306bwZyERjhvtC31VcoHLHqLYYLeShD8ZwBAQsW/ch5poTkDUbju8ZL3+OC7yeRqfhSUCvRyeNOzn2eDqIrEdyrpST6HSlRE4dL7M3vLMnzTHmGTYVAsi4WHe0+wH2/a5teWmN4Lib4RhznJ3uvu3tyrNFiQxCtwBh54TuRn5g6/sGla0HEue4stdy0SgzCNyHSA7ngOpnEY8I9Qzs5D1sn0Ihrzxh5nbitEYr8pHKfVg0JQMWgfnFOKMEe4EYaHS54vD+SQlhEuwT+RmubJEulPWnCQarlSROfnuAXjQbaLlR29VSg+3kfIuCYd57VyPQ=="
+  },
+  "file": {
+    "key": "YlEYt174L1X+bSg+j/ply34RvZBjxFhoJgup5lBXfVI=",
+    "iv": "a882+7JGW1tQePsS",
+    "data": "GMpeCXxqLJOLivny+jtOmuYkvgIAsabao8Pg+IDI6bMSYgEUUm8qKJ75/Lk4hDaoVcxM"
+  },
+  "binding": "80316490becb4206445d17f28d75375bc4acbaa8c4a98da28c60f4eb959b4942"
+}

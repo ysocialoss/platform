@@ -1,0 +1,1 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="40" height="40"><mask id='m'><rect width='10' height='10' fill='white'/><rect x='1.9' y='3.9' width='6.2' height='2.2' rx='1.1' fill='black'/></mask><circle cx='5' cy='5' r='5' mask='url(#m)'/></svg>
