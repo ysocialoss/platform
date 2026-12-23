@@ -122,6 +122,7 @@ class ThreadController(
     private val older = Mutex()
     private var loadJob: Job? = null
     private val previewJobs = HashSet<String>()
+    private var lastSend: Job? = null
 
     private val downloads = HashMap<String, Deferred<Result<ByteArray>>>()
 
@@ -347,9 +348,11 @@ class ThreadController(
     }
 
     private fun transmit(message: OutgoingMessage) {
-        scope.launch {
+        val previous = lastSend
+        lastSend = scope.launch {
             try {
                 val payload = message.payload ?: upload(message)
+                previous?.join()
                 context = session.send(conversationId, device, payload, message.id)
                 onSent()
                 onChanged()
