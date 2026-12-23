@@ -1,5 +1,9 @@
 package cc.ysocial.android.dm
 
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.togetherWith
@@ -103,7 +107,6 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
@@ -143,15 +146,11 @@ internal fun Composer(thread: ThreadController, context: ConversationContext, dm
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
     val draft = remember(context.id) { dm.draft(context.id) }
-    var field by rememberSaveable(context.id, stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(TextFieldValue(draft.text, TextRange(draft.text.length)))
-    }
-    val text = field.text
+    val field = rememberSaveable(context.id, saver = TextFieldState.Saver) { TextFieldState(draft.text) }
+    val text = field.text.toString()
     val attached = draft.files
     var cropping by remember { mutableStateOf<Int?>(null) }
-    fun write(value: String) {
-        field = TextFieldValue(value, TextRange(value.length))
-    }
+    fun write(value: String) = field.setTextAndPlaceCursorAtEnd(value)
     var lastTyping by remember { mutableLongStateOf(0L) }
     var menu by remember { mutableStateOf(false) }
     var gifs by remember { mutableStateOf(false) }
@@ -163,6 +162,17 @@ internal fun Composer(thread: ThreadController, context: ConversationContext, dm
     var pickError by remember { mutableStateOf<String?>(null) }
     val editing = thread.editing
     val replying = thread.replyingTo
+    val onInput by rememberUpdatedState { value: String ->
+        if (editing == null) {
+            draft.text = value
+            val now = System.currentTimeMillis()
+            if (value.isNotBlank() && now - lastTyping > 2_500) {
+                lastTyping = now
+                onTyping()
+            }
+        }
+    }
+    val input = remember { InputTransformation { onInput(asCharSequence().toString()) } }
 
     LaunchedEffect(editing?.id) {
         if (editing != null) write(editing.payload?.text.orEmpty()) else if (text != draft.text) write(draft.text)
@@ -259,7 +269,10 @@ internal fun Composer(thread: ThreadController, context: ConversationContext, dm
             Box(Modifier.padding(horizontal = 8.dp)) {
                 MentionSuggestions(people, onPick = { person ->
                     val done = mention.complete(text, person.handle)
-                    field = TextFieldValue(done.text, TextRange(done.caret))
+                    field.edit {
+                        replace(0, length, done.text)
+                        selection = TextRange(done.caret)
+                    }
                     if (editing == null) draft.text = done.text
                 })
             }
@@ -308,22 +321,14 @@ internal fun Composer(thread: ThreadController, context: ConversationContext, dm
                 } else {
                     if (editing == null) PlusButton(options, onTap = { menu = true })
                     BasicTextField(
-                        value = field,
-                        onValueChange = { value ->
-                            field = value
-                            if (editing == null) draft.text = value.text
-                            val now = System.currentTimeMillis()
-                            if (editing == null && value.text.isNotBlank() && now - lastTyping > 2_500) {
-                                lastTyping = now
-                                onTyping()
-                            }
-                        },
+                        state = field,
+                        inputTransformation = input,
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = if (tooLong) colors.error else colors.onSurface),
                         cursorBrush = caretBrush(),
-                        maxLines = 6,
+                        lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 6),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         modifier = Modifier.weight(1f).focusRequester(focus).padding(horizontal = 6.dp, vertical = 14.dp),
-                        decorationBox = { inner ->
+                        decorator = { inner ->
                             Box(contentAlignment = Alignment.CenterStart) {
                                 if (text.isEmpty()) {
                                     Text(
