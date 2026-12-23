@@ -7,7 +7,6 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.togetherWith
@@ -546,7 +545,7 @@ private fun MessageList(
             .collect { thread.loadOlder() }
     }
     val arrivals = remember(thread) { HashMap<String, Arrival>() }
-    val lift = with(density) { 28.dp.toPx() }
+    val lift = with(density) { 12.dp.toPx() }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
@@ -622,7 +621,7 @@ private fun MessageList(
 
 private val BodyStyle = TextStyle(fontSize = 14.sp, lineHeight = 22.sp)
 private val ItemFade = tween<Float>(220)
-private val ArrivalSpring = spring<Float>(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
+private val ArrivalSpring = spring<Float>(stiffness = Spring.StiffnessMediumLow)
 
 private const val PENDING_STRENGTH = 0.65f
 
@@ -647,13 +646,9 @@ private fun Modifier.uploading(progress: Float?, track: Color, bar: Color): Modi
 private fun Modifier.arrival(arrival: Arrival?, lift: Float): Modifier =
     if (arrival == null) this else graphicsLayer {
         translationY = (1f - arrival.enter.value) * lift
-        val scale = 0.94f + 0.06f * arrival.enter.value
-        scaleX = scale
-        scaleY = scale
-        transformOrigin = TransformOrigin(0f, 1f)
     }
 private val ItemFadeOut = tween<Float>(160)
-private val ItemPlacement = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold)
+private val ItemPlacement = spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold)
 private const val HEART = "\u2764\uFE0F"
 
 @Composable
