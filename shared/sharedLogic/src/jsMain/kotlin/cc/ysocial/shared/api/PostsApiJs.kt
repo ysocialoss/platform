@@ -5,7 +5,9 @@ import cc.ysocial.shared.contract.LikeState
 import cc.ysocial.shared.contract.PinState
 import cc.ysocial.shared.contract.Post
 import cc.ysocial.shared.contract.PostActivityPage
+import cc.ysocial.shared.contract.PollResults
 import cc.ysocial.shared.contract.PostActivityType
+import cc.ysocial.shared.contract.RepostAudience
 import cc.ysocial.shared.contract.PostEdits
 import cc.ysocial.shared.contract.PostImage
 import cc.ysocial.shared.contract.PostImageListSerializer
@@ -35,7 +37,7 @@ import web.abort.AbortSignal
 class PostsApiJs private constructor() {
     companion object {
         private val scope = MainScope()
-        private val api = PostsApi(webClient())
+        private val api = PostsApi(webClient()) { postId -> feedContextProvider?.invoke(postId) }
 
         /** Resolves to `{ likes, liked }`. */
         @JsStatic
@@ -47,12 +49,12 @@ class PostsApiJs private constructor() {
         fun unlike(postId: String): Promise<dynamic> =
             scope.abortablePromise(null) { toPlain(LikeState.serializer(), api.unlike(postId)) }
 
-        /** Reposts to everyone. Resolves to `{ reposts, reposted }`. */
+        /** Reposts to [audience], `"public"` or `"friends"`. Resolves to `{ reposts, reposted, repostAudience }`. */
         @JsStatic
-        fun repost(postId: String): Promise<dynamic> =
-            scope.abortablePromise(null) { toPlain(RepostState.serializer(), api.repost(postId)) }
+        fun repost(postId: String, audience: String = "public"): Promise<dynamic> =
+            scope.abortablePromise(null) { toPlain(RepostState.serializer(), api.repost(postId, repostAudience(audience))) }
 
-        /** Resolves to `{ reposts, reposted }`. */
+        /** Resolves to `{ reposts, reposted, repostAudience }`. */
         @JsStatic
         fun unrepost(postId: String): Promise<dynamic> =
             scope.abortablePromise(null) { toPlain(RepostState.serializer(), api.unrepost(postId)) }
@@ -146,8 +148,8 @@ class PostsApiJs private constructor() {
          * quotedPostId?, voiceChat? }`; `PostComposer.voiceChatPost` makes one with a voice chat, `PostComposer.pollInput` makes the poll. Resolves to the new `Post`.
          */
         @JsStatic
-        fun publish(input: dynamic): Promise<dynamic> =
-            scope.abortablePromise(null) {
+        fun publish(input: dynamic, signal: AbortSignal? = null): Promise<dynamic> =
+            scope.abortablePromise(signal) {
                 toPlain(Post.serializer(), api.publish(fromPlain(PostInput.serializer(), input)))
             }
 
@@ -161,20 +163,30 @@ class PostsApiJs private constructor() {
          * without `quotedPostId`. Resolves to the new `Post`.
          */
         @JsStatic
-        fun publishReply(postId: String, input: dynamic): Promise<dynamic> =
-            scope.abortablePromise(null) {
+        fun publishReply(postId: String, input: dynamic, signal: AbortSignal? = null): Promise<dynamic> =
+            scope.abortablePromise(signal) {
                 toPlain(Post.serializer(), api.publishReply(postId, fromPlain(PostInput.serializer(), input)))
             }
 
-        /** Resolves to `{ post, ancestors, replies, truncated }`. */
+        /** Resolves to `{ post, ancestors, replies, truncated, serverNow }`. */
         @JsStatic
         fun thread(postId: String, signal: AbortSignal? = null): Promise<dynamic> =
             scope.abortablePromise(signal) { toPlain(PostThread.serializer(), api.thread(postId)) }
 
-        /** The current version of 1 to 50 posts. Resolves to `{ posts, hiddenIds }`. */
+        /** The current version of 1 to 50 posts. Resolves to `{ posts, hiddenIds, viewerId }`. */
         @JsStatic
         fun states(ids: Array<String>, signal: AbortSignal? = null): Promise<dynamic> =
             scope.abortablePromise(signal) { toPlain(PostStates.serializer(), api.states(ids.toList())) }
+
+        /** The current results of 1 to 50 posts' polls. Resolves to `{ results: { id, poll }[], viewerId }`. */
+        @JsStatic
+        fun pollResults(ids: Array<String>, signal: AbortSignal? = null): Promise<dynamic> =
+            scope.abortablePromise(signal) { toPlain(PollResults.serializer(), api.pollResults(ids.toList())) }
+
+        /** The direct replies to a post, a page at a time. Resolves to `FeedPage`. Works signed out. */
+        @JsStatic
+        fun replies(postId: String, cursor: String? = null, signal: AbortSignal? = null): Promise<dynamic> =
+            scope.abortablePromise(signal) { toPlain(FeedPage.serializer(), api.replies(postId, cursor)) }
 
         /** One post. Resolves to `Post`. Works signed out. */
         @JsStatic
@@ -195,6 +207,21 @@ class PostsApiJs private constructor() {
             scope.abortablePromise(signal) { toPlain(PostLinkPreviews.serializer(), api.linkPreviews(postId, offset)) }
     }
 }
+
+private var feedContextProvider: ((String) -> String?)? = null
+
+/**
+ * Tells the API where in a feed the viewer last saw a post they act on: [provider] gets the post's
+ * id and returns the `X-Feed-Context` header, or `null` when that isn't known or tracked. Applies
+ * to every write of `PostsApi` that is about a post.
+ */
+@JsExport
+fun setFeedContextProvider(provider: ((postId: String) -> String?)?) {
+    feedContextProvider = provider
+}
+
+private fun repostAudience(id: String): RepostAudience =
+    RepostAudience.entries.firstOrNull { it.id == id } ?: throw IllegalArgumentException("Unknown repost audience: $id")
 
 /** What clients work out from a post the same way everywhere. Arguments are plain objects from the API. */
 @JsExport

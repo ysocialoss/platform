@@ -46,7 +46,12 @@ data class VoiceChatState(
 
 /** Lets the viewer into a chat's LiveKit room: connect to [url] with [token] within a few minutes. */
 @Serializable
-data class VoiceChatTicket(val url: String, val token: String)
+data class VoiceChatTicket(
+    val url: String,
+    val token: String,
+    /** Until when [token] can be used to connect, ISO 8601. */
+    val expiresAt: String? = null,
+)
 
 /** How a vote to remove someone stands. */
 @Serializable

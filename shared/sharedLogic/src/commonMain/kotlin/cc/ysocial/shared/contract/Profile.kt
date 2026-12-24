@@ -34,6 +34,8 @@ data class ProfilePage(
     val repostedBy: Map<String, RepostContext> = emptyMap(),
     /** Where each tab's next page starts; null once a tab has no more. */
     val nextCursors: ProfileCursors = ProfileCursors(),
+    /** The server's clock when the page was made, ISO 8601. */
+    val serverNow: String? = null,
 ) {
     /**
      * This page with the profile and follow state of [fresh], keeping the tabs as loaded, with any
@@ -184,6 +186,8 @@ data class Post(
     /** Whether the viewer has liked / reposted it. */
     val liked: Boolean = false,
     val reposted: Boolean = false,
+    /** Who sees the viewer's repost, a [RepostAudience.id]; null when they haven't reposted it. */
+    val repostAudience: String? = null,
     /** Whether the viewer has saved it. Only they can see that. */
     val saved: Boolean = false,
     /** Whether the author has pinned it to their profile. */
@@ -252,7 +256,20 @@ data class ReplyThread(
 
 /** Why a post is in a list as a repost: who reposted it, and how many others the viewer may see did too. */
 @Serializable
-data class RepostContext(val by: User, val others: Int = 0)
+data class RepostContext(
+    val by: User,
+    val others: Int = 0,
+    /** Who can see the repost, a [RepostAudience.id]; null when the server doesn't say. */
+    val audience: String? = null,
+)
+
+/** Who sees a repost. */
+enum class RepostAudience(val id: String) {
+    Everyone("public"),
+
+    /** People the viewer follows who follow them back. */
+    Friends("friends"),
+}
 
 private fun requireIsoTime(value: String, field: String) =
     require(runCatching { Instant.parse(value) }.isSuccess) { "$field must be ISO 8601, was '$value'" }
@@ -292,7 +309,12 @@ data class LikeState(val likes: Int, val liked: Boolean)
 
 /** A post's public repost count after reposting or undoing it; [reposted] is the viewer's own. */
 @Serializable
-data class RepostState(val reposts: Int, val reposted: Boolean)
+data class RepostState(
+    val reposts: Int,
+    val reposted: Boolean,
+    /** Who sees the viewer's repost, a [RepostAudience.id]; null when there is none. */
+    val repostAudience: String? = null,
+)
 
 /** Whether the viewer has saved a post, after saving or unsaving it. */
 @Serializable

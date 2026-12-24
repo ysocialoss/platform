@@ -1,5 +1,6 @@
 package cc.ysocial.shared.contract
 
+import cc.ysocial.shared.contract.serialization.LenientListSerializer
 import kotlinx.serialization.Serializable
 
 /**
@@ -25,7 +26,24 @@ data class PostStates(
     @Serializable(with = PostListSerializer::class)
     val posts: List<Post> = emptyList(),
     val hiddenIds: List<String> = emptyList(),
+    /** Who the server took the viewer for; null signed out. */
+    val viewerId: String? = null,
 )
+
+/** One poll's results as they are now, in [PollResults]. [id] is the post's. */
+@Serializable
+data class PollResult(val id: String, val poll: PostPoll)
+
+/** Response of `GET /api/posts/poll-results`. Posts that are gone or have no poll are left out. */
+@Serializable
+data class PollResults(
+    @Serializable(with = PollResultListSerializer::class)
+    val results: List<PollResult> = emptyList(),
+    /** Who the server took the viewer for; null signed out. */
+    val viewerId: String? = null,
+)
+
+internal object PollResultListSerializer : LenientListSerializer<PollResult>(PollResult.serializer())
 
 /** Response of `GET /api/posts/:id/thread`. */
 @Serializable
@@ -36,4 +54,6 @@ data class PostThread(
     @Serializable(with = PostListSerializer::class)
     val replies: List<Post> = emptyList(),
     val truncated: Boolean = false,
+    /** The server's clock when the thread was read, ISO 8601. */
+    val serverNow: String? = null,
 )
