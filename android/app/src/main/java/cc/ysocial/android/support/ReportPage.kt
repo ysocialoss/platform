@@ -1,5 +1,8 @@
 package cc.ysocial.android.support
 
+import cc.ysocial.shared.api.PublicReportInput
+import cc.ysocial.shared.api.PublicReportReceipt
+import cc.ysocial.shared.api.ReportsApi
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -51,7 +54,7 @@ import com.composables.icons.lucide.R as LucideR
 import kotlinx.coroutines.launch
 
 @Composable
-fun ReportOverlay(visible: Boolean, api: SupportApi, onClose: () -> Unit) {
+fun ReportOverlay(visible: Boolean, api: ReportsApi, onClose: () -> Unit) {
     SlidingPage(visible = visible) {
         PredictiveBackPage(onBack = onClose) {
             SettingsPage(title = stringResource(R.string.report_page_title), onBack = onClose) {
@@ -62,7 +65,7 @@ fun ReportOverlay(visible: Boolean, api: SupportApi, onClose: () -> Unit) {
 }
 
 @Composable
-private fun ReportForm(api: SupportApi) {
+private fun ReportForm(api: ReportsApi) {
     val scope = rememberCoroutineScope()
     var url by rememberSaveable { mutableStateOf("") }
     var reason by rememberSaveable { mutableStateOf(ReportReason.Illegal) }
@@ -112,7 +115,7 @@ private fun ReportForm(api: SupportApi) {
                 error = null
                 scope.launch {
                     try {
-                        receipt = api.report(url, reason, details, legalGround, name, email)
+                        receipt = api.reportPublicly(PublicReportInput(url, reason, details, legalGround, name, email))
                     } catch (failure: ApiError) {
                         error = errorMessage(context, failure)
                     } finally {
@@ -174,6 +177,6 @@ private fun ReportReceived(receipt: PublicReportReceipt) {
 }
 
 private val ReceiptSaver = androidx.compose.runtime.saveable.Saver<PublicReportReceipt?, List<String>>(
-    save = { it?.let { receipt -> listOf(receipt.reference, receipt.statusToken) } ?: emptyList() },
-    restore = { if (it.size == 2) PublicReportReceipt(it[0], it[1]) else null },
+    save = { it?.let { receipt -> listOf(receipt.reference, receipt.receivedAt, receipt.statusToken) } ?: emptyList() },
+    restore = { if (it.size == 3) PublicReportReceipt(it[0], it[1], it[2]) else null },
 )

@@ -1,5 +1,7 @@
 package cc.ysocial.android.events
 
+import cc.ysocial.shared.contract.EventPhase
+import cc.ysocial.shared.contract.EventImage
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
