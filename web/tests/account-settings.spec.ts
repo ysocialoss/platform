@@ -25,8 +25,11 @@ const session = {
   suggestedHandle: viewer.handle,
 };
 
+const noExport = { available: true, status: "none", requestedAt: null, expectedAt: null, nextRequestAt: null, download: null };
+
 test.beforeEach(async ({ page }) => {
   await page.route("**/api/**", (route) => route.fulfill({ json: {} }));
+  await page.route("**/api/me/exports", (route) => route.fulfill({ json: noExport }));
   await page.route("**/api/domains", (route) =>
     route.fulfill({ json: { domains: [], max: 10 } }),
   );
@@ -406,13 +409,75 @@ test("accounts awaiting approval can edit, export and delete their data", async 
   await expect.poll(() => saved).toEqual({ bio: "New bio" });
   await expect(edit).toBeHidden();
   await nav.getByRole("button", { name: "Privacy and safety" }).click();
-  await expect(settings.getByRole("button", { name: "Download" })).toBeVisible();
+  await expect(settings.getByRole("button", { name: "Request export" })).toBeEnabled();
   await expect(settings.getByText("Blocked accounts")).toHaveCount(0);
   await nav.getByRole("button", { name: "Account", exact: true }).click();
   await settings.getByRole("button", { name: "Delete", exact: true }).click();
   await page.getByLabel(/Type/).fill("@viewer");
   await page.getByRole("button", { name: "Delete account" }).last().click();
   await expect.poll(() => deleted).toEqual({ handle: "viewer" });
+});
+
+test("a data export goes from request to requested to download", async ({ page }) => {
+  const id = "22222222-2222-4222-8222-222222222222";
+  const inHours = (hours: number) => new Date(Date.now() + hours * 3600_000).toISOString();
+  const requested = { ...noExport, status: "queued", requestedAt: inHours(0), expectedAt: inHours(8), nextRequestAt: inHours(24) };
+  let state: Record<string, unknown> = noExport;
+  let refuse = false;
+  await page.clock.install();
+  await page.route("**/api/me/exports", (route) => {
+    if (route.request().method() === "POST") {
+      if (refuse) return route.fulfill({ status: 429, json: { error: "export_rate_limited" } });
+      state = requested;
+      return route.fulfill({ status: 202, json: state });
+    }
+    return route.fulfill({ json: state });
+  });
+  await page.route(`**/api/me/exports/${id}`, (route) => {
+    state = { ...noExport, status: "expired", nextRequestAt: inHours(20) };
+    return route.fulfill({ status: 204, body: "" });
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/settings/account");
+  const settings = page.getByRole("dialog", { name: "Account settings" });
+  const privacy = settings.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Privacy and safety" });
+  await privacy.click();
+  const button = settings.getByRole("button", { name: "Request export" });
+
+  refuse = true;
+  await button.click();
+  await expect(settings.getByRole("alert").filter({ hasText: "every 24 hours" })).toBeVisible();
+  refuse = false;
+  await button.click();
+  await expect(settings.getByRole("button", { name: "Requested" })).toBeDisabled();
+  await expect(settings.getByText(/overnight/)).toBeVisible();
+
+  state = { ...requested, status: "running", expectedAt: null };
+  await page.clock.runFor(31_000);
+  await expect(settings.getByRole("button", { name: "Preparing" })).toBeDisabled();
+
+  state = { ...requested, status: "ready", expectedAt: null, download: {
+    id, readyAt: inHours(0), expiresAt: inHours(168), files: [{ part: 1, bytes: 1024 ** 3 }, { part: 2, bytes: 5_400_000 }],
+  } };
+  await page.clock.runFor(31_000);
+  await expect(settings.getByText("Part 2 of 2")).toBeVisible();
+  await expect(settings.getByRole("button", { name: "Request export" })).toBeDisabled();
+  const [file] = await Promise.all([
+    page.waitForEvent("download"),
+    settings.getByRole("link", { name: "Download part 2 of 2" }).click(),
+  ]);
+  expect(new URL(file.url()).pathname).toBe(`/api/me/exports/${id}/files/2`);
+
+  await settings.getByRole("button", { name: "Delete export" }).click();
+  await page.getByRole("button", { name: "Delete export" }).last().click();
+  await expect(settings.getByText("Part 2 of 2")).toHaveCount(0);
+  await expect(settings.getByText(/no longer available/)).toBeVisible();
+
+  state = { ...noExport, status: "failed" };
+  await page.reload();
+  await privacy.click();
+  await expect(settings.getByText(/could not be created/)).toBeVisible();
+  await expect(settings.getByRole("button", { name: "Request export" })).toBeEnabled();
 });
 
 test("accounts awaiting approval can edit from their profile page", async ({ page }) => {

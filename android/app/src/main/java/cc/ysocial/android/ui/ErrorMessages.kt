@@ -59,6 +59,8 @@ private fun errorText(error: ApiError): Int = when (error.code) {
     "invalid_confirmation" -> R.string.error_invalid_confirmation
     "protected_account" -> R.string.error_protected_account
     "export_rate_limited" -> R.string.error_export_rate_limited
+    "export_unavailable" -> R.string.your_data_unavailable
+    "export_not_found" -> R.string.error_export_gone
     "voice_chat_ended" -> R.string.error_voice_chat_ended
     "voice_chat_full" -> R.string.error_voice_chat_full
     "voice_chat_removed" -> R.string.error_voice_chat_removed

@@ -1431,6 +1431,43 @@ export const adventRewards = pgTable("advent_rewards", {
   check("advent_rewards_doors_opened_check", sql`${table.doorsOpened} between 0 and 23`),
 ]);
 
+export const dataExportStatuses = ["queued", "running", "ready", "failed", "expired"] as const;
+
+export const dataExports = pgTable("data_exports", {
+  id: uuid().defaultRandom().primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  status: text().$type<(typeof dataExportStatuses)[number]>().notNull().default("queued"),
+  requestedAt: timestamp("requested_at", { withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  runAt: timestamp("run_at", { withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  lease: uuid(),
+  leaseUntil: timestamp("lease_until", { withTimezone: true, precision: 3 }),
+  attempts: integer().notNull().default(0),
+  startedAt: timestamp("started_at", { withTimezone: true, precision: 3 }),
+  readyAt: timestamp("ready_at", { withTimezone: true, precision: 3 }),
+  expiresAt: timestamp("expires_at", { withTimezone: true, precision: 3 }),
+  encryptedKey: text("encrypted_key"),
+}, (table) => [
+  uniqueIndex("data_exports_user_active_idx").on(table.userId).where(sql`${table.status} in ('queued', 'running')`),
+  index("data_exports_user_idx").on(table.userId, table.requestedAt.desc()),
+  index("data_exports_due_idx").on(table.requestedAt).where(sql`${table.status} in ('queued', 'running')`),
+  index("data_exports_expiry_idx").on(table.expiresAt).where(sql`${table.status} = 'ready'`),
+  check("data_exports_status_check", sql`${table.status} in (${sqlList(dataExportStatuses)})`),
+  check("data_exports_lease_check", sql`(${table.status} = 'running') = (${table.lease} is not null) and (${table.lease} is null) = (${table.leaseUntil} is null)`),
+  check("data_exports_ready_check", sql`(${table.status} = 'ready') = (${table.encryptedKey} is not null) and (${table.status} <> 'ready' or (${table.readyAt} is not null and ${table.expiresAt} is not null))`),
+]);
+
+export const dataExportFiles = pgTable("data_export_files", {
+  exportId: uuid("export_id").notNull().references(() => dataExports.id, { onDelete: "cascade" }),
+  part: integer().notNull(),
+  objectKey: text("object_key").notNull().unique("data_export_files_object_key_unique"),
+  uploadId: text("upload_id"),
+  bytes: bigint({ mode: "number" }),
+}, (table) => [
+  primaryKey({ columns: [table.exportId, table.part] }),
+  check("data_export_files_part_check", sql`${table.part} >= 1`),
+  check("data_export_files_bytes_check", sql`${table.bytes} > 0`),
+]);
+
 export const contactMessages = pgTable("contact_messages", {
   id: uuid().defaultRandom().primaryKey(),
   name: text(),

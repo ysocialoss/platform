@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -19,6 +20,8 @@ async function walk(directory, prefix = "") {
 
 const missing = () => Object.assign(new Error("NoSuchKey"), { name: "NoSuchKey", $metadata: { httpStatusCode: 404 } });
 
+const uploads = new Map();
+
 S3Client.prototype.send = async function send(command) {
   const name = command.constructor.name;
   const input = command.input;
@@ -32,7 +35,29 @@ S3Client.prototype.send = async function send(command) {
   if (name === "GetObjectCommand") {
     const data = await readFile(location(input.Key)).catch(() => null);
     if (!data) throw missing();
+    const range = /^bytes=(\d+)-(\d+)$/.exec(input.Range ?? "");
+    if (range) return { Body: { transformToByteArray: async () => new Uint8Array(data.subarray(Number(range[1]), Number(range[2]) + 1)) } };
     return { Body: { transformToByteArray: async () => new Uint8Array(data) } };
+  }
+  if (name === "CreateMultipartUploadCommand") {
+    const id = randomUUID();
+    uploads.set(id, []);
+    return { UploadId: id };
+  }
+  if (name === "UploadPartCommand") {
+    uploads.get(input.UploadId)[input.PartNumber - 1] = Buffer.from(input.Body);
+    return { ETag: `"${input.PartNumber}"` };
+  }
+  if (name === "CompleteMultipartUploadCommand") {
+    const file = location(input.Key);
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, Buffer.concat(uploads.get(input.UploadId)));
+    uploads.delete(input.UploadId);
+    return {};
+  }
+  if (name === "AbortMultipartUploadCommand") {
+    uploads.delete(input.UploadId);
+    return {};
   }
   if (name === "DeleteObjectCommand") {
     await rm(location(input.Key), { force: true });

@@ -70,9 +70,8 @@ test("accounts delete themselves after confirming the handle, and post counts ar
     const uploaded = await call(pending, "PUT", "/api/avatars/me", {});
     assert.notEqual(uploaded.status, 403);
     assert.equal((await call(pending, "PATCH", "/api/profiles/me", { bio: "x" }, "https://evil.invalid")).status, 403);
-    const exported = await call(pending, "GET", "/api/me/export");
-    assert.equal(exported.status, 200);
-    await exported.arrayBuffer();
+    assert.equal((await call(pending, "GET", "/api/me/exports")).status, 200);
+    assert.notEqual((await call(pending, "POST", "/api/me/exports")).status, 403);
     // Approval still gates everything social.
     for (const [method, path, body] of [
       ["POST", "/api/posts", { content: "hello" }],

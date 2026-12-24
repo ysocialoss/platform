@@ -106,6 +106,10 @@ export const env = z
       .int()
       .min(1000)
       .default(30_000),
+    DATA_EXPORT_WINDOW_START: z.coerce.number().int().min(0).max(23).default(2),
+    DATA_EXPORT_WINDOW_END: z.coerce.number().int().min(0).max(23).default(6),
+    DATA_EXPORT_MAX_WAIT_HOURS: z.coerce.number().int().min(1).max(336).default(48),
+    DATA_EXPORT_CONCURRENCY: z.coerce.number().int().min(1).max(20).default(1),
     LIVE_MAX_STREAMS: z.coerce.number().int().min(0).default(2000),
     SHUTDOWN_DRAIN_MS: z.coerce.number().int().min(0).max(60_000).default(0),
     SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().min(1000).default(20_000),

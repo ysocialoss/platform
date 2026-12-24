@@ -61,3 +61,18 @@ export async function getAvatar(key: string) {
     throw new AuthError(503, "avatar_storage_unavailable");
   }
 }
+
+export async function readMedia(key: string, signal: AbortSignal) {
+  const { client, bucket } = requireAvatarStorage();
+  try {
+    const object = await client.send(
+      new GetObjectCommand({ Bucket: bucket, Key: key }),
+      { abortSignal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]) },
+    );
+    if (!object.Body) throw new Error("Missing media body");
+    return await object.Body.transformToByteArray();
+  } catch (error) {
+    if (error instanceof Error && (error.name === "NoSuchKey" || error.name === "NotFound")) return null;
+    throw error;
+  }
+}
