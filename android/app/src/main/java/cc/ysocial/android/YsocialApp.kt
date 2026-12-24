@@ -68,6 +68,8 @@ import cc.ysocial.android.celebrations.CelebrationsController
 import cc.ysocial.shared.api.CelebrationsApi
 import cc.ysocial.android.advent.AdventController
 import cc.ysocial.shared.api.AdventApi
+import cc.ysocial.android.newyear.NewYearController
+import cc.ysocial.shared.api.NewYearApi
 
 /** Holds what lives as long as the process: the API client and the signed-in session. */
 class YsocialApp : Application(), SingletonImageLoader.Factory {
@@ -192,6 +194,10 @@ class YsocialApp : Application(), SingletonImageLoader.Factory {
     lateinit var celebrations: CelebrationsController
         private set
 
+    /** The viewer's rocket and the show on New Year's Eve. */
+    lateinit var newYear: NewYearController
+        private set
+
     /** The viewer's Advent calendar. */
     lateinit var advent: AdventController
         private set
@@ -280,6 +286,7 @@ class YsocialApp : Application(), SingletonImageLoader.Factory {
         presence = PresenceController(PresenceApi(httpClient), scope)
         celebrations = CelebrationsController(CelebrationsApi(httpClient), scope)
         advent = AdventController(AdventApi(httpClient), celebrations, getSharedPreferences("celebrations", MODE_PRIVATE), scope)
+        newYear = NewYearController(NewYearApi(httpClient), celebrations, scope)
         realtime = RealtimeController(
             liveFeed = LiveFeed(httpClient),
             dmSocket = DmSocket(httpClient, BuildConfig.API_URL),

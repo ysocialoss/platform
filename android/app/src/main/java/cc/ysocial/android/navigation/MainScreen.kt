@@ -1,6 +1,7 @@
 package cc.ysocial.android.navigation
 
 import cc.ysocial.android.advent.LocalAdvent
+import cc.ysocial.android.newyear.LocalNewYear
 import cc.ysocial.android.ui.components.LocalSidebarPresence
 import cc.ysocial.shared.contract.EveStar
 import cc.ysocial.shared.contract.PaintDefinition
@@ -192,6 +193,7 @@ fun MainScreen(
                 onBlockedAccounts = onBlockedAccounts,
                 onMore = { moreOpen = true },
                 onAdvent = if (LocalAdvent.current?.available == true) ({ onMenuItem(HomeMenuItem.Advent) }) else null,
+                onRocket = if (LocalNewYear.current?.builderOpen == true) ({ onMenuItem(HomeMenuItem.Rocket) }) else null,
                 onContact = { onMenuItem(HomeMenuItem.Contact) },
                 onSignIn = onSignIn,
                 onSignOut = onSignOut,

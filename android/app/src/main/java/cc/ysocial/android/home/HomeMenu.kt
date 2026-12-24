@@ -64,6 +64,8 @@ enum class HomeMenuItem(@StringRes val label: Int, @DrawableRes val icon: Int, p
     Events(R.string.menu_events, LucideR.drawable.lucide_ic_trophy, null),
     /** Only in December. */
     Advent(R.string.advent_calendar, LucideR.drawable.lucide_ic_gift, null),
+    /** Around New Year's Eve, while rockets can be built. */
+    Rocket(R.string.rocket_yours, LucideR.drawable.lucide_ic_rocket, null),
     Report(R.string.menu_report, LucideR.drawable.lucide_ic_flag, "/report"),
     Bug(R.string.menu_bug, LucideR.drawable.lucide_ic_bug, "/bug"),
     Privacy(R.string.menu_privacy, LucideR.drawable.lucide_ic_file_text, "/legal/privacy"),

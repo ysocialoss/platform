@@ -1,6 +1,10 @@
 package cc.ysocial.android.post
 
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import cc.ysocial.android.ui.components.ActionMenuSheet
 import cc.ysocial.android.ui.components.ActionMenuItem
@@ -26,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
@@ -36,6 +41,8 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import cc.ysocial.android.R
+import cc.ysocial.android.newyear.LocalNewYear
+import cc.ysocial.android.newyear.LocalNewYearConfetti
 import cc.ysocial.android.share.LocalShare
 import cc.ysocial.android.share.ShareTarget
 import cc.ysocial.android.ui.components.AnimatedCounter
@@ -70,14 +77,22 @@ internal fun PostActions(post: Post, modifier: Modifier = Modifier) {
     val replyHandler = LocalReplyHandler.current
     val quoteHandler = LocalQuoteHandler.current
     val share = LocalShare.current
+    // Only for people who can take part, so never for likes that ask to sign in.
+    val festive = LocalNewYear.current?.festive == true
+    val confetti = LocalNewYearConfetti.current
+    val density = LocalDensity.current.density
+    val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
     PostActionRow(
         state = state,
-        onLike = { interactions.toggleLike(post) },
+        onLike = {
+            if (festive && !state.liked) place[0]?.takeIf { it.isAttached }?.let { confetti?.throwFrom(it.boundsInRoot().run { Offset(left + 15 * density, center.y) }, like = true) }
+            interactions.toggleLike(post)
+        },
         onReply = { replyHandler?.invoke(post) },
         onRepost = { interactions.toggleRepost(post) },
         onQuote = quoteHandler?.let { quote -> { quote(post) } },
         onShare = share?.let { open -> { open(ShareTarget.post(post)) } },
-        modifier = modifier,
+        modifier = if (festive) modifier.onGloballyPositioned { place[0] = it } else modifier,
     )
 }
 
