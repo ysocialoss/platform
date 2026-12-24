@@ -48,9 +48,15 @@ internal class ShowPlan(val flyers: List<Flyer>, val ownBoom: Float, val end: Fl
             val spots = ArrayList<Pair<Float, Float>>()
             spots += w / 2 to h * 0.56f
             val edge = maxOf(30f, w * 0.06f)
+            // Hearts and cats need room around them to be readable.
+            val room = 0.25f * min(w, h)
             // Each takes the emptiest of a few random spots, with extra room around the viewer's own.
-            repeat(count) {
-                spots += List(40) { edge + random.nextFloat() * (w - edge * 2) to h * (0.2f + random.nextFloat() * 0.62f) }
+            for (guest in others) {
+                val figure = guest.explosion == RocketExplosion.HEART || guest.explosion == RocketExplosion.CAT
+                val left = if (figure) room * 1.2f else edge
+                val top = if (figure) maxOf(h * 0.2f, room * 1.4f) else h * 0.2f
+                val bottom = if (figure) min(h * 0.82f, h - room * 0.8f) else h * 0.82f
+                spots += List(40) { left + random.nextFloat() * (w - left * 2) to top + random.nextFloat() * (bottom - top) }
                     .maxBy { (x, y) ->
                         var near = Float.MAX_VALUE
                         spots.forEachIndexed { index, (otherX, otherY) ->
@@ -64,14 +70,8 @@ internal class ShowPlan(val flyers: List<Flyer>, val ownBoom: Float, val end: Fl
             val lastArrival = if (count == 0) OWN_START + 10 else FIRST_GUEST + joinGap * (count - 1) + TRAVEL
             val firstBoom = lastArrival + 3
             val order = others.indices.shuffled(random)
-            // Hearts and cats need room around them to be readable.
-            val room = 0.25f * min(w, h)
             val guests = others.mapIndexed { index, guest ->
-                var (x, y) = spots[index + 1]
-                if (guest.explosion == RocketExplosion.HEART || guest.explosion == RocketExplosion.CAT) {
-                    x = x.coerceIn(room * 1.2f, w - room * 1.2f)
-                    y = y.coerceIn(room * 1.4f, maxOf(room * 1.4f, h - room * 0.8f))
-                }
+                val (x, y) = spots[index + 1]
                 val start = FIRST_GUEST + index * joinGap + if (index == 0) 0f else (random.nextFloat() - 0.5f) * joinGap * 0.7f
                 Flyer(
                     rocket = guest,

@@ -41,14 +41,20 @@ export function planShow(
   );
   const spots = [{ x: w / 2, y: h * 0.56 }];
   const edge = Math.max(30, w * 0.06);
+  // Hearts and cats need room around them to be readable.
+  const room = 0.25 * Math.min(w, h);
   // Each takes the emptiest of a few random spots, with extra room around the viewer's own.
-  for (let guest = 0; guest < count; guest++) {
+  for (const { explosion } of others) {
+    const figure = explosion === "heart" || explosion === "cat";
+    const left = figure ? room * 1.2 : edge;
+    const top = Math.max(h * 0.2, figure ? room * 1.4 : 0);
+    const bottom = Math.min(h * 0.82, figure ? h - room * 0.8 : h);
     let best = spots[0];
     let farthest = -1;
     for (let attempt = 0; attempt < 40; attempt++) {
       const spot = {
-        x: edge + random() * (w - edge * 2),
-        y: h * (0.2 + random() * 0.62),
+        x: left + random() * (w - left * 2),
+        y: top + random() * (bottom - top),
       };
       const near = Math.min(
         ...spots.map(
@@ -60,14 +66,6 @@ export function planShow(
     }
     spots.push(best);
   }
-  // Hearts and cats need room around them to be readable.
-  others.forEach(({ explosion }, index) => {
-    if (explosion !== "heart" && explosion !== "cat") return;
-    const room = 0.25 * Math.min(w, h);
-    const spot = spots[index + 1];
-    spot.x = Math.min(w - room * 1.2, Math.max(room * 1.2, spot.x));
-    spot.y = Math.min(h - room * 0.8, Math.max(room * 1.4, spot.y));
-  });
   const joinGap = count ? Math.min(5, 34 / count) : 0;
   const boomGap = count ? Math.min(2.3, 25 / count) : 0;
   const lastArrival = count
