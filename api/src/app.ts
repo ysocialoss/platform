@@ -24,6 +24,7 @@ import topics from "./topics.ts";
 import search from "./search.ts";
 import paints from "./paints.ts";
 import advent from "./advent.ts";
+import newYear from "./new-year.ts";
 import celebrations from "./celebrations.ts";
 import eventRoutes from "./events.ts";
 import dms from "./dms.ts";
@@ -43,6 +44,7 @@ import contact from "./contact.ts";
 import ipaddr from "ipaddr.js";
 import { isIP } from "node:net";
 import dataExport from "./data-export.ts";
+import { startDataExports } from "./data-export-jobs.ts";
 import gifMedia from "./gif-media.ts";
 import songs from "./songs.ts";
 import { userModeration } from "./moderation.ts";
@@ -132,6 +134,7 @@ app.use("/api/dms", dms);
 app.use("/api/profiles", profiles);
 app.use("/api/paints", paints);
 app.use("/api/advent", advent);
+app.use("/api/new-year", newYear);
 app.use("/api/celebrations", celebrations);
 app.use("/api/events", eventRoutes);
 app.use("/api/github", github);
@@ -198,6 +201,7 @@ if (import.meta.main) {
   let stopDmCallSweeper = () => {};
   let stopSongLinks = () => {};
   let stopImageMetadata = () => {};
+  let stopDataExports = async () => {};
   const stopMemoryMonitor = startMemoryMonitor();
   const server = app.listen(env.PORT, () =>
     console.info(`API listening on port ${env.PORT}`),
@@ -224,8 +228,9 @@ if (import.meta.main) {
       stopSongLinks();
       stopImageMetadata();
       stopMemoryMonitor();
+      const dataExportsStopped = stopDataExports();
       setTimeout(() => {
-        server.close(() => { void pool.end(); });
+        server.close(() => { void dataExportsStopped.finally(() => pool.end()); });
         server.closeIdleConnections();
         setTimeout(() => {
           server.closeAllConnections();
@@ -300,8 +305,12 @@ if (import.meta.main) {
       to_regclass('public.github_connections') IS NOT NULL AND
       to_regclass('public.github_link_attempts') IS NOT NULL AND
       to_regclass('public.contact_messages') IS NOT NULL AND
+      to_regclass('public.data_exports') IS NOT NULL AND
+      to_regclass('public.data_export_files') IS NOT NULL AND
       to_regclass('public.advent_doors') IS NOT NULL AND
       to_regclass('public.advent_rewards') IS NOT NULL AND
+      to_regclass('public.new_year_rockets') IS NOT NULL AND
+      to_regclass('public.new_year_invites') IS NOT NULL AND
       to_regclass('public.github_contribution_jobs') IS NOT NULL AND
       to_regclass('public.feed_events') IS NOT NULL AND
       to_regclass('public.moderation_decisions') IS NOT NULL AND
@@ -333,6 +342,7 @@ if (import.meta.main) {
     stopDmCallSweeper = startDmCallSweeper();
     stopSongLinks = startSongLinks();
     stopImageMetadata = startImageMetadataBackfill();
+    stopDataExports = startDataExports();
     startupReady = true;
   } catch (error) {
     if (!shutdown.signal.aborted) {

@@ -8,6 +8,7 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { unzipSync, strFromU8 } from "fflate";
 import pg from "pg";
 import sharp from "sharp";
+import { fakeR2 } from "./helpers/fake-r2.mjs";
 
 config({ path: new URL("../.env", import.meta.url), quiet: true });
 
@@ -26,6 +27,12 @@ test("legal, data rights, moderation transparency and safety", async (t) => {
       APP_ORIGIN: "http://localhost:3000",
       ADMIN_ORIGIN: "http://localhost:3200",
       SESSION_ENCRYPTION_KEY: "a".repeat(64),
+      R2_ACCOUNT_ID: "a".repeat(32),
+      R2_BUCKET: "compliance-tests",
+      R2_ACCESS_KEY_ID: "test",
+      R2_SECRET_ACCESS_KEY: "test",
+      DATA_EXPORT_WINDOW_START: "0",
+      DATA_EXPORT_WINDOW_END: "0",
       NSFW_CHECK_URL: "http://127.0.0.1:9",
       OPERATOR_NAME: "",
       OPERATOR_ADDRESS: "",
@@ -42,6 +49,8 @@ test("legal, data rights, moderation transparency and safety", async (t) => {
     const { hash } = await import("../src/auth/secrets.ts");
     const { termsVersion } = await import("../src/legal.ts");
     const { runRetention } = await import("../src/retention.ts");
+    const { processDataExport } = await import("../src/data-export-jobs.ts");
+    fakeR2(t, (await import("../src/storage/r2.ts")).avatarStorage);
     const { setHashMatcher } = await import("../src/safety/hash-match.ts");
     await migrate(database.db, { migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)) });
     const query = (text, values) => database.pool.query(text, values);
@@ -135,7 +144,10 @@ test("legal, data rights, moderation transparency and safety", async (t) => {
       const chat = await post(alice, "my voice chat");
       await query("INSERT INTO voice_chats (post_id, host_id, audience, muted_ids, ended_at) VALUES ($1, $2, 'people', ARRAY[$3::uuid], now())", [chat, alice.id, bob.id]);
       await query("INSERT INTO voice_chat_invitees (post_id, user_id) VALUES ($1, $2)", [chat, bob.id]);
-      const response = await call(alice, "GET", "/api/me/export");
+      assert.equal((await call(alice, "POST", "/api/me/exports")).status, 202);
+      assert.equal(await processDataExport(), true);
+      const { download } = await (await call(alice, "GET", "/api/me/exports")).json();
+      const response = await call(alice, "GET", `/api/me/exports/${download.id}/files/1`);
       assert.equal(response.status, 200);
       assert.equal(response.headers.get("content-type"), "application/zip");
       const files = unzipSync(new Uint8Array(await response.arrayBuffer()));
@@ -150,7 +162,7 @@ test("legal, data rights, moderation transparency and safety", async (t) => {
       assert.equal(hosted.post_id, chat);
       assert.deepEqual(hosted.invited, ["bob"]);
       assert.deepEqual(hosted.muted, ["bob"]);
-      assert.equal((await call(alice, "GET", "/api/me/export")).status, 429);
+      assert.equal((await call(alice, "POST", "/api/me/exports")).status, 429);
     });
 
     await t.test("illegal content notices need an explanation and good faith", async () => {

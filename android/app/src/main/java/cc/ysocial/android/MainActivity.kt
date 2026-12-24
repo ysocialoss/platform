@@ -165,6 +165,12 @@ import cc.ysocial.android.celebrations.LocalCelebrations
 import cc.ysocial.android.ui.components.LocalEveStarSince
 import cc.ysocial.android.advent.AdventController
 import cc.ysocial.android.advent.LocalAdvent
+import cc.ysocial.android.newyear.LocalNewYear
+import cc.ysocial.android.newyear.LocalNewYearConfetti
+import cc.ysocial.android.newyear.NewYearConfetti
+import cc.ysocial.android.newyear.NewYearController
+import cc.ysocial.android.newyear.NewYearHost
+import cc.ysocial.android.newyear.RocketStep
 import cc.ysocial.android.celebrations.LocalOwnPicture
 import cc.ysocial.shared.network.MediaUrl
 import cc.ysocial.android.celebrations.OwnPicture
@@ -207,6 +213,8 @@ class MainActivity : ComponentActivity() {
                         LocalPostMedia provides app.postMedia,
                         LocalCelebrations provides app.celebrations,
                         LocalAdvent provides app.advent,
+                        LocalNewYear provides app.newYear,
+                        LocalNewYearConfetti provides remember { NewYearConfetti() },
                         LocalEveStarSince provides app.celebrations.today.eveStarSince,
                         LocalSidebarPresence provides remember { SidebarPresence() },
                     ) {
@@ -240,6 +248,7 @@ class MainActivity : ComponentActivity() {
                                 recentSearches = app.recentSearches,
                                 accountApis = app.accountApis,
                                 advent = app.advent,
+                                newYear = app.newYear,
                                 push = app.push,
                                 voiceChat = app.voiceChat,
                                 presence = app.presence,
@@ -305,6 +314,7 @@ private fun AuthGate(
     recentSearches: RecentSearches,
     accountApis: AccountApis,
     advent: AdventController,
+    newYear: NewYearController,
     push: PushController,
     voiceChat: VoiceChatController,
     presence: PresenceController,
@@ -342,6 +352,7 @@ private fun AuthGate(
             dm.viewerChanged(dmUserId)
             presence.viewerChanged(dmUserId)
             advent.viewerChanged(dmUserId)
+            newYear.viewerChanged(dmUserId)
         }
     }
     LaunchedEffect(account?.handle, dmUserId, viewerKnown) { if (viewerKnown) homeFeeds.viewerChanged(dmUserId) }
@@ -630,6 +641,7 @@ private fun AuthGate(
                         item == HomeMenuItem.Contact -> contactOpen = true
                         url != null -> openInBrowser(context, url)
                         item == HomeMenuItem.Advent -> advent.openCalendar()
+                        item == HomeMenuItem.Rocket -> newYear.open(RocketStep.Build)
                         item == HomeMenuItem.Events -> eventsOpen = true
                         else -> changelogOpen = true
                     }
@@ -894,6 +906,7 @@ private fun AuthGate(
         if (interactions.approvalPrompt) {
             ApprovalPromptDialog(onDismiss = interactions::dismissApprovalPrompt)
         }
+        NewYearHost(newYear)
         interactions.signInPrompt?.let { prompt ->
             LoginPromptDialog(
                 prompt = prompt,

@@ -598,20 +598,21 @@ export function gifMediaUrl<T extends string | null | undefined>(url: T): T {
     return url;
   }
 }
-export async function downloadDataExport() {
-  const response = await fetch("/api/me/export", { credentials: "same-origin", signal: AbortSignal.timeout(120_000) });
-  if (!response.ok) {
-    const parsed = z.object({ error: z.string() }).safeParse(await response.json().catch(() => null));
-    throw new ApiError(response.status, parsed.success ? parsed.data.error : "unexpected_response", "GET /api/me/export");
-  }
-  const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "ysocial-export.zip";
-  const url = URL.createObjectURL(await response.blob());
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
+const dataExportSchema = z.object({
+  available: z.boolean(),
+  status: z.enum(["none", "queued", "running", "ready", "failed", "expired"]),
+  requestedAt: z.nullable(z.string()),
+  expectedAt: z.nullable(z.string()),
+  nextRequestAt: z.nullable(z.string()),
+  download: z.nullable(z.object({
+    id: z.uuid(),
+    readyAt: z.string(),
+    expiresAt: z.string(),
+    files: z.array(z.object({ part: z.number(), bytes: z.number() })),
+  })),
+});
+export type DataExportState = z.infer<typeof dataExportSchema>;
+export const dataExportFileUrl = (id: string, part: number) => `/api/me/exports/${id}/files/${part}`;
 const notificationsSchema = z.object({
   notifications: z.array(notificationSchema),
   hideContent: z.optional(z.boolean()),
@@ -768,6 +769,10 @@ function friendlyMessage(error: unknown) {
       return "This profile does not exist.";
     if (error.message === "invalid_profile")
       return "Check your profile details, then try again.";
+    if (error.message === "rocket_locked")
+      return "Rockets are locked now.";
+    if (error.message === "new_year_show_closed")
+      return "There are no fireworks right now.";
     if (error.message === "paint_not_owned")
       return "You do not own this paint.";
     if (error.message === "paint_not_found" || error.message === "invalid_paint")
@@ -860,7 +865,11 @@ function friendlyMessage(error: unknown) {
     if (error.message === "invalid_report_url")
       return "Paste a link to a ysocial post or profile.";
     if (error.message === "export_rate_limited")
-      return "You requested an export recently. Try again in 15 minutes.";
+      return "You can request one export every 24 hours. Try again later.";
+    if (error.message === "export_unavailable")
+      return "Exports aren't available right now. Try again later or contact us by email.";
+    if (error.message === "export_not_found")
+      return "This export is no longer available. Request a new one.";
     if (error.message === "already_appealed")
       return "You already appealed this decision.";
     if (error.message === "appeal_window_closed")
@@ -1304,6 +1313,11 @@ export const api = {
     request("/api/feed/preferences", feedPreferencesSchema, "PATCH", { personalize }, AbortSignal.timeout(10_000)),
   clearFeedActivity: () =>
     request("/api/feed/reset", z.object({ cleared: z.number() }), "POST", undefined, AbortSignal.timeout(15_000)),
+  dataExport: (signal?: AbortSignal) => request("/api/me/exports", dataExportSchema, "GET", undefined, signal),
+  requestDataExport: () =>
+    request("/api/me/exports", dataExportSchema, "POST", undefined, AbortSignal.timeout(15_000)),
+  deleteDataExport: (id: string) =>
+    request(`/api/me/exports/${id}`, z.undefined(), "DELETE", undefined, AbortSignal.timeout(15_000)),
   search: (query: string, signal?: AbortSignal) =>
     request(
       `/api/search?q=${encodeURIComponent(query)}`,

@@ -31,6 +31,8 @@ private fun errorText(error: ApiError): Int = when (error.code) {
     "report_rate_limited" -> R.string.error_report_rate_limited
     "handle_taken" -> R.string.error_handle_taken
     "invalid_profile" -> R.string.error_check_profile
+    "rocket_locked" -> R.string.error_rocket_locked
+    "new_year_show_closed" -> R.string.error_new_year_show_closed
     "paint_not_owned" -> R.string.error_paint_not_owned
     "paint_not_found", "invalid_paint" -> R.string.error_paint_gone
     "invalid_banner" -> R.string.error_invalid_banner
@@ -59,6 +61,8 @@ private fun errorText(error: ApiError): Int = when (error.code) {
     "invalid_confirmation" -> R.string.error_invalid_confirmation
     "protected_account" -> R.string.error_protected_account
     "export_rate_limited" -> R.string.error_export_rate_limited
+    "export_unavailable" -> R.string.your_data_unavailable
+    "export_not_found" -> R.string.error_export_gone
     "voice_chat_ended" -> R.string.error_voice_chat_ended
     "voice_chat_full" -> R.string.error_voice_chat_full
     "voice_chat_removed" -> R.string.error_voice_chat_removed

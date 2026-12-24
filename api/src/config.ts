@@ -93,6 +93,7 @@ export const env = z
     // shared across replicas through the rate_limits table. false turns every limit off.
     RATE_LIMITS_ENABLED: z.stringbool().default(true),
     STAGING_LOGIN: z.stringbool().default(false),
+    CELEBRATIONS_TEST_NOW: blank(z.coerce.date()),
     RATE_LIMIT_IP_PER_MINUTE: z.coerce.number().int().min(1).default(600),
     ANDROID_LATEST_URL: z.url({ protocol: /^https$/ }).default("https://github.com/ysocialoss/platform/releases/download/android-latest/latest.json"),
     NODE_ENV: z
@@ -106,6 +107,10 @@ export const env = z
       .int()
       .min(1000)
       .default(30_000),
+    DATA_EXPORT_WINDOW_START: z.coerce.number().int().min(0).max(23).default(2),
+    DATA_EXPORT_WINDOW_END: z.coerce.number().int().min(0).max(23).default(6),
+    DATA_EXPORT_MAX_WAIT_HOURS: z.coerce.number().int().min(1).max(336).default(48),
+    DATA_EXPORT_CONCURRENCY: z.coerce.number().int().min(1).max(20).default(1),
     LIVE_MAX_STREAMS: z.coerce.number().int().min(0).default(2000),
     SHUTDOWN_DRAIN_MS: z.coerce.number().int().min(0).max(60_000).default(0),
     SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().min(1000).default(20_000),
@@ -127,6 +132,12 @@ if (
   [env.APP_ORIGIN, env.ADMIN_ORIGIN].some((origin) => origin && productionHosts.has(new URL(origin).hostname))
 ) {
   throw new Error("STAGING_LOGIN is not allowed on a production origin");
+}
+if (
+  env.CELEBRATIONS_TEST_NOW &&
+  [env.APP_ORIGIN, env.ADMIN_ORIGIN].some((origin) => origin && productionHosts.has(new URL(origin).hostname))
+) {
+  throw new Error("CELEBRATIONS_TEST_NOW is not allowed on a production origin");
 }
 
 if (env.LIVEKIT_URL && (!env.LIVEKIT_API_KEY || !env.LIVEKIT_API_SECRET)) {

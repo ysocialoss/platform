@@ -107,13 +107,30 @@ class AccountApisTest {
 
     @Test
     fun exportsAndDeletes() = runTest {
-        val file = AccountApi(client("zip", HttpStatusCode.OK, HttpHeaders.ContentDisposition to "attachment; filename=\"kit.zip\"")).exportData()
-        assertEquals("kit.zip", file.fileName)
-        assertEquals("zip", file.bytes.decodeToString())
+        val state = AccountApi(
+            client(
+                """{"available": true, "status": "ready", "requestedAt": "2026-12-01T00:00:00.000Z", "expectedAt": null,
+                   "nextRequestAt": null, "download": {"id": "e1", "readyAt": "2026-12-02T02:00:00.000Z",
+                   "expiresAt": "2026-12-09T02:00:00.000Z", "files": [{"part": 1, "bytes": 3}]}}""",
+            ),
+        ).dataExport()
+        assertTrue(state.canRequest)
+        val download = state.download!!
+        var saved = ""
+        AccountApi(client("zip")).downloadDataExport(download.id, download.files.single()) { saved += it.decodeToString() }
+        assertEquals("zip", saved)
+        assertEquals("GET /api/me/exports/e1/files/1", requests.last())
+        assertFailsWith<IllegalStateException> {
+            AccountApi(client("zi")).downloadDataExport(download.id, download.files.single()) {}
+        }
+        val queued = AccountApi(client("""{"available": true, "status": "queued"}""", HttpStatusCode.Accepted)).requestDataExport()
+        assertTrue(queued.isPending)
+        assertFalse(queued.canRequest)
+        assertEquals("POST /api/me/exports", requests.last())
         AccountApi(client("", HttpStatusCode.NoContent)).deleteAccount("kit")
         assertEquals("""{"handle":"kit"}""", bodies.last())
         val limited = AccountApi(client("""{"error": "export_rate_limited"}""", HttpStatusCode.TooManyRequests))
-        assertEquals("export_rate_limited", assertFailsWith<ApiError> { limited.exportData() }.code)
+        assertEquals("export_rate_limited", assertFailsWith<ApiError> { limited.requestDataExport() }.code)
     }
 
     @Test

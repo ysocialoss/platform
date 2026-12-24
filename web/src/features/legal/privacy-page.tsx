@@ -2,7 +2,7 @@ import { LegalLayout } from "./legal-layout";
 import { useOperator } from "./use-operator";
 import { collectedFeedData } from "./account-gates";
 
-export const privacyVersion = "2026-12-13";
+export const privacyVersion = "2026-12-24";
 
 const storageKeys = [
   { key: "theme, branding", de: "Gewähltes Farbschema und Logo", en: "Chosen colour scheme and logo" },
@@ -27,6 +27,8 @@ const retention = [
   { de: "Meldungen und ihre Momentaufnahmen", en: "Reports and their snapshots", value: { de: "6 Monate nach Abschluss, bei Weitergabe an Behörden 12 Monate", en: "6 months after closing, 12 months if passed to authorities" } },
   { de: "Moderationsentscheidungen und Beschwerden", en: "Moderation decisions and appeals", value: { de: "12 Monate", en: "12 months" } },
   { de: "Vom Bildfilter markierte Uploads", en: "Uploads flagged by the image filter", value: { de: "7 Tage", en: "7 days" } },
+  { de: "Datenexporte (verschlüsselte ZIP-Dateien)", en: "Data exports (encrypted ZIP files)", value: { de: "7 Tage nach Fertigstellung, oder bis du sie löschst oder einen neuen Export erhältst", en: "7 days after completion, or until you delete them or receive a new export" } },
+  { de: "Nachweis über angeforderte Datenexporte (Zeitpunkt und Status)", en: "Record of requested data exports (time and status)", value: { de: "12 Monate", en: "12 months" } },
   { de: "Kontaktnachrichten", en: "Contact messages", value: { de: "3 Monate nach Bearbeitung, unbearbeitet 12 Monate", en: "3 months after handling, 12 months if unhandled" } },
   { de: "Sitzungen", en: "Sessions", value: { de: "Bis zur Abmeldung, höchstens 30 Tage", en: "Until you log out, at most 30 days" } },
   { de: "Angefangene Anmeldungen ohne Profil", en: "Unfinished signups without a profile", value: { de: "30 Tage nach der letzten Anmeldung", en: "30 days after the last sign-in" } },
@@ -105,7 +107,7 @@ export function PrivacyPage() {
           <ul>
             <li>Hosting und Login (CNS): eigene Infrastruktur des Betreibers.</li>
             <li>Medienserver für Sprachchats (Weiterleitung von Audio, IP-Adressen und Verbindungsdaten, keine Speicherung von Audio): 24fire GmbH, Deutschland, als Auftragsverarbeiter; Server in der EU.</li>
-            <li>Auslieferung und Schutz der Website (Content-Delivery-Netzwerk, Cloudflare Tunnel) sowie Speicherung von Avataren, Bannern, Sprachnachrichten, Audiodateien, Beitragsbildern und verschlüsselten Anhängen von Direktnachrichten (Cloudflare R2, Speicherort EU): Cloudflare, Inc. als Auftragsverarbeiter; Standardvertragsklauseln und EU-US Data Privacy Framework.</li>
+            <li>Auslieferung und Schutz der Website (Content-Delivery-Netzwerk, Cloudflare Tunnel) sowie Speicherung von Avataren, Bannern, Sprachnachrichten, Audiodateien, Beitragsbildern, verschlüsselten Anhängen von Direktnachrichten und verschlüsselten Datenexporten (Cloudflare R2, Speicherort EU): Cloudflare, Inc. als Auftragsverarbeiter; Standardvertragsklauseln und EU-US Data Privacy Framework.</li>
             {hashMatching && <li>Abgleich mit bekannten Missbrauchsdarstellungen: Microsoft PhotoDNA.</li>}
             <li>GIF-Suche: KLIPY (nur Suchbegriff und pseudonyme Kennung).</li>
             <li>Song-Suche, Cover und Vorschauen: Deezer (nur Suchbegriff beziehungsweise Song-Kennung, keine Nutzerdaten); Links zu Streamingdiensten: Songlink (nur öffentliche Song-Adresse).</li>
@@ -120,7 +122,7 @@ export function PrivacyPage() {
           <h2>15. Deine Rechte</h2>
           <p>Du hast das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch (Art. 21 DSGVO) sowie das Recht, erteilte Einwilligungen zu widerrufen. Vieles geht direkt in der App:</p>
           <ul>
-            <li>Einstellungen, Datenschutz und Sicherheit: Daten als ZIP-Datei herunterladen und Feed-Daten löschen. Inhalte von Direktnachrichten sind Ende-zu-Ende-verschlüsselt und können nur auf deinen Geräten gelesen werden; der Export enthält ihre Metadaten.</li>
+            <li>Einstellungen, Datenschutz und Sicherheit: Daten als ZIP-Datei anfordern und herunterladen sowie Feed-Daten löschen. Exporte stellen wir in der Regel in der folgenden Nacht zusammen, spätestens beginnen wir damit nach etwa zwei Tagen. Du kannst alle 24 Stunden einen neuen Export anfordern. Brauchst du früher eine Kopie, schreib uns eine E-Mail. Die Dateien werden vor dem Speichern verschlüsselt und sind nur mit deiner Anmeldung abrufbar. Den Zeitpunkt und Status deiner Anfragen speichern wir, um die Erfüllung nachweisen zu können (Art. 6 Abs. 1 lit. c, Art. 5 Abs. 2 DSGVO). Inhalte von Direktnachrichten sind Ende-zu-Ende-verschlüsselt und können nur auf deinen Geräten gelesen werden; der Export enthält ihre Metadaten.</li>
             <li>Profil bearbeiten: Angaben berichtigen.</li>
             <li>Einstellungen, Verbindungen: verknüpfte Konten trennen.</li>
             <li>Einstellungen, Konto: Konto endgültig löschen.</li>
@@ -194,7 +196,7 @@ export function PrivacyPage() {
           <ul>
             <li>Hosting and login (CNS): the operator's own infrastructure.</li>
             <li>Media server for voice chats (relaying audio, IP addresses and connection data, no audio is stored): 24fire GmbH, Germany, as processor; servers in the EU.</li>
-            <li>Delivery and protection of the website (content delivery network, Cloudflare Tunnel) and storage of avatars, banners, voice notes, audio files, post images and encrypted direct message attachments (Cloudflare R2, EU data location): Cloudflare, Inc. as processor; standard contractual clauses and EU-US Data Privacy Framework.</li>
+            <li>Delivery and protection of the website (content delivery network, Cloudflare Tunnel) and storage of avatars, banners, voice notes, audio files, post images, encrypted direct message attachments and encrypted data exports (Cloudflare R2, EU data location): Cloudflare, Inc. as processor; standard contractual clauses and EU-US Data Privacy Framework.</li>
             {hashMatching && <li>Matching against known child sexual abuse material: Microsoft PhotoDNA.</li>}
             <li>GIF search: KLIPY (search term and pseudonymous identifier only).</li>
             <li>Song search, covers and previews: Deezer (search term or song ID only, no user data); links to streaming services: Songlink (public song address only).</li>
@@ -209,7 +211,7 @@ export function PrivacyPage() {
           <h2>15. Your rights</h2>
           <p>You have the right of access (Art. 15), rectification (Art. 16), erasure (Art. 17), restriction (Art. 18), data portability (Art. 20) and to object (Art. 21 GDPR), and to withdraw any consent. Much of this works directly in the app:</p>
           <ul>
-            <li>Settings, Privacy and safety: download your data as a ZIP file and clear feed data. Direct message content is end-to-end encrypted and can only be read on your devices; the export contains its metadata.</li>
+            <li>Settings, Privacy and safety: request and download your data as a ZIP file and clear feed data. We usually put exports together the following night and start after about two days at the latest. You can request a new export every 24 hours. If you need a copy sooner, write us an email. The files are encrypted before they are stored and can only be downloaded while you are signed in. We keep the time and status of your requests to be able to prove that we fulfilled them (Art. 6(1)(c), Art. 5(2) GDPR). Direct message content is end-to-end encrypted and can only be read on your devices; the export contains its metadata.</li>
             <li>Edit profile: correct your details.</li>
             <li>Settings, Connections: disconnect linked accounts.</li>
             <li>Settings, Account: delete your account permanently.</li>
