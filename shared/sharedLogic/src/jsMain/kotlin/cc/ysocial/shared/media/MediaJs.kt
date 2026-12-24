@@ -76,5 +76,74 @@ class MediaUrlJs private constructor() {
         /** The site icon of a link in a post. */
         @JsStatic
         fun linkPreviewIcon(postId: String, iconKey: String): String = MediaUrl.linkPreviewIcon(BASE, postId, iconKey)
+
+        /** An uploaded profile picture, by its file name. */
+        @JsStatic
+        fun avatar(file: String): String = MediaUrl.avatar(BASE, file)
+
+        /** An uploaded profile banner, by its file name. */
+        @JsStatic
+        fun banner(file: String): String = MediaUrl.banner(BASE, file)
+
+        /** A voice message or audio file, by its file name. */
+        @JsStatic
+        fun voice(file: String): String = MediaUrl.voice(BASE, file)
+
+        /** The icon of a profile badge, a one-colour mask, by its `icon` name. */
+        @JsStatic
+        fun badgeIcon(icon: String): String = MediaUrl.badgeIcon(BASE, icon)
+
+        /** The site icon of a verified domain. */
+        @JsStatic
+        fun domainIcon(domain: String): String = MediaUrl.domainIcon(BASE, domain)
+
+        /** An event's cover or an image in its texts. */
+        @JsStatic
+        fun eventAsset(slug: String, id: String): String = MediaUrl.eventAsset(BASE, slug, id)
+
+        /** An image in an event entry. */
+        @JsStatic
+        fun eventImage(slug: String, id: String): String = MediaUrl.eventImage(BASE, slug, id)
+
+        /** The PNG card shown when a post is linked elsewhere. */
+        @JsStatic
+        fun postCard(postId: String): String = MediaUrl.postCard(BASE, postId)
+
+        /** The PNG card shown when a profile is linked elsewhere. */
+        @JsStatic
+        fun profileCard(handle: String): String = MediaUrl.profileCard(BASE, handle)
+
+        /** The PNG card shown when an event is linked elsewhere. */
+        @JsStatic
+        fun eventCard(slug: String): String = MediaUrl.eventCard(BASE, slug)
+
+        /** The page with a post's Open Graph tags. */
+        @JsStatic
+        fun postMeta(postId: String): String = MediaUrl.postMeta(BASE, postId)
+
+        /** The page with a profile's Open Graph tags. */
+        @JsStatic
+        fun profileMeta(handle: String): String = MediaUrl.profileMeta(BASE, handle)
+
+        /** The page with an event's Open Graph tags. */
+        @JsStatic
+        fun eventMeta(slug: String): String = MediaUrl.eventMeta(BASE, slug)
+
+        /** An image attached to a post, for staff: hidden posts' too. */
+        @JsStatic
+        fun adminPostImage(imageId: String): String = MediaUrl.adminPostImage(BASE, imageId)
+
+        /** An upload the NSFW check rejected, for staff. */
+        @JsStatic
+        fun adminFlagImage(flagId: String): String = MediaUrl.adminFlagImage(BASE, flagId)
+
+        /** An event's cover or an image in its texts, for staff: drafts' too. */
+        @JsStatic
+        fun adminEventAsset(eventId: String, id: String): String = MediaUrl.adminEventAsset(BASE, eventId, id)
+
+        /** An image in an event entry, for staff: entries nobody approved too. */
+        @JsStatic
+        fun adminEventImage(eventId: String, submissionId: String, id: String): String =
+            MediaUrl.adminEventImage(BASE, eventId, submissionId, id)
     }
 }

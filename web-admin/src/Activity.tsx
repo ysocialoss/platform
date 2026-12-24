@@ -5,22 +5,29 @@ import {
   NonIdealState, PopoverNext, Tag,
 } from '@blueprintjs/core'
 import type { Intent } from '@blueprintjs/core'
+import { AdminDashboardApi } from '@ysocialoss/shared'
 import { z } from 'zod'
-import { AdminAccessError, adminRequest } from './adminApi'
+import { AdminAccessError, admin } from './adminApi'
 import { LoadingRows, LoadingStatus } from './LoadingState'
 import BarChart from './BarChart'
 
-const entry = z.object({
-  id: z.uuid(), actorId: z.uuid(), actorHandle: z.string(), targetId: z.uuid(), targetHandle: z.string(),
-  action: z.string(), detail: z.string().nullable(), createdAt: z.string(),
-})
-const activityPage = z.object({ entries: z.array(entry), hasNextPage: z.boolean(), total: z.number(), pageSize: z.number() })
-const facetsSchema = z.object({
-  actions: z.array(z.object({ action: z.string(), count: z.number() })),
-  actors: z.array(z.object({ id: z.uuid(), handle: z.string(), count: z.number() })),
-  totals: z.object({ total: z.number(), last24h: z.number(), last7d: z.number(), last30d: z.number(), first: z.string().nullable() }),
-  byDay: z.array(z.object({ day: z.string(), count: z.number() })),
-})
+type Entry = {
+  id: string
+  actorId: string
+  actorHandle: string
+  targetId: string
+  targetHandle: string
+  action: string
+  detail: string | null
+  createdAt: string
+}
+type ActivityPage = { entries: Entry[]; hasNextPage: boolean; total: number; pageSize: number }
+type Facets = {
+  actions: { action: string; count: number }[]
+  actors: { id: string; handle: string; count: number }[]
+  totals: { total: number; last24h: number; last7d: number; last30d: number; first: string | null }
+  byDay: { day: string; count: number }[]
+}
 
 const actionLabels: Record<string, string> = {
   clearBio: 'Cleared bio', clearAvatar: 'Cleared avatar', clearBanner: 'Cleared banner',
@@ -76,15 +83,12 @@ function filterParams(filters: Filters) {
 }
 
 // Date inputs are local calendar days; the API takes instants.
-function apiParams(filters: Filters, extra: Record<string, string> = {}) {
-  const params = filterParams(filters)
-  params.delete('size')
-  params.delete('from')
-  params.delete('to')
-  if (filters.from) params.set('from', new Date(filters.from + 'T00:00:00').toISOString())
-  if (filters.to) params.set('to', new Date(filters.to + 'T23:59:59.999').toISOString())
-  for (const [key, value] of Object.entries(extra)) params.set(key, value)
-  return params
+function apiQuery(filters: Filters) {
+  return {
+    ...Object.fromEntries(filterParams(filters)),
+    from: filters.from ? new Date(filters.from + 'T00:00:00').toISOString() : undefined,
+    to: filters.to ? new Date(filters.to + 'T23:59:59.999').toISOString() : undefined,
+  }
 }
 
 const hasFilters = (filters: Filters) => filterParams({ ...filters, sort: 'newest', size: 25 }).size > 0
@@ -98,8 +102,8 @@ export default function Activity({ onAccessLost, onOpenUser, onOpenPost }: {
   const [filters, setFilters] = useState(readFilters)
   const [searchInput, setSearchInput] = useState(filters.q)
   const [revision, setRevision] = useState(0)
-  const [result, setResult] = useState<z.infer<typeof activityPage> | null>(null)
-  const [facets, setFacets] = useState<z.infer<typeof facetsSchema> | null>(null)
+  const [result, setResult] = useState<ActivityPage | null>(null)
+  const [facets, setFacets] = useState<Facets | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [copied, setCopied] = useState('')
@@ -110,14 +114,14 @@ export default function Activity({ onAccessLost, onOpenUser, onOpenPost }: {
     return () => window.removeEventListener('popstate', restore)
   }, [])
 
-  const query = useMemo(() => apiParams(filters, { page: String(page), pageSize: String(filters.size) }).toString(), [filters, page])
+  const query = useMemo(() => ({ ...apiQuery(filters), page, pageSize: filters.size }), [filters, page])
 
   useEffect(() => {
     const controller = new AbortController()
-    adminRequest('/api/admin/activity?' + query, controller.signal)
+    admin<ActivityPage>(AdminDashboardApi.activity(query, controller.signal))
       .then(value => {
         if (controller.signal.aborted) return
-        setResult(activityPage.parse(value))
+        setResult(value)
         setError('')
         setLoading(false)
       })
@@ -131,8 +135,8 @@ export default function Activity({ onAccessLost, onOpenUser, onOpenPost }: {
 
   useEffect(() => {
     const controller = new AbortController()
-    adminRequest('/api/admin/activity/facets', controller.signal)
-      .then(value => { if (!controller.signal.aborted) setFacets(facetsSchema.parse(value)) })
+    admin<Facets>(AdminDashboardApi.activityFacets(controller.signal))
+      .then(value => { if (!controller.signal.aborted) setFacets(value) })
       .catch(cause => { if (cause instanceof AdminAccessError && !controller.signal.aborted) onAccessLost() })
     return () => controller.abort()
   }, [revision, onAccessLost])
@@ -178,7 +182,7 @@ export default function Activity({ onAccessLost, onOpenUser, onOpenPost }: {
     }
   }
 
-  const exportQuery = apiParams(filters, { sort: filters.sort }).toString()
+  const exportQuery = apiQuery(filters)
   const total = result?.total ?? 0
   const lastPage = Math.max(1, Math.ceil(total / filters.size))
   const first = total ? (page - 1) * filters.size + 1 : 0
@@ -198,8 +202,8 @@ export default function Activity({ onAccessLost, onOpenUser, onOpenPost }: {
       <H1 id="activity-heading">Activity history</H1>
       <div className="admin-heading-actions">
         <ButtonGroup>
-          <AnchorButton icon="export" href={'/api/admin/activity/export?format=csv&' + exportQuery} download disabled={!total}>Export CSV</AnchorButton>
-          <AnchorButton icon="code" href={'/api/admin/activity/export?format=json&' + exportQuery} download disabled={!total}>JSON</AnchorButton>
+          <AnchorButton icon="export" href={AdminDashboardApi.activityExportUrl(exportQuery, 'csv')} download disabled={!total}>Export CSV</AnchorButton>
+          <AnchorButton icon="code" href={AdminDashboardApi.activityExportUrl(exportQuery, 'json')} download disabled={!total}>JSON</AnchorButton>
         </ButtonGroup>
         <Button icon="refresh" variant="minimal" onClick={reload}>Refresh</Button>
       </div>

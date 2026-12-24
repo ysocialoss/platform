@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Callout, Icon, NonIdealState } from '@blueprintjs/core'
+import { MediaUrl } from '@ysocialoss/shared'
 import type { AdminPostGif, AdminPostSong } from './adminApi'
 
 export function PostGif({ gif, compact = false }: { gif: NonNullable<AdminPostGif>; compact?: boolean }) {
@@ -51,7 +52,7 @@ export default function PostPreview({ content, gif, song = null, voiceUrl, voice
   if (!gif && !imageId && song && !content) return <PostSong song={song} compact />
   if (!gif && !imageId) return <span className="admin-content-excerpt">{content || (voiceUrl ? voiceLabel : 'Open media post')}</span>
   return <span className="admin-post-preview">
-    {imageId ? <PostImage key={imageId} url={`/api/admin/post-images/${imageId}`} alt="" compact /> : gif && <PostGif gif={gif} compact />}
+    {imageId ? <PostImage key={imageId} url={MediaUrl.adminPostImage(imageId)} alt="" compact /> : gif && <PostGif gif={gif} compact />}
     <span className="admin-content-excerpt">{content || (imageId ? 'Image attachment' : gif?.title || 'GIF post')}</span>
   </span>
 }

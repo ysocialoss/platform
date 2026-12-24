@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { z } from "zod/mini";
+import { Changelog, ChangelogApi } from "@ysocialoss/shared";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -9,12 +9,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { errorMessage, sendRequest } from "@/lib/api";
+import { errorMessage } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { changelogQuery, closeChangelog, useChangelogState } from "./changelog-store";
+import { closeChangelog, useChangelogState } from "./changelog-store";
 
-const categories = ["new", "improved", "fixed", "removed", "technical"] as const;
-type Category = (typeof categories)[number];
+type Category = "new" | "improved" | "fixed" | "removed" | "technical";
+const categories = Changelog.categories() as Category[];
 const categoryStyles: Record<Category, { label: string; pill: string; rule: string }> = {
   new: {
     label: "New",
@@ -43,33 +43,11 @@ const categoryStyles: Record<Category, { label: string; pill: string; rule: stri
   },
 };
 
-const entrySchema = z.object({
-  id: z.string(),
-  category: z.enum(categories),
-  title: z.string(),
-  body: z.string(),
-});
-const releaseSchema = z.object({
-  id: z.string(),
-  tag: z.string(),
-  createdAt: z.string(),
-  entries: z.array(entrySchema),
-});
-const pageSchema = z.object({
-  releases: z.array(releaseSchema),
-  nextCursor: z.nullable(z.string()),
-});
-type Entry = z.infer<typeof entrySchema>;
-type Release = z.infer<typeof releaseSchema>;
+type Entry = { id: string; category: Category; title: string; body: string };
+type Release = { id: string; tag: string; createdAt: string; entries: Entry[] };
+type Page = { releases: Release[]; nextCursor: string | null };
 
-const loadPage = (before?: string, signal?: AbortSignal) =>
-  sendRequest(
-    "/api/changelog?" + changelogQuery() + (before ? "&before=" + encodeURIComponent(before) : ""),
-    pageSchema,
-    "GET",
-    undefined,
-    signal,
-  );
+const loadPage = (before?: string, signal?: AbortSignal): Promise<Page> => ChangelogApi.page(before, signal);
 
 const releaseDate = (value: string) =>
   new Date(value).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });

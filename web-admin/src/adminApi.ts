@@ -1,286 +1,121 @@
 import { useEffect, useState } from 'react'
+import { AccountApi, AdminContentApi, AdminDashboardApi, AdminModerationApi, AdminUsersApi, ApiError } from '@ysocialoss/shared'
 import { z } from 'zod'
 import type { Ground } from './ground'
 
-const user = z.object({ id: z.uuid(), name: z.string(), handle: z.string(), joined: z.string(), avatarUrl: z.string().nullable() })
-export const roles = z.enum(['admin', 'moderator', 'user'])
-const badgeKeys = z.enum(['moderator', 'developer', 'og', 'bug-hunter', 'community-contributor', 'event-winner'])
-const badgeFields = z.object({
-  tooltip: z.string(),
-  label: z.string(),
-  rare: z.boolean(),
-})
-const badge = badgeFields.extend({
-  id: z.uuid(),
-  key: z.union([badgeKeys, z.literal('custom')]),
-  icon: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).nullable(),
-})
-export type BadgeKey = z.infer<typeof badgeKeys>
-export type BadgePreset = z.infer<typeof badgePreset>
-const badges = z.array(badge).default([])
-export type UserBadge = z.infer<typeof badge>
-const badgePreset = badgeFields.extend({ key: badgeKeys })
-const badgeOptions = z.object({ presets: z.array(badgePreset) })
-const cnsStatus = z.object({
-  status: z.string(),
-  restrictions: z.array(z.string()),
-  reasonCode: z.string().nullable(),
-  automated: z.boolean(),
-  since: z.string().nullable(),
-  expiresAt: z.string().nullable(),
-}).nullable().default(null)
-export type CnsStatus = NonNullable<z.infer<typeof cnsStatus>>
-const accountStatus = {
-  cnsStatus,
-  bannedAt: z.string().nullable().default(null),
-  banReason: z.string().nullable().default(null),
-  canModerateAccount: z.boolean().default(false),
+export const roles = ['admin', 'moderator', 'user'] as const
+export type AdminRole = (typeof roles)[number]
+export type BadgeKey = 'moderator' | 'developer' | 'og' | 'bug-hunter' | 'community-contributor' | 'event-winner'
+type BadgeFields = { tooltip: string; label: string; rare: boolean }
+export type BadgePreset = BadgeFields & { key: BadgeKey }
+export type UserBadge = BadgeFields & { id: string; key: BadgeKey | 'custom'; icon: string | null }
+export type CnsStatus = {
+  status: string
+  restrictions: string[]
+  reasonCode: string | null
+  automated: boolean
+  since: string | null
+  expiresAt: string | null
 }
-const pronouns = z.string().default('')
-const github = z.object({
-  login: z.string().regex(/^[a-z\d][a-z\d_-]{0,99}$/i),
-  contributionCount: z.number().int().nonnegative().nullable(),
-}).nullable().default(null)
-const managedUser = user.extend({ bio: z.string(), pronouns, role: roles, badges, github, canEditRole: z.boolean(), ...accountStatus })
-export type ManagedUser = z.infer<typeof managedUser>
-export const userList = z.object({
-  users: z.array(managedUser),
-  hasNextPage: z.boolean(),
-  canEditProfiles: z.boolean(),
-  canEditBadges: z.boolean().default(false),
-})
+export type AdminUser = { id: string; name: string; handle: string; joined: string; avatarUrl: string | null }
+type AccountStatus = { cnsStatus: CnsStatus | null; bannedAt: string | null; banReason: string | null; canModerateAccount: boolean }
+type Github = { login: string; contributionCount: number | null }
+export type ManagedUser = AdminUser & AccountStatus & {
+  bio: string
+  pronouns: string
+  role: AdminRole
+  badges: UserBadge[]
+  github: Github | null
+  canEditRole: boolean
+}
+export type UserList = { users: ManagedUser[]; hasNextPage: boolean; canEditProfiles: boolean; canEditBadges: boolean }
 
 export type ProfileChange =
   | { action: 'clearBio' | 'clearAvatar' | 'clearBanner' }
   | { action: 'changeUsername' | 'changeName' | 'changeBio' | 'changePronouns'; value: string }
-
-export async function loadPronounRecommendations(signal: AbortSignal) {
-  return z.object({
-    languages: z.record(z.string(), z.array(z.string())),
-    general: z.array(z.string()),
-    maxLength: z.number().int().positive(),
-  }).parse(await adminRequest('/api/profiles/pronouns/recommendations', signal))
-}
-
+export type PronounRecommendations = { languages: Record<string, string[]>; general: string[]; maxLength: number }
 export type BulkProfileAction = 'changeName' | 'changeBio'
 export type AccountAction = 'ban' | 'unban' | 'remove'
 export type BadgeChange =
   | { action: 'add'; key: BadgeKey; tooltip?: string }
   | { action: 'remove'; id: string }
 
-export async function loadBadgeOptions(signal: AbortSignal) {
-  return badgeOptions.parse(await adminRequest('/api/admin/badge-options', signal))
-}
-
-export async function updateUserBadges(id: string, change: BadgeChange) {
-  const result = await adminRequest('/api/admin/users/' + id + '/badges', undefined, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(change),
-  })
-  return z.object({ badges: z.array(badge) }).parse(result).badges
-}
-
-export async function updateUsersBadges(ids: string[], action: 'add' | 'remove', key: BadgeKey, tooltip?: string) {
-  const result = await adminRequest('/api/admin/users/badges', undefined, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ids, action, key, tooltip }),
-  })
-  return z.object({ users: z.array(z.object({ id: z.uuid(), badges: z.array(badge) })), skipped: z.number().int() }).parse(result)
-}
-
-export async function moderateAccount(id: string, change: { action: 'ban'; reason: string; ground: Ground } | { action: 'unban' | 'remove' }) {
-  await adminRequest('/api/admin/users/' + id + '/account', undefined, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(change),
-  })
-}
-
-export async function setInviteAllowance(id: string, allowance: number | null) {
-  await adminRequest('/api/admin/users/' + id + '/invites', undefined, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ allowance }),
-  })
-}
-
-export const featureList = z.object({
-  features: z.array(z.object({ id: z.string(), title: z.string(), description: z.string() })),
-})
-
-export const inviteDefault = z.object({
-  allowance: z.number().int(),
-  standard: z.number().int(),
-  changed: z.boolean(),
-  customUsers: z.number().int(),
-  followingUsers: z.number().int(),
-  canEdit: z.boolean(),
-})
-export type InviteDefault = z.infer<typeof inviteDefault>
-
-export async function setInviteDefault(allowance: number | null) {
-  const result = await adminRequest('/api/admin/features/invites', undefined, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ allowance }),
-  })
-  return inviteDefault.parse(result)
-}
-
-export async function updateUserProfiles(ids: string[], action: BulkProfileAction, value: string) {
-  const result = await adminRequest('/api/admin/users/profiles', undefined, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ids, action, value }),
-  })
-  return z.object({ users: z.array(managedUser.pick({ id: true, name: true, bio: true })) }).parse(result).users
-}
-
-export async function updateUserProfile(id: string, change: ProfileChange, ground?: Ground) {
-  const result = await adminRequest('/api/admin/users/' + id + '/profile', undefined, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(ground ? { ...change, ground } : change),
-  })
-  return managedUser.parse(result)
-}
-
-export async function replaceUserProfileImage(id: string, kind: 'avatar' | 'banner', file: File) {
-  let query = ''
-  if (kind === 'banner') {
-    const url = URL.createObjectURL(file)
-    const image = new Image()
-    try {
-      image.src = url
-      await image.decode()
-      const aspect = image.naturalWidth / image.naturalHeight
-      const width = Math.min(1, 3 / aspect)
-      const height = Math.min(1, aspect / 3)
-      query = '?' + new URLSearchParams({
-        crop: JSON.stringify({ x: (1 - width) / 2, y: (1 - height) / 2, width, height }),
-      })
-    } catch {
-      throw new Error('Could not open this banner image.')
-    } finally {
-      URL.revokeObjectURL(url)
-    }
-  }
-  const result = await adminRequest('/api/admin/users/' + id + '/profile/' + kind + query, undefined, {
-    method: 'PUT',
-    headers: { 'Content-Type': file.type },
-    body: file,
-  })
-  return z.object({ url: z.string() }).parse(result).url
-}
-
-export async function updateUserRoles(ids: string[], role: ManagedUser['role']) {
-  const result = await adminRequest('/api/admin/users/roles', undefined, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ids, role }),
-  })
-  return z.object({ users: z.array(managedUser.pick({ id: true, role: true })) }).parse(result).users
-}
-
-const post = z.object({
-  id: z.uuid(), authorId: z.uuid(), author: z.string(), content: z.string(),
-  kind: z.enum(['Post', 'Reply']), time: z.string(),
-  gif: z.object({
-    url: z.url({ protocol: /^https?$/ }).or(z.literal('/easter-egg.gif')),
-    title: z.string(),
-  }).nullable().default(null),
-  song: z.object({
-    id: z.number(), title: z.string(), artist: z.string(), coverMd5: z.string().nullable(),
-  }).nullable().default(null),
-  imageIds: z.array(z.uuid()).default([]),
-  voiceUrl: z.string().startsWith('/api/voices/').nullable().default(null),
+export type AdminPostGif = { url: string; title: string } | null
+export type AdminPostSong = { id: number; title: string; artist: string; coverMd5: string | null } | null
+type PostFields = {
+  id: string
+  authorId: string
+  author: string
+  content: string
+  time: string
+  gif: AdminPostGif
+  song: AdminPostSong
+  imageIds: string[]
+  voiceUrl: string | null
   // "audio" is an uploaded MP3/WAV/FLAC file (served as Ogg/Opus); "voice" a recording.
-  voiceKind: z.enum(['voice', 'audio']).nullable().default(null),
-  voiceName: z.string().nullable().default(null),
-  hasPoll: z.boolean().default(false),
-  hiddenAt: z.iso.datetime().nullable().default(null),
-})
-export type AdminPostGif = z.infer<typeof post>['gif']
-export type AdminPostSong = z.infer<typeof post>['song']
-/** How a post's voice attachment is named in lists: "Voice message" or the uploaded file's name. */
-export function voiceLabel(post: { voiceKind: 'voice' | 'audio' | null; voiceName: string | null }) {
-  return post.voiceKind === 'audio' ? `Audio: ${post.voiceName || 'untitled'}` : 'Voice message'
+  voiceKind: 'voice' | 'audio' | null
+  voiceName: string | null
+  hasPoll: boolean
+  hiddenAt: string | null
 }
-export const postList = z.object({
-  posts: z.array(post), hasNextPage: z.boolean(), canModerate: z.boolean().default(false), canSetVisibility: z.boolean().default(false),
-})
+export type AdminPost = PostFields & { kind: 'Post' | 'Reply' }
+export type PostList = { posts: AdminPost[]; hasNextPage: boolean; canModerate: boolean; canSetVisibility: boolean }
+export type PostQuery = Partial<Record<'q' | 'type' | 'author' | 'authorId' | 'period' | 'sort', string>> & { page: number }
+export type PostAttachment = 'gif' | 'voice' | 'song' | 'images' | 'all'
 
-export async function setPostVisibility(id: string, hidden: boolean, ground?: Ground) {
-  await adminRequest('/api/admin/posts/' + id + '/visibility', undefined, {
-    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(hidden ? { hidden, ground } : { hidden }),
-  })
+export type ImageFlagPage = {
+  flags: { id: string; uploaderId: string; handle: string; filename: string | null; confidence: number | null; createdAt: string }[]
+  hasNextPage: boolean
+  canRemove: boolean
 }
-
-export async function removeWithGround(path: string, ground: Ground) {
-  await adminRequest(path, undefined, {
-    method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ground }),
-  })
+export type AdminOverview = {
+  metrics: { label: string; value: string; detail: string }[]
+  recentUsers: AdminUser[]
+  recentPosts: AdminPost[]
 }
-export const imageFlagPage = z.object({
-  flags: z.array(z.object({
-    id: z.uuid(),
-    uploaderId: z.uuid(),
-    handle: z.string(),
-    filename: z.string().nullable(),
-    confidence: z.number().min(0).max(100).nullable(),
-    createdAt: z.iso.datetime(),
-  })),
-  hasNextPage: z.boolean(),
-  canRemove: z.boolean().default(false),
-})
-const overviewSchema = z.object({
-  metrics: z.array(z.object({ label: z.string(), value: z.string(), detail: z.string() })),
-  recentUsers: z.array(user), recentPosts: z.array(post),
-})
-const health = z.object({ checks: z.record(z.string(), z.object({ status: z.string() })) })
-export const targetSchema = z.discriminatedUnion('kind', [
-  user.extend({
-    kind: z.literal('user'),
-    bio: z.string(),
-    pronouns,
-    role: roles,
-    badges,
-    github,
-    canEditProfile: z.boolean(),
-    canEditBadges: z.boolean().default(false),
-    canEditInvites: z.boolean().default(false),
-    invites: z.object({
-      allowance: z.number().int().nonnegative(),
-      override: z.number().int().nonnegative().nullable(),
-      used: z.number().int().nonnegative(),
-      remaining: z.number().int().nonnegative(),
-      invitedBy: z.object({ id: z.uuid(), handle: z.string() }).nullable(),
-    }).nullable().default(null),
-    ...accountStatus,
-    bannerUrl: z.string().nullable(),
-    bannerCrop: z.object({
-      x: z.number().min(0).max(1), y: z.number().min(0).max(1),
-      width: z.number().positive().max(1), height: z.number().positive().max(1),
-    }).nullable(),
-    followerCount: z.number(),
-    followingCount: z.number(),
-    colour: z.string().regex(/^#[0-9a-fA-F]{6}$/),
-    updatedAt: z.string(),
-  }),
-  post.omit({ kind: true }).extend({
-    kind: z.literal('post'),
-    type: z.enum(['Post', 'Reply']),
-    canRemove: z.boolean(),
-    canSetVisibility: z.boolean().default(false),
-    parentId: z.uuid().nullable(),
-    quotedPostId: z.uuid().nullable(),
-    pollTitle: z.string().nullable(),
-  }),
-])
-export type ModerationDetail = z.infer<typeof targetSchema>
-export type AdminOverview = z.infer<typeof overviewSchema>
+type UserDetail = AdminUser & AccountStatus & {
+  kind: 'user'
+  bio: string
+  pronouns: string
+  role: AdminRole
+  badges: UserBadge[]
+  github: Github | null
+  canEditProfile: boolean
+  canEditBadges: boolean
+  canEditInvites: boolean
+  invites: {
+    allowance: number
+    override: number | null
+    used: number
+    remaining: number
+    invitedBy: { id: string; handle: string } | null
+  } | null
+  bannerUrl: string | null
+  bannerCrop: { x: number; y: number; width: number; height: number } | null
+  followerCount: number
+  followingCount: number
+  colour: string
+  updatedAt: string
+}
+type PostDetail = PostFields & {
+  kind: 'post'
+  type: 'Post' | 'Reply'
+  canRemove: boolean
+  canSetVisibility: boolean
+  parentId: string | null
+  quotedPostId: string | null
+  pollTitle: string | null
+}
+export type ModerationDetail = UserDetail | PostDetail
+export type FeatureList = { features: { id: string; title: string; description: string }[] }
+export type InviteDefault = {
+  allowance: number
+  standard: number
+  changed: boolean
+  customUsers: number
+  followingUsers: number
+  canEdit: boolean
+}
 const empty: AdminOverview = { metrics: [], recentUsers: [], recentPosts: [] }
 
 export class AdminAccessError extends Error {}
@@ -311,36 +146,146 @@ const requestErrors = new Map([
   ['invalid_content','Use up to 2,000 characters and no more than two blank lines in a row. A post without attachments needs text.'],
 ])
 
+const conflicts = new Map([
+  ['reserved_username', 'This username is reserved.'],
+  ['protected_account', 'This account is protected.'],
+  ['account_banned', 'Unban this account before approving it.'],
+  ['attachment_required', 'Removing these attachments would leave the post empty. Delete the post instead.'],
+  ['Handle is already taken', 'That username is already taken.'],
+  ['report_closed', 'This report was already handled.'],
+  ['report_already_open', 'The reporter has another open report on this content.'],
+  ['independent_review_required', 'Another staff member has to review an appeal against your own decision.'],
+  ['appeal_closed', 'This appeal was already decided.'],
+])
+
+/** What to tell staff about a failed request. */
+export function adminError(status: number, code: string): Error {
+  if (status === 0) return new Error('Could not reach the API. Check your connection.')
+  if (status === 401) return new AdminAccessError('Your session expired. Sign in again.')
+  const message = requestErrors.get(code)
+  if (message) return new Error(message)
+  if (status === 403) {
+    if (code === 'admin_required') return new AdminRoleRequiredError()
+    if (code === 'invalid_origin') return new Error('The dashboard origin is not configured for moderation actions.')
+    return new AdminAccessError('You do not have permission to access the admin dashboard.')
+  }
+  if (status === 409) return new Error(conflicts.get(code) ?? 'This role is protected.')
+  if (status === 503) return new Error('Admin API unavailable. Check API configuration and database connectivity.')
+  if (status === 404) return new Error('This item was not found.')
+  return new Error(`API request failed (${status}).`)
+}
+
+/** Waits for a call to the shared library, whose failures it turns into errors for staff. */
+export async function admin<T>(call: Promise<T>, toError = adminError): Promise<T> {
+  try {
+    return await call
+  } catch (cause) {
+    throw cause instanceof ApiError ? toError(cause.status, cause.code) : cause
+  }
+}
+
+/** For routes the shared library does not cover: the payment calendar. */
 export async function adminRequest(path: string, signal?: AbortSignal, options?: RequestInit): Promise<unknown> {
   const response = await fetch(path, { ...options, credentials: 'same-origin', signal, cache: 'no-store' })
   if (!response.ok) {
-    if (response.status === 401) throw new AdminAccessError('Your session expired. Sign in again.')
     const error = z.object({ error: z.string() }).safeParse(await response.json().catch(() => null))
-    const message = requestErrors.get(error.data?.error ?? '')
-    if (message) throw new Error(message)
-    if (response.status === 403) {
-      if (error.data?.error === 'admin_required') throw new AdminRoleRequiredError()
-      if (error.data?.error === 'invalid_origin') throw new Error('The dashboard origin is not configured for moderation actions.')
-      throw new AdminAccessError('You do not have permission to access the admin dashboard.')
-    }
-    if (response.status === 409) {
-      if (error.data?.error === 'reserved_username') throw new Error('This username is reserved.')
-      if (error.data?.error === 'protected_account') throw new Error('This account is protected.')
-      if (error.data?.error === 'account_banned') throw new Error('Unban this account before approving it.')
-      if (error.data?.error === 'attachment_required') throw new Error('Removing these attachments would leave the post empty. Delete the post instead.')
-      if (error.data?.error === 'Handle is already taken') throw new Error('That username is already taken.')
-      if (error.data?.error === 'report_closed') throw new Error('This report was already handled.')
-      if (error.data?.error === 'report_already_open') throw new Error('The reporter has another open report on this content.')
-      if (error.data?.error === 'independent_review_required') throw new Error('Another staff member has to review an appeal against your own decision.')
-      if (error.data?.error === 'appeal_closed') throw new Error('This appeal was already decided.')
-      throw new Error('This role is protected.')
-    }
-    if (response.status === 503) throw new Error('Admin API unavailable. Check API configuration and database connectivity.')
-    if (response.status === 404) throw new Error('This item was not found.')
-    throw new Error(`API request failed (${response.status}).`)
+    throw adminError(response.status, error.data?.error ?? '')
   }
   return response.status === 204 ? null : response.json()
 }
+
+export const loadUsers = (query: string, page: number, signal: AbortSignal): Promise<UserList> =>
+  admin(AdminUsersApi.users(query, page, signal))
+
+export const loadPronounRecommendations = (signal: AbortSignal): Promise<PronounRecommendations> =>
+  admin(AccountApi.pronounSuggestions(signal))
+
+export const loadBadgeOptions = (signal: AbortSignal): Promise<{ presets: BadgePreset[] }> =>
+  admin(AdminUsersApi.badgeOptions(signal))
+
+export const updateUserBadges = (id: string, change: BadgeChange): Promise<UserBadge[]> =>
+  admin(change.action === 'add' ? AdminUsersApi.addBadge(id, change.key, change.tooltip) : AdminUsersApi.removeBadge(id, change.id))
+
+export const updateUsersBadges = (
+  ids: string[], action: 'add' | 'remove', key: BadgeKey, tooltip?: string,
+): Promise<{ users: { id: string; badges: UserBadge[] }[]; skipped: number }> =>
+  admin(action === 'add' ? AdminUsersApi.addBadges(ids, key, tooltip) : AdminUsersApi.removeBadges(ids, key))
+
+export async function moderateAccount(id: string, change: { action: 'ban'; reason: string; ground: Ground } | { action: 'unban' | 'remove' }) {
+  if (change.action === 'ban') await admin(AdminUsersApi.ban(id, change.reason, change.ground))
+  else await admin(change.action === 'unban' ? AdminUsersApi.unban(id) : AdminUsersApi.remove(id))
+}
+
+export const setInviteAllowance = (id: string, allowance: number | null) => admin(AdminUsersApi.setInviteAllowance(id, allowance))
+
+export const loadFeatures = (signal: AbortSignal): Promise<FeatureList> => admin(AdminDashboardApi.features(signal))
+
+export const loadInviteDefault = (signal: AbortSignal): Promise<InviteDefault> => admin(AdminDashboardApi.inviteDefault(signal))
+
+export const setInviteDefault = (allowance: number | null): Promise<InviteDefault> =>
+  admin(AdminDashboardApi.setInviteDefault(allowance))
+
+export const updateUserProfiles = (
+  ids: string[], action: BulkProfileAction, value: string,
+): Promise<Pick<ManagedUser, 'id' | 'name' | 'bio'>[]> =>
+  admin(action === 'changeName' ? AdminUsersApi.setNames(ids, value) : AdminUsersApi.setBios(ids, value))
+
+export const updateUserProfile = (id: string, change: ProfileChange, ground?: Ground): Promise<ManagedUser> =>
+  admin(AdminUsersApi.updateProfile(id, change.action, 'value' in change ? change.value : null, ground))
+
+/** The middle of a banner in the 3:1 shape it is shown in. */
+async function bannerCrop(file: File) {
+  const url = URL.createObjectURL(file)
+  const image = new Image()
+  try {
+    image.src = url
+    await image.decode()
+    const aspect = image.naturalWidth / image.naturalHeight
+    const width = Math.min(1, 3 / aspect)
+    const height = Math.min(1, aspect / 3)
+    return { x: (1 - width) / 2, y: (1 - height) / 2, width, height }
+  } catch {
+    throw new Error('Could not open this banner image.')
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+export async function replaceUserProfileImage(id: string, kind: 'avatar' | 'banner', file: File): Promise<string> {
+  return admin(kind === 'banner'
+    ? AdminUsersApi.replaceBanner(id, file, file.type, await bannerCrop(file))
+    : AdminUsersApi.replaceAvatar(id, file, file.type))
+}
+
+export const updateUserRoles = (ids: string[], role: AdminRole): Promise<Pick<ManagedUser, 'id' | 'role'>[]> =>
+  admin(AdminUsersApi.setRoles(ids, role))
+
+/** How a post's voice attachment is named in lists: "Voice message" or the uploaded file's name. */
+export function voiceLabel(post: { voiceKind: 'voice' | 'audio' | null; voiceName: string | null }) {
+  return post.voiceKind === 'audio' ? `Audio: ${post.voiceName || 'untitled'}` : 'Voice message'
+}
+
+export const loadPosts = (query: PostQuery, signal: AbortSignal): Promise<PostList> => admin(AdminContentApi.posts(query, signal))
+
+export const loadModerationTarget = (kind: 'user' | 'post', id: string, signal: AbortSignal): Promise<ModerationDetail> =>
+  admin(kind === 'user' ? AdminUsersApi.user(id, signal) : AdminContentApi.post(id, signal))
+
+/** Hiding needs a ground. */
+export const setPostVisibility = (id: string, hidden: boolean, ground?: Ground) =>
+  admin(hidden ? AdminContentApi.hide(id, ground) : AdminContentApi.unhide(id))
+
+export const editPost = (id: string, content: string, ground: Ground) => admin(AdminContentApi.edit(id, content, ground))
+
+export const removePost = (id: string, ground: Ground) => admin(AdminContentApi.remove(id, ground))
+
+export const removePostAttachment = (id: string, kind: PostAttachment, ground: Ground, imageId?: string) =>
+  admin(AdminContentApi.removeAttachment(id, kind, ground, imageId))
+
+/** Adds an image to a post, or puts it in the place of another one. */
+export const uploadPostImage = (id: string, file: File, replacing?: string) =>
+  admin(AdminContentApi.uploadImage(id, file, file.name, replacing))
+
+export const loadImageFlags = (page: number, signal: AbortSignal): Promise<ImageFlagPage> => admin(AdminContentApi.flags(page, signal))
 
 export function useAdminOverview(search: string | null, onAccessLost: () => void) {
   const [completed, setCompleted] = useState<{ search: string | null; revision: number; data: AdminOverview; error: string }>()
@@ -351,8 +296,7 @@ export function useAdminOverview(search: string | null, onAccessLost: () => void
     async function load() {
       try {
         const term = search?.replace(/^@/, '').trim() ?? ''
-        const response = await adminRequest('/api/admin/overview?q=' + encodeURIComponent(term), controller.signal)
-        const data = overviewSchema.parse(response)
+        const data: AdminOverview = await admin(AdminDashboardApi.overview(term, controller.signal))
         if (!controller.signal.aborted) setCompleted({ search, revision, data, error: '' })
       } catch (cause) {
         if (controller.signal.aborted) return
@@ -377,6 +321,7 @@ export function useAdminOverview(search: string | null, onAccessLost: () => void
   }
 }
 
+const health = z.object({ checks: z.record(z.string(), z.object({ status: z.string() })) })
 const serviceNames: Record<string, string> = { database: 'Database', r2: 'Media storage', cns: 'Login provider', klipy: 'GIF provider' }
 
 export function useAdminHealth() {
@@ -403,51 +348,79 @@ export const reportReasonLabels: Record<(typeof reportReasons)[number], string> 
   spam: 'Spam', harassment: 'Harassment', hate: 'Hate speech', violence: 'Violence or threats', sexual: 'Sexual content',
   self_harm: 'Self-harm', misinformation: 'Misinformation', impersonation: 'Impersonation', ai_generated: 'AI-generated content', illegal: 'Illegal content', other: 'Other',
 }
-const reportSnapshot = z.discriminatedUnion('type', [
-  z.object({
-    type: z.literal('post'), kind: z.enum(['Post', 'Reply', 'Quote']), authorHandle: z.string(), authorName: z.string(),
-    content: z.string(), parentId: z.uuid().nullable(), quotedPostId: z.uuid().nullable(),
-    gifUrl: z.string().nullable(), songTitle: z.string().nullable().default(null), imageIds: z.array(z.uuid()), hasVoice: z.boolean(), pollTitle: z.string().nullable(), createdAt: z.string(),
-  }),
-  z.object({
-    type: z.literal('user'), handle: z.string(), displayName: z.string(), bio: z.string(), pronouns: z.string(),
-    avatarUrl: z.string().nullable(), bannerUrl: z.string().nullable(),
-  }),
-  z.object({
-    type: z.literal('message'), peerHandle: z.string(),
-    messages: z.array(z.object({
-      id: z.uuid(), senderId: z.uuid(), senderHandle: z.string(), text: z.string(), createdAt: z.string(), reported: z.boolean(),
-    })),
-  }),
-])
-export type ReportSnapshot = z.infer<typeof reportSnapshot>
-const reportStatus = z.enum(['open', 'resolved', 'dismissed'])
-const reportRow = z.object({
-  id: z.uuid(), reporterId: z.uuid().nullable(), reporterHandle: z.string(),
-  targetType: z.enum(['post', 'user', 'message']), targetKey: z.uuid(), targetUserId: z.uuid().nullable(), targetHandle: z.string(),
-  reason: z.enum(reportReasons), details: z.string(), snapshot: reportSnapshot, status: reportStatus,
-  resolution: z.string().nullable(), note: z.string().nullable(), resolvedByHandle: z.string().nullable(), resolvedAt: z.string().nullable(),
-  createdAt: z.string(), openOnTarget: z.number(),
-  channel: z.enum(['in_app', 'public']).default('in_app'), legalGround: z.string().nullable().default(null),
-  notifierName: z.string().nullable().default(null), notifierEmail: z.string().nullable().default(null),
-  goodFaithAt: z.string().nullable().default(null), escalatedAt: z.string().nullable().default(null),
-  escalationAuthority: z.string().nullable().default(null), escalationRef: z.string().nullable().default(null),
-})
-export type ReportRow = z.infer<typeof reportRow>
-export const reportPage = z.object({ reports: z.array(reportRow), hasNextPage: z.boolean(), canResolve: z.boolean(), canAct: z.boolean() })
-export const reportDetail = reportRow.extend({
-  related: z.array(z.object({
-    id: z.uuid(), reporterHandle: z.string(), reporterId: z.uuid().nullable(), reason: z.enum(reportReasons),
-    details: z.string(), status: reportStatus, createdAt: z.string(),
-  })),
-  target: z.object({
-    exists: z.boolean(),
-    owner: z.object({ id: z.uuid(), handle: z.string(), role: roles, bannedAt: z.string().nullable(), banReason: z.string().nullable() }).nullable(),
-    ownerReports: z.object({ total: z.number(), actioned: z.number() }),
-  }),
-  canResolve: z.boolean(), canAct: z.boolean(), canBan: z.boolean(), canRemoveContent: z.boolean().default(false),
-})
-export type ReportDetail = z.infer<typeof reportDetail>
+export type ReportReason = (typeof reportReasons)[number]
+export type ReportSnapshot =
+  | {
+    type: 'post'
+    kind: 'Post' | 'Reply' | 'Quote'
+    authorHandle: string
+    authorName: string
+    content: string
+    parentId: string | null
+    quotedPostId: string | null
+    gifUrl: string | null
+    songTitle: string | null
+    imageIds: string[]
+    hasVoice: boolean
+    pollTitle: string | null
+    createdAt: string
+  }
+  | {
+    type: 'user'
+    handle: string
+    displayName: string
+    bio: string
+    pronouns: string
+    avatarUrl: string | null
+    bannerUrl: string | null
+  }
+  | {
+    type: 'message'
+    peerHandle: string
+    messages: { id: string; senderId: string; senderHandle: string; text: string; createdAt: string; reported: boolean }[]
+  }
+type ReportStatus = 'open' | 'resolved' | 'dismissed'
+export type ReportRow = {
+  id: string
+  reporterId: string | null
+  reporterHandle: string
+  targetType: 'post' | 'user' | 'message'
+  targetKey: string
+  targetUserId: string | null
+  targetHandle: string
+  reason: ReportReason
+  details: string
+  snapshot: ReportSnapshot
+  status: ReportStatus
+  resolution: string | null
+  note: string | null
+  resolvedByHandle: string | null
+  resolvedAt: string | null
+  createdAt: string
+  openOnTarget: number
+  channel: 'in_app' | 'public'
+  legalGround: string | null
+  notifierName: string | null
+  notifierEmail: string | null
+  goodFaithAt: string | null
+  escalatedAt: string | null
+  escalationAuthority: string | null
+  escalationRef: string | null
+}
+export type ReportPage = { reports: ReportRow[]; hasNextPage: boolean; canResolve: boolean; canAct: boolean }
+export type ReportDetail = ReportRow & {
+  related: Pick<ReportRow, 'id' | 'reporterHandle' | 'reporterId' | 'reason' | 'details' | 'status' | 'createdAt'>[]
+  target: {
+    exists: boolean
+    owner: { id: string; handle: string; role: AdminRole; bannedAt: string | null; banReason: string | null } | null
+    ownerReports: { total: number; actioned: number }
+  }
+  canResolve: boolean
+  canAct: boolean
+  canBan: boolean
+  canRemoveContent: boolean
+}
+export type ReportQuery = Partial<Record<'status' | 'type' | 'reason' | 'sort' | 'targetUserId', string>> & { page: number }
 export type ReportResolution = {
   decision: 'resolve' | 'dismiss'
   note?: string
@@ -457,18 +430,14 @@ export type ReportResolution = {
   ground?: Ground
 }
 
-export async function resolveReport(id: string, resolution: ReportResolution) {
-  await adminRequest('/api/admin/reports/' + id + '/resolve', undefined, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(resolution),
-  })
-}
+export const loadReports = (query: ReportQuery, signal: AbortSignal): Promise<ReportPage> =>
+  admin(AdminModerationApi.reports(query, signal))
 
-export async function escalateReport(id: string, authority: string, reference: string) {
-  await adminRequest('/api/admin/reports/' + id + '/escalate', undefined, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ authority, reference }),
-  })
-}
+export const loadReport = (id: string, signal: AbortSignal): Promise<ReportDetail> => admin(AdminModerationApi.report(id, signal))
 
-export async function reopenReport(id: string) {
-  await adminRequest('/api/admin/reports/' + id + '/reopen', undefined, { method: 'POST' })
-}
+export const resolveReport = (id: string, resolution: ReportResolution) => admin(AdminModerationApi.resolveReport(id, resolution))
+
+export const escalateReport = (id: string, authority: string, reference: string) =>
+  admin(AdminModerationApi.escalateReport(id, authority, reference))
+
+export const reopenReport = (id: string) => admin(AdminModerationApi.reopenReport(id))

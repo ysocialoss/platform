@@ -2,7 +2,7 @@
 
 > *The shared Kotlin Multiplatform core of ysocial for Android, iOS and the web.*
 
-This library holds the code every ysocial client needs, so it is written once: API calls, API contracts (request and response models) and authentication. It contains no UI. The Android app and the web client build it from source.
+This library holds the code every ysocial client needs, so it is written once: API calls, API contracts (request and response models) and authentication. It contains no UI. The Android app, the web client and the admin dashboard build it from source.
 
 Full documentation lives at [docs.ysocial.cc](https://docs.ysocial.cc).
 
@@ -40,7 +40,7 @@ The JS build is also published to GitHub Packages as `@ysocialoss/shared`:
 pnpm add @ysocialoss/shared
 ```
 
-The web client in this monorepo does not use the published package. It links `sharedLogic/build/dist/js/productionLibrary` and builds it with `./gradlew :sharedLogic:jsBrowserProductionLibraryDistribution` (see the [web README](../web/README.md)).
+The web client and the admin dashboard in this monorepo do not use the published package. They link `sharedLogic/build/dist/js/productionLibrary` and build it with `./gradlew :sharedLogic:jsBrowserProductionLibraryDistribution` (see the [web README](../web/README.md)).
 
 ### Android
 

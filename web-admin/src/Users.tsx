@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useHistoryPage } from './useHistoryPage'
 import { Button, Card, Checkbox, ContextMenu, H1, HTMLTable, InputGroup, Menu, MenuItem, PopoverNext, Tag } from '@blueprintjs/core'
-import { AdminAccessError, adminRequest, roles, updateUserRoles, userList } from './adminApi'
+import { AdminAccessError, loadUsers, roles, updateUserRoles } from './adminApi'
 import UserAvatar from './UserAvatar'
 import { LoadingRows, LoadingStatus } from './LoadingState'
 import { AccountActionDialog, BulkProfileActionDialog, UserActions, UserActionDialog } from './UserActions'
@@ -10,9 +10,8 @@ import { UserBadgesDialog } from './UserBadgesDialog'
 import { BulkBadgeDialog } from './BulkBadgeDialog'
 import { BadgeStrip } from './BadgePreview'
 import { CnsStatusTag } from './CnsStatus'
-import type { AccountAction, BulkProfileAction, ManagedUser } from './adminApi'
+import type { AccountAction, BulkProfileAction, ManagedUser, UserList } from './adminApi'
 
-type UsersPage = ReturnType<typeof userList.parse>
 type Role = ManagedUser['role']
 
 export default function Users({ onAccessLost, onOpenUser }: { onAccessLost: () => void; onOpenUser: (id: string) => void }) {
@@ -20,7 +19,7 @@ export default function Users({ onAccessLost, onOpenUser }: { onAccessLost: () =
   const [query, setQuery] = useState('')
   const [page, setPage] = useHistoryPage()
   const [revision, setRevision] = useState(0)
-  const [result, setResult] = useState<UsersPage | null>(null)
+  const [result, setResult] = useState<UserList | null>(null)
   const [error, setError] = useState('')
   const [selected, setSelected] = useState<string[]>([])
   const [bulkRole, setBulkRole] = useState<Role | null>(null)
@@ -34,10 +33,9 @@ export default function Users({ onAccessLost, onOpenUser }: { onAccessLost: () =
 
   useEffect(() => {
     const controller = new AbortController()
-    async function loadUsers() {
-      const params = new URLSearchParams({ q: query.trim(), page: String(page) })
+    async function loadPage() {
       try {
-        const users = userList.parse(await adminRequest('/api/admin/users?' + params, controller.signal))
+        const users = await loadUsers(query.trim(), page, controller.signal)
         if (!controller.signal.aborted) setResult(users)
       } catch (cause) {
         if (controller.signal.aborted) return
@@ -45,7 +43,7 @@ export default function Users({ onAccessLost, onOpenUser }: { onAccessLost: () =
         else setError(cause instanceof Error ? cause.message : 'Could not load users.')
       }
     }
-    void loadUsers()
+    void loadPage()
     return () => controller.abort()
   }, [query, page, revision, onAccessLost])
 
@@ -267,7 +265,7 @@ function RoleSelect({ role, label, disabled, onChange }: {
 }) {
   return <PopoverNext placement="bottom-start" disabled={disabled} content={
     <Menu role="listbox" aria-label={label}>
-      {roles.options.map(option => <MenuItem key={option} text={option} selected={option === role}
+      {roles.map(option => <MenuItem key={option} text={option} selected={option === role}
         roleStructure="listoption" onClick={() => onChange(option)} />)}
     </Menu>
   }>

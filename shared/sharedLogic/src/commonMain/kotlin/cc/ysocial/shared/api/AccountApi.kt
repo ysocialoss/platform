@@ -30,6 +30,15 @@ data class ProfileDetails(
     val pronouns: String = "",
 )
 
+/** New values for the viewer's profile. What's null stays as it is. */
+@Serializable
+data class ProfileChanges(
+    val handle: String? = null,
+    val displayName: String? = null,
+    val bio: String? = null,
+    val pronouns: String? = null,
+)
+
 /** A profile picture used before. [id] picks or deletes it. */
 @Serializable
 data class RecentAvatar(val id: String, val avatarUrl: String)
@@ -52,8 +61,8 @@ data class PronounSuggestions(
         return (preferred + languages.values.flatten()).distinct().filter { query in it.lowercase() }.take(MAX_SHOWN)
     }
 
-    private companion object {
-        const val MAX_SHOWN = 12
+    companion object {
+        private const val MAX_SHOWN = 12
     }
 }
 
@@ -70,17 +79,20 @@ class AccountApi(private val client: HttpClient) {
      * `PATCH /api/profiles/me`. Only fields that differ from [before] are sent. Fails with
      * `ApiError(409, "handle_taken")` or `ApiError(400, "invalid_profile")`.
      */
-    suspend fun updateProfile(before: ProfileDetails, after: ProfileDetails): ProfileDetails =
+    suspend fun updateProfile(before: ProfileDetails, after: ProfileDetails): ProfileDetails = updateProfile(
+        ProfileChanges(
+            handle = after.handle.takeIf { it != before.handle },
+            displayName = after.displayName.takeIf { it != before.displayName },
+            bio = after.bio.takeIf { it != before.bio },
+            pronouns = after.pronouns.takeIf { it != before.pronouns },
+        ),
+    )
+
+    /** `PATCH /api/profiles/me` with only what [changes] sets. Fails like the other [updateProfile]. */
+    suspend fun updateProfile(changes: ProfileChanges): ProfileDetails =
         client.patch("api/profiles/me") {
             contentType(ContentType.Application.Json)
-            setBody(
-                ProfileChanges(
-                    handle = after.handle.takeIf { it != before.handle },
-                    displayName = after.displayName.takeIf { it != before.displayName },
-                    bio = after.bio.takeIf { it != before.bio },
-                    pronouns = after.pronouns.takeIf { it != before.pronouns },
-                ),
-            )
+            setBody(changes)
             timeout { requestTimeoutMillis = WRITE_TIMEOUT_MS }
         }.decode()
 
@@ -160,14 +172,6 @@ class AccountApi(private val client: HttpClient) {
             timeout { requestTimeoutMillis = UPLOAD_TIMEOUT_MS }
         }
     }
-
-    @Serializable
-    private data class ProfileChanges(
-        val handle: String?,
-        val displayName: String?,
-        val bio: String?,
-        val pronouns: String?,
-    )
 
     @Serializable
     private data class Availability(val available: Boolean)

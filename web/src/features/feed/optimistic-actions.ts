@@ -164,7 +164,9 @@ function basePost(post: Post, viewerId: string | null) {
   if (!cached) return post;
   const selfReply =
     post.selfReply && !cached.selfReply ? post.selfReply : cached.selfReply;
-  if (cached.ancestors === post.ancestors && cached.selfReply === selfReply)
+  // No ancestors can be a missing field or an empty list, depending on where the post was loaded.
+  const sameAncestors = cached.ancestors === post.ancestors || (!cached.ancestors?.length && !post.ancestors?.length);
+  if (sameAncestors && cached.selfReply === selfReply)
     return cached;
   return { ...cached, ancestors: post.ancestors, selfReply };
 }

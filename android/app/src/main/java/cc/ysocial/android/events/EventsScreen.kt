@@ -1,5 +1,6 @@
 package cc.ysocial.android.events
 
+import cc.ysocial.shared.contract.EventPhase
 import cc.ysocial.android.ui.components.SlidingPage
 import android.content.Intent
 import androidx.compose.animation.AnimatedContent
@@ -69,7 +70,7 @@ import com.composables.icons.lucide.R as LucideR
 import java.time.Instant
 
 @Composable
-fun EventsOverlay(visible: Boolean, api: EventsApi, onClose: () -> Unit) {
+fun EventsOverlay(visible: Boolean, api: EventsClient, onClose: () -> Unit) {
     var slug by rememberSaveable { mutableStateOf<String?>(null) }
     SlidingPage(visible = visible) {
         Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
@@ -121,14 +122,14 @@ private val Groups = listOf(
 )
 
 @Composable
-private fun EventsList(api: EventsApi, onOpen: (String) -> Unit, onBack: () -> Unit) {
+private fun EventsList(api: EventsClient, onOpen: (String) -> Unit, onBack: () -> Unit) {
     var attempt by remember { mutableIntStateOf(0) }
     var events by remember { mutableStateOf<List<EventSummary>?>(null) }
     var error by remember { mutableStateOf<Throwable?>(null) }
     LaunchedEffect(attempt) {
         error = null
         try {
-            events = api.list().second
+            events = api.list()
         } catch (failure: ApiError) {
             error = failure
         }
@@ -178,7 +179,7 @@ private fun EventsList(api: EventsApi, onOpen: (String) -> Unit, onBack: () -> U
 private val Gold = Color(0xFFF59E0B)
 
 @Composable
-private fun EventCard(api: EventsApi, event: EventSummary, onClick: () -> Unit) {
+private fun EventCard(api: EventsClient, event: EventSummary, onClick: () -> Unit) {
     val live = event.phase == EventPhase.Live
     Column(Modifier.fillMaxWidth().clip(CardShape).background(cardFill()).clickable(onClick = onClick)) {
         val cover = event.cover
@@ -251,7 +252,7 @@ private enum class InfoTab(val label: Int, val icon: Int) {
 }
 
 @Composable
-private fun EventScreen(api: EventsApi, slug: String, onBack: () -> Unit) {
+private fun EventScreen(api: EventsClient, slug: String, onBack: () -> Unit) {
     var attempt by remember { mutableIntStateOf(0) }
     var load by remember(slug) { mutableStateOf<EventLoad>(EventLoad.Loading) }
     LaunchedEffect(slug, attempt) {
@@ -316,7 +317,7 @@ private fun EventSkeleton() {
 }
 
 @Composable
-private fun EventView(api: EventsApi, detail: EventDetail, reload: () -> Unit) {
+private fun EventView(api: EventsClient, detail: EventDetail, reload: () -> Unit) {
     val now = rememberClock(detail.now)
     var votesRemaining by remember(detail) { mutableStateOf(detail.votesRemaining) }
     var editing by remember { mutableStateOf<OwnSubmission?>(null) }

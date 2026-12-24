@@ -17,6 +17,10 @@ data class ModerationDecision(
     val id: String,
     /** What was done, e.g. `remove_post` or `ban`. New kinds can appear. */
     val action: String,
+    /** `post`, `user` or `message`. */
+    val targetType: String? = null,
+    /** The id of what it was about, while that still exists. */
+    val targetKey: String? = null,
     /** The beginning of what it was about. */
     val excerpt: String = "",
     /** `terms`, with the section in [groundRef], or `illegal`, with a legal category there. */
@@ -26,6 +30,8 @@ data class ModerationDecision(
     val automatedDetection: Boolean = false,
     val automatedDecision: Boolean = false,
     val fromReport: Boolean = false,
+    /** When the viewer first saw it, see [cc.ysocial.shared.api.ModerationApi.markSeen]. */
+    val seenAt: String? = null,
     val reversedAt: String? = null,
     val createdAt: String,
     val appeal: ModerationAppeal? = null,
@@ -46,9 +52,14 @@ data class ModerationDecision(
 
 @Serializable
 data class ModerationAppeal(
+    val id: String? = null,
+    /** What the viewer wrote. */
+    val text: String = "",
     /** `open`, `upheld` (the decision stands) or `reversed`. */
     val status: String,
     val staffNote: String? = null,
+    val resolvedAt: String? = null,
+    val createdAt: String? = null,
 )
 
 /** What became of a report the viewer sent. */
@@ -62,6 +73,9 @@ data class ReportUpdate(
     /** `resolved` or `dismissed`. */
     val status: String,
     val actionTaken: Boolean = false,
+    val resolvedAt: String? = null,
+    val seenAt: String? = null,
+    val createdAt: String? = null,
 ) {
     val reportReason: ReportReason? get() = named(reason)
 }

@@ -39,6 +39,10 @@ data class SocialNotification(
     /** For likes and reposts: the viewer's post is a reply. */
     val onReply: Boolean = false,
     val imageIds: List<String> = emptyList(),
+    /** The chat it's about, if any. */
+    val conversationId: String? = null,
+    /** [preview] is a message's text instead of a post's. */
+    val chatPreview: Boolean = false,
     val createdAt: String,
     val readAt: String? = null,
 ) {

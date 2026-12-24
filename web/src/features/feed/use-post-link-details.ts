@@ -144,7 +144,7 @@ async function loadSites(
       );
       details.links.push(...links);
       if (offset === 0) details.previews = previews;
-      if (nextOffset === undefined || nextOffset <= offset) break;
+      if (nextOffset === null || nextOffset <= offset) break;
       offset = nextOffset;
     } catch {
       break;

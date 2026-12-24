@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'web-admin/**'
+      - 'shared/**'
       - '.github/workflows/web-admin.yml'
 
 permissions:
@@ -31,6 +32,11 @@ jobs:
           node-version: 24
           cache: pnpm
           cache-dependency-path: web-admin/pnpm-lock.yaml
+      # @ysocialoss/shared is built from ../shared.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck

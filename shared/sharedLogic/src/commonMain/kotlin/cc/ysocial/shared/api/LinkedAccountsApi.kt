@@ -62,6 +62,17 @@ data class GithubAccount(val login: String, val contributionCount: Int? = null, 
 @Serializable
 data class GithubState(val configured: Boolean = false, val github: GithubAccount? = null)
 
+/** Where the web client goes back to after signing in to a service. */
+enum class ConnectReturn(val id: String) { Profile("profile"), Settings("settings") }
+
+/** A page at the DNS provider that adds a domain's record. [provider] is its name, if known. */
+@Serializable
+data class DomainConnectPage(val url: String, val provider: String? = null) {
+    init {
+        require(url.startsWith("https://")) { "Domain Connect page must be https, was '$url'" }
+    }
+}
+
 /** The DNS record that proves a domain is the viewer's. */
 @Serializable
 data class DomainRecord(val type: String, val host: String, val name: String, val value: String)
@@ -92,8 +103,8 @@ class LinkedAccountsApi(private val client: HttpClient) {
     suspend fun providers(): List<ProviderState> = client.get("api/connections").decode<Providers>().providers
 
     /** `POST /api/connections/:provider/connect`: where to sign in to [provider]. */
-    suspend fun connect(provider: ConnectionProvider): String =
-        client.post("${path(provider)}/connect") { json(ReturnTo("settings")) }.decode<SignInPage>().url
+    suspend fun connect(provider: ConnectionProvider, returnTo: ConnectReturn = ConnectReturn.Settings): String =
+        client.post("${path(provider)}/connect") { json(ReturnTo(returnTo.id)) }.decode<SignInPage>().url
 
     /**
      * `POST /api/connections/:provider/link`, for [ConnectionProvider.byLink]. Fails with
@@ -114,9 +125,16 @@ class LinkedAccountsApi(private val client: HttpClient) {
     /** `GET /api/github`. */
     suspend fun github(): GithubState = client.get("api/github").decode()
 
-    /** `POST /api/github/connect`: where to sign in to GitHub. */
-    suspend fun connectGithub(): String =
-        client.post("api/github/connect") { json(ReturnTo("settings")) }.decode<SignInPage>().url
+    /** `POST /api/github/connect`: where to sign in to GitHub. Without [returnTo] the server picks the page after it. */
+    suspend fun connectGithub(returnTo: ConnectReturn? = ConnectReturn.Settings): String =
+        client.post("api/github/connect") { returnTo?.let { json(ReturnTo(it.id)) } }.decode<SignInPage>().url
+
+    /**
+     * `POST /api/github/refresh`: counts the contributions again. Fails with
+     * `ApiError(404, "github_not_connected")`, and `429` when asked too often.
+     */
+    suspend fun refreshGithub(): GithubAccount? =
+        client.post("api/github/refresh") { timeout { requestTimeoutMillis = 20_000 } }.decode<GithubOnly>().github
 
     /** `PATCH /api/github`. */
     suspend fun setGithubVisible(visible: Boolean): GithubAccount? =
@@ -145,8 +163,11 @@ class LinkedAccountsApi(private val client: HttpClient) {
      * `POST /api/domains/:id/domain-connect`: a page at the DNS provider that adds the record.
      * Fails with `domain_connect_unsupported` when the provider has none.
      */
-    suspend fun domainConnect(id: String): String =
-        client.post("${domainPath(id)}/domain-connect") { timeout { requestTimeoutMillis = 20_000 } }.decode<SignInPage>().url
+    suspend fun domainConnectPage(id: String): DomainConnectPage =
+        client.post("${domainPath(id)}/domain-connect") { timeout { requestTimeoutMillis = 20_000 } }.decode()
+
+    /** [domainConnectPage]'s URL alone. */
+    suspend fun domainConnect(id: String): String = domainConnectPage(id).url
 
     /** `PATCH /api/domains/:id`. */
     suspend fun setDomainVisible(id: String, visible: Boolean): OwnedDomain =

@@ -1,21 +1,16 @@
 import { useSyncExternalStore } from "react";
-import { z } from "zod/mini";
-import { sendRequest } from "@/lib/api";
+import { CelebrationsApi } from "@ysocialoss/shared";
 
-const schema = z.object({
-  anniversary: z._default(z.boolean(), false),
-  christmasSeason: z._default(z.boolean(), false),
-  christmasEve: z._default(z.boolean(), false),
-  adventSeason: z._default(z.boolean(), false),
-  giftSeason: z._default(z.boolean(), false),
-  eveStarSince: z._default(z.number(), Infinity),
-  branding: z._default(z.nullable(z.string()), null),
-  hatSide: z._default(z.nullable(z.enum(["left", "right"])), null),
-});
-
-export type Celebrations = z.infer<typeof schema>;
-
-const responseSchema = z.object({ ...schema.shape, now: z.iso.datetime() });
+export type Celebrations = {
+  anniversary: boolean;
+  christmasSeason: boolean;
+  christmasEve: boolean;
+  adventSeason: boolean;
+  giftSeason: boolean;
+  eveStarSince: number;
+  branding: string | null;
+  hatSide: "left" | "right" | null;
+};
 
 const REFRESH_MS = 5 * 60_000;
 const none: Celebrations = {
@@ -36,8 +31,8 @@ let timer: number | undefined;
 
 export async function refreshCelebrations() {
   try {
-    const { now, ...next } = await sendRequest("/api/celebrations", responseSchema);
-    clock = { server: Date.parse(now), local: performance.now() };
+    const { now, ...next }: Celebrations & { now: string | null } = await CelebrationsApi.today();
+    if (now) clock = { server: Date.parse(now), local: performance.now() };
     if (JSON.stringify(next) === JSON.stringify(current)) return;
     current = next;
     listeners.forEach((listener) => listener());

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Globe } from "lucide-react";
+import { MediaUrl } from "@ysocialoss/shared";
 import { cn } from "@/lib/utils";
 
 export function DomainIcon({ domain, className }: { domain: string; className?: string }) {
@@ -7,7 +8,7 @@ export function DomainIcon({ domain, className }: { domain: string; className?: 
   if (failed) return <Globe className={cn("text-muted-foreground", className)} aria-hidden="true" />;
   return (
     <img
-      src={`/api/domains/icon/${encodeURIComponent(domain)}`}
+      src={MediaUrl.domainIcon(domain)}
       alt=""
       loading="lazy"
       decoding="async"

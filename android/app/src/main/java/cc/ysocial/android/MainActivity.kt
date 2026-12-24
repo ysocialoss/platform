@@ -6,12 +6,13 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
 import cc.ysocial.android.support.ReportOverlay
 import cc.ysocial.android.support.ContactOverlay
-import cc.ysocial.android.support.SupportApi
+import cc.ysocial.shared.api.ContactApi
+import cc.ysocial.shared.api.ReportsApi
 import cc.ysocial.android.ui.components.SidebarPresence
 import cc.ysocial.android.ui.components.LocalSidebarPresence
 import cc.ysocial.android.home.StartupCurtain
 import cc.ysocial.android.events.EventsOverlay
-import cc.ysocial.android.events.EventsApi
+import cc.ysocial.android.events.EventsClient
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -233,7 +234,8 @@ class MainActivity : ComponentActivity() {
                                 appearance = appearance,
                                 changelog = app.changelog,
                                 events = app.events,
-                                support = app.support,
+                                contact = app.contact,
+                                reports = app.reports,
                                 translations = app.translations,
                                 suggestions = app.suggestions,
                                 search = app.search,
@@ -297,8 +299,9 @@ private fun AuthGate(
     relations: RelationsController,
     appearance: AppearanceSettings,
     changelog: ChangelogController,
-    events: EventsApi,
-    support: SupportApi,
+    events: EventsClient,
+    contact: ContactApi,
+    reports: ReportsApi,
     translations: PostTranslations,
     suggestions: SuggestionsApi,
     search: SearchApi,
@@ -825,8 +828,8 @@ private fun AuthGate(
         )
         AdventCalendarOverlay(advent = advent, viewer = active?.user, onStarEarned = session::reloadQuietly)
         EventsOverlay(visible = eventsOpen, api = events, onClose = { eventsOpen = false })
-        ContactOverlay(visible = contactOpen, api = support, onReport = { reportOpen = true }, onClose = { contactOpen = false })
-        ReportOverlay(visible = reportOpen, api = support, onClose = { reportOpen = false })
+        ContactOverlay(visible = contactOpen, api = contact, onReport = { reportOpen = true }, onClose = { contactOpen = false })
+        ReportOverlay(visible = reportOpen, api = reports, onClose = { reportOpen = false })
         ChangelogOverlay(
             visible = changelogOpen,
             load = changelog::history,

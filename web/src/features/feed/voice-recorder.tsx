@@ -12,7 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { IconButton } from "@/components/ui/icon-button";
-import { api, errorMessage, retryRequest, waitForRetry, type VoiceDraft } from "@/lib/api";
+import { api, errorMessage, retryRequest, type VoiceDraft } from "@/lib/api";
 import { microphoneErrorMessage } from "@/lib/microphone";
 import { ApiError, AuthApi } from "@ysocialoss/shared";
 import type { Session } from "@/lib/shared-types";
@@ -48,7 +48,7 @@ let microphoneAllowed = false;
 
 function cancelQueuedVoice(id: string) {
   const signal = AbortSignal.timeout(30 * 60_000);
-  void retryRequest(() => api.cancelVoiceJob(id, signal), {
+  void retryRequest(() => api.cancelVoiceJob(id), {
     context: "cancel voice job",
     signal,
     maxDelayMs: 3000,
@@ -58,7 +58,7 @@ function cancelQueuedVoice(id: string) {
 function discardVoice(token: string) {
   const signal = AbortSignal.timeout(30 * 60_000);
   // The server's 30-minute expiry remains the fallback if the browser closes or is offline.
-  void retryRequest(() => api.discardVoice(token, signal), {
+  void retryRequest(() => api.discardVoice(token), {
     context: "discard voice message",
     maxDelayMs: 3000,
     signal,
@@ -134,7 +134,7 @@ export function VoiceRecorder({
   async function send(
     attempt: number,
     blob: Blob,
-    post: (jobId: string) => Promise<VoiceDraft | { pending: true }>,
+    process: (jobId: string) => Promise<VoiceDraft>,
     recording?: MediaRecorder,
     name?: string,
   ) {
@@ -152,20 +152,14 @@ export function VoiceRecorder({
         )
           throw new ApiError(403, "retry_account_changed");
       }
-      const retryOptions = {
+      // Resolves once the server has processed the upload. The job ID makes trying again safe.
+      // Removing the draft doesn't abort this, so the voice it may still return can be discarded.
+      const voice = await retryRequest(() => process(jobId), {
         context: recording ? "upload voice message" : "upload audio",
         maxDelayMs: 3000,
         signal: controller.signal,
         beforeRetry: verifyUploader,
-      };
-      let voice = await retryRequest(() => post(jobId), retryOptions);
-      while ("pending" in voice) {
-        await waitForRetry(3000, controller.signal);
-        voice = await retryRequest(
-          () => api.voiceJob(jobId, controller.signal),
-          { ...retryOptions, context: recording ? "check voice message" : "check audio" },
-        );
-      }
+      });
       if (attempt !== generation.current) {
         discardVoice(voice.token);
         return;
@@ -178,7 +172,7 @@ export function VoiceRecorder({
         kind: "ready",
         url,
         duration: voice.durationMs / 1000,
-        waveform: voice.waveform,
+        waveform: voice.waveform ?? undefined,
         recording,
         blob,
         name,

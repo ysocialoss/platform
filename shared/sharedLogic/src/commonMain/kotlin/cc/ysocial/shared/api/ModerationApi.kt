@@ -4,11 +4,12 @@ import cc.ysocial.shared.contract.ModerationDecision
 import cc.ysocial.shared.contract.ModerationNotices
 import cc.ysocial.shared.network.decode
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
-import io.ktor.http.contentType
 import io.ktor.http.ContentType
+import io.ktor.http.contentType
 import io.ktor.http.encodeURLPathPart
 import kotlinx.serialization.Serializable
 
@@ -20,8 +21,12 @@ class ModerationApi(private val client: HttpClient) {
 
     /** `POST /api/moderation/notices/seen`: nothing is new anymore. */
     suspend fun markSeen() {
-        client.post("api/moderation/notices/seen")
+        client.post("api/moderation/notices/seen") { timeout { requestTimeoutMillis = WRITE_TIMEOUT_MS } }
     }
+
+    /** `GET /api/moderation/decisions/:id`. Fails with `ApiError(404, "decision_not_found")` for someone else's. */
+    suspend fun decision(id: String): ModerationDecision =
+        client.get("api/moderation/decisions/${id.encodeURLPathPart()}").decode()
 
     /**
      * `POST /api/moderation/decisions/:id/appeal`, once per decision. Needs a [text] of
@@ -32,9 +37,14 @@ class ModerationApi(private val client: HttpClient) {
         client.post("api/moderation/decisions/${decisionId.encodeURLPathPart()}/appeal") {
             contentType(ContentType.Application.Json)
             setBody(Appeal(text.trim()))
+            timeout { requestTimeoutMillis = WRITE_TIMEOUT_MS }
         }
     }
 
     @Serializable
     private data class Appeal(val text: String)
+
+    private companion object {
+        const val WRITE_TIMEOUT_MS = 10_000L
+    }
 }
