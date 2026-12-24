@@ -1431,6 +1431,35 @@ export const adventRewards = pgTable("advent_rewards", {
   check("advent_rewards_doors_opened_check", sql`${table.doorsOpened} between 0 and 23`),
 ]);
 
+export type RocketExplosion = "burst" | "willow" | "heart" | "cat";
+
+// The rocket someone built for New Year's Eve of `year`. The explosion is rolled once, on the first save.
+export const newYearRockets = pgTable("new_year_rockets", {
+  year: integer().notNull(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  length: text().$type<"short" | "medium" | "long">().notNull(),
+  shape: text().$type<"classic" | "hat" | "bottle" | "bulb">().notNull(),
+  color: text().$type<"gold" | "green" | "coral" | "pink" | "white" | "forest">().notNull(),
+  trail: text().$type<"sparks" | "ribbon" | "stars" | "bubbles">().notNull(),
+  explosion: text().$type<RocketExplosion>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true, precision: 3 }).notNull().defaultNow(),
+}, (table) => [
+  // The year comes first: the show reads all rockets of one year.
+  primaryKey({ columns: [table.year, table.userId] }),
+  index("new_year_rockets_user_idx").on(table.userId),
+  check("new_year_rockets_explosion_check", sql`${table.explosion} in ('burst', 'willow', 'heart', 'cat')`),
+]);
+
+// Who has answered the invitation to build one.
+export const newYearInvites = pgTable("new_year_invites", {
+  year: integer().notNull(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+}, (table) => [
+  primaryKey({ columns: [table.year, table.userId] }),
+  index("new_year_invites_user_idx").on(table.userId),
+]);
+
 export const contactMessages = pgTable("contact_messages", {
   id: uuid().defaultRandom().primaryKey(),
   name: text(),
