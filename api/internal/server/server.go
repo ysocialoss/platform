@@ -5,13 +5,17 @@ import (
 
 	"github.com/gorilla/mux"
 
+	"ysocial.cc/api/internal/health"
 	"ysocial.cc/api/internal/respond"
 )
 
-func New() http.Handler {
+func New(healthChecks *health.Health) http.Handler {
 	router := mux.NewRouter()
 	router.NotFoundHandler = http.HandlerFunc(handleNotFound)
 	router.MethodNotAllowedHandler = http.HandlerFunc(handleMethodNotAllowed)
+
+	healthChecks.Register(router)
+
 	return router
 }
 
