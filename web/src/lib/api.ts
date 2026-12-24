@@ -768,6 +768,10 @@ function friendlyMessage(error: unknown) {
       return "This profile does not exist.";
     if (error.message === "invalid_profile")
       return "Check your profile details, then try again.";
+    if (error.message === "rocket_locked")
+      return "Rockets are locked now.";
+    if (error.message === "new_year_show_closed")
+      return "There are no fireworks right now.";
     if (error.message === "paint_not_owned")
       return "You do not own this paint.";
     if (error.message === "paint_not_found" || error.message === "invalid_paint")
