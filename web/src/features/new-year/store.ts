@@ -58,13 +58,13 @@ export const useNewYearState = () =>
     () => empty,
   );
 
-async function forViewer<T>(
-  answer: Promise<T>,
-  apply: (value: T) => Partial<State>,
+async function forViewer<K extends "mine" | "cast">(
+  key: K,
+  answer: Promise<State[K]>,
 ) {
   const { viewerId } = state;
   const value = await answer;
-  if (viewerId === state.viewerId) set(apply(value));
+  if (viewerId === state.viewerId) set({ [key]: value });
 }
 
 export function setNewYearViewer(viewerId: string | null) {
@@ -73,18 +73,14 @@ export function setNewYearViewer(viewerId: string | null) {
 
 export const openRocket = (dialog: "invite" | "build") => set({ dialog });
 export const loadRocket = () =>
-  forViewer(sendRequest("/api/new-year/rocket", mineSchema), (mine) => ({
-    mine,
-  }));
+  forViewer("mine", sendRequest("/api/new-year/rocket", mineSchema));
 export const saveRocket = (rocket: Rocket) =>
   forViewer(
+    "mine",
     sendRequest("/api/new-year/rocket", mineSchema, "PUT", rocket),
-    (mine) => ({ mine }),
   );
 export const startShow = () =>
-  forViewer(sendRequest("/api/new-year/show", castSchema), (cast) => ({
-    cast,
-  }));
+  forViewer("cast", sendRequest("/api/new-year/show", castSchema));
 export const endShow = () => set({ cast: null });
 
 export function answerInvite() {

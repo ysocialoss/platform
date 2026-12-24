@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -123,25 +124,17 @@ private fun Builder(newYear: NewYearController, onSaved: () -> Unit) {
     Text(stringResource(R.string.rocket_yours), style = SheetTitleStyle, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     Flight(rocket, confetti = false, Modifier.height(208.dp))
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Choice(R.string.rocket_length) {
-            RocketLength.entries.forEach { option ->
-                Tile(rocket.copy(length = option), Shown.Whole, label(option), option == rocket.length, Modifier.weight(1f)) { rocket = rocket.copy(length = option) }
-            }
+        Choice(R.string.rocket_length, RocketLength.entries) { option ->
+            Tile(rocket.copy(length = option), Shown.Whole, stringResource(option.label), option == rocket.length, Modifier.weight(1f)) { rocket = rocket.copy(length = option) }
         }
-        Choice(R.string.rocket_shape) {
-            RocketShape.entries.forEach { option ->
-                Tile(rocket.copy(length = RocketLength.SHORT, shape = option), Shown.Shape, label(option), option == rocket.shape, Modifier.weight(1f)) { rocket = rocket.copy(shape = option) }
-            }
+        Choice(R.string.rocket_shape, RocketShape.entries) { option ->
+            Tile(rocket.copy(length = RocketLength.SHORT, shape = option), Shown.Shape, stringResource(option.label), option == rocket.shape, Modifier.weight(1f)) { rocket = rocket.copy(shape = option) }
         }
-        Choice(R.string.rocket_color) {
-            RocketColor.entries.forEach { option ->
-                Swatch(option, label(option), option == rocket.color, Modifier.weight(1f)) { rocket = rocket.copy(color = option) }
-            }
+        Choice(R.string.rocket_color, RocketColor.entries) { option ->
+            Swatch(option, stringResource(option.label), option == rocket.color, Modifier.weight(1f)) { rocket = rocket.copy(color = option) }
         }
-        Choice(R.string.rocket_trail) {
-            RocketTrail.entries.forEach { option ->
-                Tile(DefaultRocket.copy(color = rocket.color, trail = option), Shown.Trail, label(option), option == rocket.trail, Modifier.weight(1f)) { rocket = rocket.copy(trail = option) }
-            }
+        Choice(R.string.rocket_trail, RocketTrail.entries) { option ->
+            Tile(DefaultRocket.copy(color = rocket.color, trail = option), Shown.Trail, stringResource(option.label), option == rocket.trail, Modifier.weight(1f)) { rocket = rocket.copy(trail = option) }
         }
     }
     Button(
@@ -163,10 +156,12 @@ private fun Builder(newYear: NewYearController, onSaved: () -> Unit) {
 }
 
 @Composable
-private fun Choice(title: Int, options: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+private fun <T> Choice(title: Int, options: List<T>, option: @Composable RowScope.(T) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(title), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.width(60.dp))
-        Row(Modifier.weight(1f).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp), content = options)
+        Row(Modifier.weight(1f).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            options.forEach { option(it) }
+        }
     }
 }
 
@@ -224,46 +219,38 @@ private fun Swatch(color: RocketColor, name: String, selected: Boolean, modifier
     }
 }
 
-@Composable
-private fun label(length: RocketLength) = stringResource(
-    when (length) {
+private val RocketLength.label: Int
+    get() = when (this) {
         RocketLength.SHORT -> R.string.rocket_short
         RocketLength.MEDIUM -> R.string.rocket_medium
         RocketLength.LONG -> R.string.rocket_long
-    },
-)
+    }
 
-@Composable
-private fun label(shape: RocketShape) = stringResource(
-    when (shape) {
+private val RocketShape.label: Int
+    get() = when (this) {
         RocketShape.CLASSIC -> R.string.rocket_classic
         RocketShape.HAT -> R.string.rocket_hat
         RocketShape.BOTTLE -> R.string.rocket_bottle
         RocketShape.BULB -> R.string.rocket_bulb
-    },
-)
+    }
 
-@Composable
-private fun label(color: RocketColor) = stringResource(
-    when (color) {
+private val RocketColor.label: Int
+    get() = when (this) {
         RocketColor.GOLD -> R.string.rocket_gold
         RocketColor.GREEN -> R.string.rocket_green
         RocketColor.CORAL -> R.string.rocket_coral
         RocketColor.PINK -> R.string.rocket_pink
         RocketColor.WHITE -> R.string.rocket_white
         RocketColor.FOREST -> R.string.rocket_forest
-    },
-)
+    }
 
-@Composable
-private fun label(trail: RocketTrail) = stringResource(
-    when (trail) {
+private val RocketTrail.label: Int
+    get() = when (this) {
         RocketTrail.SPARKS -> R.string.rocket_sparks
         RocketTrail.RIBBON -> R.string.rocket_ribbon
         RocketTrail.STARS -> R.string.rocket_stars
         RocketTrail.BUBBLES -> R.string.rocket_bubbles
-    },
-)
+    }
 
 private class Speck(val x: Float, val y: Float, val depth: Float)
 

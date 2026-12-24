@@ -159,12 +159,7 @@ private fun Pill(newYear: NewYearController, clock: MidnightClock, moment: Momen
             if (turn < 1) {
                 Box(
                     Modifier
-                        .graphicsLayer {
-                            alpha = 1 - turn
-                            translationY = -16.dp.toPx() * turn
-                            scaleX = 1 - 0.25f * turn
-                            scaleY = scaleX
-                        }
+                        .appearing(1 - turn, from = (-16).dp)
                         .clearAndSetSemantics { contentDescription = timeLeft },
                 ) {
                     Digits(moment.left, if (moment.phase == MidnightPhase.Celebrate) yearOf(clock.midnight) else null)
@@ -172,12 +167,7 @@ private fun Pill(newYear: NewYearController, clock: MidnightClock, moment: Momen
             }
             if (turn > 0) {
                 Row(
-                    Modifier.graphicsLayer {
-                        alpha = turn
-                        translationY = 16.dp.toPx() * (1 - turn)
-                        scaleX = 0.75f + 0.25f * turn
-                        scaleY = scaleX
-                    },
+                    Modifier.appearing(turn, from = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
@@ -187,6 +177,13 @@ private fun Pill(newYear: NewYearController, clock: MidnightClock, moment: Momen
             }
         }
     }
+}
+
+private fun Modifier.appearing(shown: Float, from: Dp) = graphicsLayer {
+    alpha = shown
+    translationY = from.toPx() * (1 - shown)
+    scaleX = 0.75f + 0.25f * shown
+    scaleY = scaleX
 }
 
 private fun yearOf(midnight: Long): String =
