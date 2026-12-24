@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
-import { z } from "zod/mini";
-import { sendRequest } from "@/lib/api";
+import { ChangelogApi } from "@ysocialoss/shared";
+
+ChangelogApi.setBuild("web", __APP_BUILD__);
 
 type State = { open: boolean; unseen: boolean };
 let state: State = { open: false, unseen: false };
@@ -35,19 +36,11 @@ export function markChangelogSeen() {
     forced = false;
     return;
   }
-  sendRequest("/api/changelog/seen", z.undefined(), "PUT").catch(() => {});
+  ChangelogApi.markSeen().catch(() => {});
 }
 
-export const changelogQuery = () => "app=web&build=" + encodeURIComponent(__APP_BUILD__);
-
 export async function checkChangelogUnseen(signal?: AbortSignal) {
-  const { unseen } = await sendRequest(
-    "/api/changelog/unseen?" + changelogQuery(),
-    z.object({ unseen: z.boolean() }),
-    "GET",
-    undefined,
-    signal,
-  );
+  const unseen = await ChangelogApi.unseen(signal);
   if (forced) return;
   set({ unseen });
 }

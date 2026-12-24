@@ -11,6 +11,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { MediaUrl } from "@ysocialoss/shared";
 import { ChristmasBadgeArt } from "@/features/advent/cosmetics";
 import type { ProfileBadge } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -94,7 +95,7 @@ function BadgeArtwork({ art, compact }: { art: BadgeArt; compact: boolean }) {
     <span
       aria-hidden="true"
       className="block size-4 bg-current opacity-70 mask-contain mask-center mask-no-repeat"
-      style={art.icon ? { maskImage: `url("/api/profiles/badge-icons/${art.icon}")` } : undefined}
+      style={art.icon ? { maskImage: `url("${MediaUrl.badgeIcon(art.icon)}")` } : undefined}
     />
   );
 }
