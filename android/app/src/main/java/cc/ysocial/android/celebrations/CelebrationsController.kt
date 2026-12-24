@@ -8,6 +8,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import cc.ysocial.shared.api.CelebrationsApi
 import cc.ysocial.shared.contract.Celebrations
 import cc.ysocial.shared.network.ApiError
+import kotlin.random.Random
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -36,7 +37,7 @@ class CelebrationsController(
         refreshing = scope.launch {
             while (true) {
                 refresh()
-                delay(REFRESH_MS)
+                delay(untilNextRefresh())
             }
         }
     }
@@ -55,6 +56,12 @@ class CelebrationsController(
         next.now?.let(Instant::parseOrNull)?.let { clock = it.toEpochMilliseconds() to SystemClock.elapsedRealtime() }
         // The time alone doesn't change what's shown.
         today = next.copy(now = null)
+    }
+
+    private fun untilNextRefresh(): Long {
+        val change = today.nextChange?.let(Instant::parseOrNull) ?: return REFRESH_MS
+        val wait = (change.toEpochMilliseconds() - nowMillis()).coerceAtLeast(0) + Random.nextLong(100, 1600)
+        return wait.coerceAtMost(REFRESH_MS)
     }
 
     private companion object {

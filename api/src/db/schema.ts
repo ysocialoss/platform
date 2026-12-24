@@ -1468,6 +1468,32 @@ export const dataExportFiles = pgTable("data_export_files", {
   check("data_export_files_bytes_check", sql`${table.bytes} > 0`),
 ]);
 
+export type RocketExplosion = "burst" | "willow" | "heart" | "cat";
+
+export const newYearRockets = pgTable("new_year_rockets", {
+  year: integer().notNull(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  length: text().$type<"short" | "medium" | "long">().notNull(),
+  shape: text().$type<"classic" | "hat" | "bottle" | "bulb">().notNull(),
+  color: text().$type<"gold" | "green" | "coral" | "pink" | "white" | "forest">().notNull(),
+  trail: text().$type<"sparks" | "ribbon" | "stars" | "bubbles">().notNull(),
+  explosion: text().$type<RocketExplosion>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true, precision: 3 }).notNull().defaultNow(),
+}, (table) => [
+  primaryKey({ columns: [table.year, table.userId] }),
+  index("new_year_rockets_user_idx").on(table.userId),
+  check("new_year_rockets_explosion_check", sql`${table.explosion} in ('burst', 'willow', 'heart', 'cat')`),
+]);
+
+export const newYearInvites = pgTable("new_year_invites", {
+  year: integer().notNull(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+}, (table) => [
+  primaryKey({ columns: [table.year, table.userId] }),
+  index("new_year_invites_user_idx").on(table.userId),
+]);
+
 export const contactMessages = pgTable("contact_messages", {
   id: uuid().defaultRandom().primaryKey(),
   name: text(),

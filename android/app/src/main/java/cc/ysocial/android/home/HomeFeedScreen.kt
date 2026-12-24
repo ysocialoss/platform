@@ -26,10 +26,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cc.ysocial.android.advent.LocalAdvent
 import cc.ysocial.android.advent.AdventGift
+import cc.ysocial.android.newyear.LocalNewYear
+import cc.ysocial.android.newyear.MidnightPill
+import cc.ysocial.android.newyear.RocketStep
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Alignment
 import cc.ysocial.android.navigation.LocalFloatingNavPadding
 import cc.ysocial.android.navigation.LocalNewPostTarget
+
+private const val INVITE_AFTER_MS = 1500L
 
 /**
  * [HomeScreen] showing the [feeds] loaded from the API, with the viewer's [outgoing] posts (still
@@ -64,6 +71,15 @@ fun HomeFeedScreen(
             }
         } else {
             FollowingFeed(feeds, shown, outgoing, top, composer)
+        }
+    }
+    LocalNewYear.current?.let { newYear ->
+        MidnightPill(newYear, active, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
+        val invite = active && newYear.inviteDue
+        LaunchedEffect(invite) {
+            if (!invite) return@LaunchedEffect
+            delay(INVITE_AFTER_MS)
+            newYear.open(RocketStep.Invite)
         }
     }
     LocalAdvent.current?.let { AdventGift(it, Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = LocalFloatingNavPadding.current)) }

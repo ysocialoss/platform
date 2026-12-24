@@ -69,6 +69,7 @@ function documents(userId: string): Record<string, Document> {
     "connections.json": sql`select provider, external_id, username, display_name, profile_url, display_on_profile, created_at from connections where user_id = ${id}`,
     "github.json": sql`select github_id, login, contribution_count, display_on_profile, checked_at from github_connections where user_id = ${id}`,
     "domains.json": sql`select domain, verified_at, display_on_profile, created_at from user_domains where user_id = ${id}`,
+    "new_year.json": sql`select year, length, shape, color, trail, explosion, created_at, updated_at from new_year_rockets where user_id = ${id} order by year`,
     "events.json": {
       submissions: sql`select s.id, e.slug as event, s.status, s.data, s.feedback, s.created_at, s.updated_at from event_submissions s join events e on e.id = s.event_id where s.user_id = ${id} order by s.created_at`,
       votes: sql`select e.slug as event, v.submission_id, v.created_at from event_votes v join events e on e.id = v.event_id where v.user_id = ${id} order by v.created_at`,

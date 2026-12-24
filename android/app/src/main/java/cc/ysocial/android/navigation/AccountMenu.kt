@@ -45,6 +45,7 @@ fun ColumnScope.AccountMenu(
     onBlockedAccounts: () -> Unit,
     onMore: () -> Unit,
     onAdvent: (() -> Unit)?,
+    onRocket: (() -> Unit)?,
     onContact: () -> Unit,
     onSignIn: () -> Unit,
     onSignOut: (() -> Unit)?,
@@ -63,6 +64,7 @@ fun ColumnScope.AccountMenu(
         } else {
             SidebarRow(stringResource(R.string.sign_in), LucideR.drawable.lucide_ic_log_in) { close(); onSignIn() }
         }
+        if (onRocket != null) SidebarRow(stringResource(R.string.rocket_yours), LucideR.drawable.lucide_ic_rocket, onClick = onRocket)
         if (onAdvent != null) SidebarRow(stringResource(R.string.advent_calendar), LucideR.drawable.lucide_ic_gift, onClick = onAdvent)
         SidebarRow(stringResource(R.string.menu_contact), LucideR.drawable.lucide_ic_mail, onClick = onContact)
         SidebarRow(stringResource(R.string.menu_more), LucideR.drawable.lucide_ic_circle_ellipsis, onClick = onMore)

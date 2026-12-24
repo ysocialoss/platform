@@ -7,6 +7,7 @@ export type BrandingId =
   | "earth-day"
   | "pride-month"
   | "christmas-eve"
+  | "new-year"
   | "anniversary";
 
 type Artwork = { src: string; width: number; height: number };
@@ -68,6 +69,15 @@ export const christmasEve: Variation = {
   wordmark: { src: "/branding/christmas-eve-wordmark.svg", width: 427, height: 193 },
   logo: { src: "/favicon-christmas.png", width: 320, height: 320 },
   occasion: "December 24",
+};
+
+export const newYearsEve: Variation = {
+  id: "new-year",
+  name: "Happy New Year",
+  href: "/",
+  wordmark: { src: "/branding/new-year-wordmark.svg", width: 543, height: 256 },
+  logo: { src: "/favicon-new-year.png", width: 320, height: 320 },
+  occasion: "December 31",
 };
 
 export const ANNIVERSARY_MESSAGE = "It's ysocial's 1 month anniversary!";
@@ -150,7 +160,9 @@ export function useBranding() {
       ? anniversary
       : celebrations.christmasEve
         ? christmasEve
-        : resolveBranding(preference, automatic),
+        : celebrations.newYear?.active
+          ? newYearsEve
+          : resolveBranding(preference, automatic),
     automatic,
     setPreference: setBrandingPreference,
   };
