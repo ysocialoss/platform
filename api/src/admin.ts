@@ -12,7 +12,8 @@ import adminQueues from "./admin-queues.ts";
 import adminVoiceChats from "./admin-voice-chats.ts";
 import adminReports, { openReportCount } from "./admin-reports.ts";
 import { db } from "./db/index.ts";
-import { authIdentities, githubConnections, invites, moderationActivity, pollVotes, postImageFlags, postImages, posts, userRole, users } from "./db/schema.ts";
+import { isBlockedHandle } from "./blocked-handles.ts";
+import { authIdentities, githubConnections, invites, moderationActivity, pollVotes, postImageFlags, postImages, posts, userHandles, userRole, users } from "./db/schema.ts";
 import { githubProfileSelection, publicProfileSelection, userSelection } from "./user-data.ts";
 import { clearProfileMedia, flushMediaDeletions, queueDeletion, replaceProfileMedia } from "./storage/media-lifecycle.ts";
 import { affectedPostIds, publishAccountChange, publishLiveChange, publishWaitlistChange } from "./live-events.ts";
@@ -700,6 +701,12 @@ router.patch("/users/:id/profile", async (req, res) => {
     if (change.action === "clearAvatar" || change.action === "clearBanner") {
       await clearProfileMedia(tx, target, change.action === "clearAvatar" ? "avatar" : "banner");
     } else {
+      if (change.action === "changeUsername" && isBlockedHandle(change.value)) {
+        await tx.delete(userHandles).where(and(
+          eq(userHandles.handle, change.value),
+          sql`not exists (select 1 from ${users} where ${users.handle} = ${change.value})`,
+        ));
+      }
       const fields = change.action === "changeUsername" ? { handle: change.value }
         : change.action === "changeName" ? { displayName: change.value }
         : change.action === "changePronouns" ? { pronouns: change.value }
