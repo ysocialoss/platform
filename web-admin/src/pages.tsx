@@ -9,6 +9,7 @@ const loaders = {
   contact: () => import('./Contact'),
   features: () => import('./Features'),
   flags: () => import('./Flags'),
+  feed: () => import('./Feed'),
   system: () => import('./System'),
   changelog: () => import('./Changelog'),
   activity: () => import('./Activity'),
@@ -48,6 +49,7 @@ export const Pages = {
   Contact: page('contact', loaders.contact),
   Features: page('features', loaders.features),
   Flags: page('flags', loaders.flags),
+  Feed: page('feed', loaders.feed),
   System: page('system', loaders.system),
   Changelog: page('changelog', loaders.changelog),
   Activity: page('activity', loaders.activity),
@@ -66,6 +68,7 @@ const sectionPages: Record<string, PageName[]> = {
   contact: ['contact'],
   features: ['features'],
   flags: ['flags'],
+  feed: ['feed'],
   system: ['system'],
   changelog: ['changelog'],
   activity: ['activity'],
@@ -86,7 +89,7 @@ export function ensureSection(id: string): Promise<void> | undefined {
 
 const firstWave: PageName[] = ['reports', 'users', 'waitlist']
 const laterWave: PageName[] = [
-  'moderation', 'contentReview', 'appeals', 'flags', 'activity', 'system', 'features', 'safety', 'contact', 'changelog',
+  'moderation', 'contentReview', 'appeals', 'flags', 'activity', 'feed', 'system', 'features', 'safety', 'contact', 'changelog',
   'voiceChats', 'payments',
 ]
 

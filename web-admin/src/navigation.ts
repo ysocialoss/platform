@@ -30,6 +30,7 @@ export const navGroups: NavGroup[] = [
   ] },
   { id: 'monitor', title: 'Monitoring', items: [
     { id: 'activity', title: 'Activity history', icon: 'history', path: '/activity' },
+    { id: 'feed', title: 'Feed', icon: 'layers', path: '/feed' },
     { id: 'system', title: 'System status', icon: 'pulse', path: '/system' },
   ] },
 ]

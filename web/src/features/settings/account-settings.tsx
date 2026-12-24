@@ -10,13 +10,14 @@ import {
   type ReactNode,
 } from "react";
 import { Dialog as SettingsDialog } from "@base-ui/react/dialog";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import {
   Bell,
   Camera,
   ChevronRight,
   CircleAlert,
   Link2,
+  ListFilter,
   LoaderCircle,
   LogOut,
   Palette,
@@ -60,6 +61,7 @@ import { YourDataSettings } from "./your-data-settings";
 import { InviteSettings } from "./invite-settings";
 import { clearRecentSearches } from "@/lib/search";
 import { FeedActivitySettings } from "./feed-activity-settings";
+import { FeedSettings } from "./feed-settings";
 import { BannerEditor } from "@/features/profile/banner-editor";
 import { BannerImage } from "@/features/profile/banner-image";
 import {
@@ -100,6 +102,7 @@ const sections = [
   "Appearance",
   "Connections",
   "Notifications",
+  "Feed",
   "Privacy and safety",
 ] as const;
 type SettingsSection = (typeof sections)[number];
@@ -115,6 +118,7 @@ const sectionIcons: Record<SettingsSection, LucideIcon> = {
   Connections: Link2,
   Appearance: Palette,
   Notifications: Bell,
+  Feed: ListFilter,
   "Privacy and safety": ShieldCheck,
 };
 
@@ -371,9 +375,12 @@ function SignedInSettings({
   const own = useOwnProfile(user);
   const cosmetics = useCosmetics(user.id);
   const [params] = useSearchParams();
+  const { pathname } = useLocation();
+  const [feedResets, setFeedResets] = useState(0);
   const [selected, setSelected] = useState<SettingsSection>(() => {
     if (!editable) return "Appearance";
     if (!active) return "Account";
+    if (pathname === "/settings/feed") return "Feed";
     return params.has("connection") || params.has("domainconnect") || params.has("github")
       ? "Connections"
       : "Account";
@@ -628,18 +635,39 @@ function SignedInSettings({
             </Section>
 
             {active && (
-              <Section title="Notifications">
-                <SettingsGroup
-                  title="Push notifications"
-                  description="Alerts on this device, even when ysocial is closed."
-                >
-                  <div className="px-4 py-3">
-                    <PushSettings />
-                  </div>
-                  <HidePreviewsRow userId={user.id} />
-                </SettingsGroup>
-                <NotificationPreferences userId={user.id} />
-              </Section>
+              <>
+                <Section title="Notifications">
+                  <SettingsGroup
+                    title="Push notifications"
+                    description="Alerts on this device, even when ysocial is closed."
+                  >
+                    <div className="px-4 py-3">
+                      <PushSettings />
+                    </div>
+                    <HidePreviewsRow userId={user.id} />
+                  </SettingsGroup>
+                  <NotificationPreferences userId={user.id} />
+                </Section>
+
+                <Section title="Feed">
+                  <FeedSettings
+                    key={feedResets}
+                    userId={user.id}
+                    personalize={user.feedPersonalize}
+                    values={{ discovery: user.feedDiscovery, freshness: user.feedFreshness, replies: user.feedReplies }}
+                    onSlidersChange={auth.updateFeedSliders}
+                  />
+                  <FeedActivitySettings
+                    userId={user.id}
+                    personalize={user.feedPersonalize}
+                    onChange={auth.updateFeedPersonalize}
+                    onCleared={() => {
+                      auth.updateFeedSliders(user.id, { feedDiscovery: 0, feedFreshness: 0, feedReplies: 0 });
+                      setFeedResets((current) => current + 1);
+                    }}
+                  />
+                </Section>
+              </>
             )}
 
             {editable && (
@@ -665,12 +693,20 @@ function SignedInSettings({
                           description="Manage the devices that can read your messages."
                         />
                       </Link>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelected("Feed");
+                          if (content.current) content.current.scrollTop = 0;
+                        }}
+                        className={linkRowClass}
+                      >
+                        <LinkRowBody
+                          title="Feed activity"
+                          description="Personalization, recorded activity and Feed controls."
+                        />
+                      </button>
                     </SettingsGroup>
-                    <FeedActivitySettings
-                      userId={user.id}
-                      personalize={user.feedPersonalize}
-                      onChange={auth.updateFeedPersonalize}
-                    />
                   </>
                 )}
                 <YourDataSettings />

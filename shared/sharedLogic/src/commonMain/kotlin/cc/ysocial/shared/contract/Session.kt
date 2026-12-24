@@ -80,6 +80,10 @@ data class SessionUser(
     @Serializable(with = NavigationItemsSerializer::class)
     val navigation: List<NavigationItem>? = null,
     val feedPersonalize: Boolean = true,
+    val feedDiscovery: Int = 0,
+    val feedFreshness: Int = 0,
+    val feedReplies: Int = 0,
+    val ageConfirmed: Boolean = false,
     val namePaintsDisabled: Boolean = false,
     val namePaintAnimationsDisabled: Boolean = false,
 )
