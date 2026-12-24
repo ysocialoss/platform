@@ -77,7 +77,7 @@ jobs:
           images=$(jq -nc --argjson web "$WEB" --argjson api "$API" --argjson admin "$ADMIN" \
             '[if $api then {service: "api", folder: "api", context: "api", scan: "api", target: "runtime"} else empty end,
               if $web then {service: "web", folder: "web", context: ".", scan: "web shared", target: ""} else empty end,
-              if $admin then {service: "admin", folder: "web-admin", context: ".", scan: "web-admin shared", target: ""} else empty end]')
+              if $admin then {service: "admin", folder: "web-admin", context: "web-admin", scan: "web-admin", target: ""} else empty end]')
           if [ "$images" = "[]" ] && [ "$ANDROID" != true ] && [ "$SHARED" != true ] && [ "$ACTION" = build-only ]; then
             fail "Nothing to build."
           fi
