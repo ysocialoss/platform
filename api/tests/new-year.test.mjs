@@ -68,8 +68,8 @@ test("rockets are built, locked and shown by the server's clock", async (t) => {
       assert.equal((await call(alice, "PUT", "/rocket", design)).body.error, "rocket_locked");
       at("2026-12-27T00:00:00");
       assert.deepEqual((await call(alice, "GET", "/rocket")).body, { rocket: null, open: true, invited: false });
-      assert.equal((await call(alice, "POST", "/invite")).status, 204);
-      assert.equal((await call(alice, "POST", "/invite")).status, 204);
+      assert.equal((await call(alice, "POST", "/invite")).status, 200);
+      assert.equal((await call(alice, "POST", "/invite")).status, 200);
       assert.equal((await call(alice, "GET", "/rocket")).body.invited, true);
     });
 

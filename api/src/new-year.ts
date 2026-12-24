@@ -94,7 +94,7 @@ router.post("/invite", async (req, res) => {
   const user = await requireUser(req);
   const season = newYearSeason(celebrationsNow());
   if (season) await db.insert(newYearInvites).values({ year: season.year, userId: user.id }).onConflictDoNothing();
-  res.status(204).end();
+  res.json({ invited: true });
 });
 
 router.get("/show", async (req, res) => {
