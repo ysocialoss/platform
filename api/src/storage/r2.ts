@@ -62,13 +62,12 @@ export async function getAvatar(key: string) {
   }
 }
 
+export const within = (signal: AbortSignal) => ({ abortSignal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]) });
+
 export async function readMedia(key: string, signal: AbortSignal) {
   const { client, bucket } = requireAvatarStorage();
   try {
-    const object = await client.send(
-      new GetObjectCommand({ Bucket: bucket, Key: key }),
-      { abortSignal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]) },
-    );
+    const object = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }), within(signal));
     if (!object.Body) throw new Error("Missing media body");
     return await object.Body.transformToByteArray();
   } catch (error) {

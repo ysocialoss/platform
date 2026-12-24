@@ -18,20 +18,17 @@ function formatSize(bytes: number) {
   return new Intl.NumberFormat(undefined, { style: "unit", unit, maximumFractionDigits: 1 }).format(value);
 }
 
+const statusTexts: Partial<Record<DataExportState["status"], string>> = {
+  running: "Your export is being put together right now.",
+  failed: "Your last export could not be created. Please request it again.",
+  expired: "Your last export is no longer available.",
+};
+
 function statusText(state: DataExportState) {
   if (!state.available) return "Exports aren't available right now. Contact us by email to get a copy of your data.";
-  switch (state.status) {
-    case "queued":
-      return `We put exports together overnight. Yours should start around ${state.expectedAt ? formatDate(state.expectedAt) : "tonight"}. You can close this page and come back later.`;
-    case "running":
-      return "Your export is being put together right now.";
-    case "failed":
-      return "Your last export could not be created. Please request it again.";
-    case "expired":
-      return "Your last export is no longer available.";
-    default:
-      return null;
-  }
+  if (state.status === "queued")
+    return `We put exports together overnight. Yours should start around ${state.expectedAt ? formatDate(state.expectedAt) : "tonight"}. You can close this page and come back later.`;
+  return statusTexts[state.status];
 }
 
 export function YourDataSettings() {

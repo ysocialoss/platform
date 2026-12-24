@@ -10,7 +10,7 @@ import {
 import { Zip, ZipDeflate, ZipPassThrough } from "fflate";
 import { decryptJson, encrypt } from "../auth/secrets.ts";
 import { env } from "../config.ts";
-import { avatarStorage, requireAvatarStorage } from "./r2.ts";
+import { avatarStorage, requireAvatarStorage, within } from "./r2.ts";
 
 const frameBytes = 1024 * 1024;
 const tagBytes = 16;
@@ -32,8 +32,6 @@ function storage() {
   const { bucket } = requireAvatarStorage();
   return { client: client!, bucket };
 }
-
-const within = (signal: AbortSignal) => ({ abortSignal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]) });
 
 export const newArchiveKey = () => randomBytes(32);
 export const wrapArchiveKey = (key: Buffer) => encrypt({ key: key.toString("base64") });
@@ -95,38 +93,17 @@ class ArchivePart {
       this.bytes += chunk.length;
     });
   }
-
-  take(size: number) {
-    const taken = Buffer.allocUnsafe(size);
-    let offset = 0;
-    let used = 0;
-    while (offset < size) {
-      const chunk = this.pending[used];
-      const length = Math.min(chunk.length, size - offset);
-      taken.set(chunk.subarray(0, length), offset);
-      offset += length;
-      if (length === chunk.length) used++;
-      else this.pending[used] = chunk.subarray(length);
-    }
-    this.pending.splice(0, used);
-    this.pendingBytes -= size;
-    return taken;
-  }
 }
+
+type ArchiveOptions = { key: Buffer; signal: AbortSignal; partBytes?: number; hooks: ArchiveHooks };
 
 export class ExportArchive {
   private current: ArchivePart | null = null;
   private parts = 0;
-  private readonly key: Buffer;
-  private readonly signal: AbortSignal;
-  private readonly partBytes: number;
-  private readonly hooks: ArchiveHooks;
+  private readonly options: ArchiveOptions;
 
-  constructor(options: { key: Buffer; signal: AbortSignal; partBytes?: number; hooks: ArchiveHooks }) {
-    this.key = options.key;
-    this.signal = options.signal;
-    this.partBytes = options.partBytes ?? defaultPartBytes;
-    this.hooks = options.hooks;
+  constructor(options: ArchiveOptions) {
+    this.options = options;
   }
 
   async addText(name: string, chunks: AsyncIterable<string> | Iterable<string>) {
@@ -163,9 +140,9 @@ export class ExportArchive {
     const { client, bucket } = storage();
     await client.send(new CompleteMultipartUploadCommand({
       Bucket: bucket, Key: part.objectKey, UploadId: part.uploadId, MultipartUpload: { Parts: part.etags },
-    }), within(this.signal));
+    }), within(this.options.signal));
     this.current = null;
-    await this.hooks.completed({ objectKey: part.objectKey, bytes: part.bytes });
+    await this.options.hooks.completed({ objectKey: part.objectKey, bytes: part.bytes });
   }
 
   async abort() {
@@ -175,16 +152,16 @@ export class ExportArchive {
 
   private async partFor(size: number) {
     if (this.current && this.current.entries > 0 &&
-        (this.current.bytes + size > this.partBytes || this.current.entries >= 60_000)) await this.finish();
+        (this.current.bytes + size > (this.options.partBytes ?? defaultPartBytes) || this.current.entries >= 60_000)) await this.finish();
     if (!this.current) {
       const { client, bucket } = storage();
       const objectKey = `data-exports/${randomUUID()}.bin`;
       const { UploadId: uploadId } = await client.send(new CreateMultipartUploadCommand({
         Bucket: bucket, Key: objectKey, ContentType: "application/octet-stream", CacheControl: "no-store",
-      }), within(this.signal));
+      }), within(this.options.signal));
       if (!uploadId) throw new Error("Missing upload id");
       this.current = new ArchivePart(++this.parts, objectKey, uploadId);
-      await this.hooks.opened({ part: this.parts, objectKey, uploadId });
+      await this.options.hooks.opened({ part: this.parts, objectKey, uploadId });
     }
     this.current.entries++;
     return this.current;
@@ -192,19 +169,24 @@ export class ExportArchive {
 
   private async flush(part: ArchivePart, last = false) {
     if (part.error) throw part.error;
-    this.signal.throwIfAborted();
-    while (part.pendingBytes > frameBytes) {
-      this.seal(part, frameBytes, false);
-      if (part.frames.length === framesPerUpload) await this.upload(part);
+    this.options.signal.throwIfAborted();
+    if (part.pendingBytes > frameBytes) {
+      let plain = Buffer.concat(part.pending);
+      for (; plain.length > frameBytes; plain = plain.subarray(frameBytes)) {
+        this.seal(part, plain.subarray(0, frameBytes), false);
+        if (part.frames.length === framesPerUpload) await this.upload(part);
+      }
+      part.pending = [plain];
+      part.pendingBytes = plain.length;
     }
     if (!last) return;
-    this.seal(part, part.pendingBytes, true);
+    this.seal(part, Buffer.concat(part.pending), true);
     await this.upload(part);
   }
 
-  private seal(part: ArchivePart, size: number, last: boolean) {
-    const cipher = createCipheriv("aes-256-gcm", this.key, nonce(part.part, part.frame++, last));
-    part.frames.push(Buffer.concat([cipher.update(part.take(size)), cipher.final(), cipher.getAuthTag()]));
+  private seal(part: ArchivePart, plain: Buffer, last: boolean) {
+    const cipher = createCipheriv("aes-256-gcm", this.options.key, nonce(part.part, part.frame++, last));
+    part.frames.push(Buffer.concat([cipher.update(plain), cipher.final(), cipher.getAuthTag()]));
   }
 
   private async upload(part: ArchivePart) {
@@ -212,7 +194,7 @@ export class ExportArchive {
     const PartNumber = part.etags.length + 1;
     const { ETag } = await client.send(new UploadPartCommand({
       Bucket: bucket, Key: part.objectKey, UploadId: part.uploadId, PartNumber, Body: Buffer.concat(part.frames),
-    }), within(this.signal));
+    }), within(this.options.signal));
     part.etags.push({ ETag, PartNumber });
     part.frames = [];
   }
