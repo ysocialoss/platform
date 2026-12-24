@@ -17,7 +17,6 @@ const NewYearShow = lazy(loadShow);
 
 const INVITE_AFTER_MS = 1500;
 
-/** New Year's Eve in the app: the rocket builder, the show, and the countdown on phones. */
 export function NewYear({ viewerId }: { viewerId: string | null }) {
   const { newYear } = useCelebrations();
   const { viewerId: current, mine, dialog, cast } = useNewYearState();
@@ -44,7 +43,6 @@ export function NewYear({ viewerId }: { viewerId: string | null }) {
   useEffect(() => {
     if (!invite) return;
     const timer = window.setInterval(() => {
-      // Waits for its turn when something else is open.
       if (
         document.hidden ||
         document.querySelector("[role=dialog], [role=alertdialog]")
@@ -56,7 +54,6 @@ export function NewYear({ viewerId }: { viewerId: string | null }) {
     return () => window.clearInterval(timer);
   }, [invite]);
 
-  // Spread out, so not everyone fetches it at midnight.
   useEffect(() => {
     if (!known || phase !== "countdown") return;
     const timer = window.setTimeout(
@@ -74,7 +71,6 @@ export function NewYear({ viewerId }: { viewerId: string | null }) {
   );
 }
 
-/** The countdown where the sidebar has room for it, or floating over the feed on phones. */
 export function Midnight({ place }: { place: "sidebar" | "feed" }) {
   const { newYear } = useCelebrations();
   const { viewerId } = useNewYearState();

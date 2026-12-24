@@ -6,7 +6,6 @@ import android.graphics.Path
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.vector.PathParser
 
-/** The colors of the New Year's Eve wordmark. */
 internal object Ink {
     const val Green = 0xFF16DB65.toInt()
     const val Forest = 0xFF0F6B39.toInt()
@@ -106,7 +105,6 @@ private val Kinds = listOf(
 )
 internal val ConfettiKinds get() = Kinds.size
 
-/** The confetti of the New Year's Eve wordmark, piece by piece. */
 internal class ConfettiBrush {
     private val fill = fillPaint()
     private val stroke = strokePaint()

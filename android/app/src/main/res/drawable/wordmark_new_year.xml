@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What the New Year's Eve wordmark adds to wordmark.xml: the party hat in place of the usual one, and the confetti. Its letters are the same, 95 units further down. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="142.4dp"
     android:height="67.1dp"

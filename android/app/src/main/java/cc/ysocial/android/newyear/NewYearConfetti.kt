@@ -23,7 +23,6 @@ import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.random.Random
 
-/** One piece. Its flight is a function of time, in dp and seconds. */
 private class Piece(val kind: Int, index: Int, count: Int, like: Boolean) {
     private val angle = (index.toFloat() / count) * 2 * PI.toFloat() + Random.nextFloat() * 0.5f
     private val speed = if (like) 90 + Random.nextFloat() * 90 else 160 + Random.nextFloat() * 620
@@ -40,7 +39,6 @@ private class Piece(val kind: Int, index: Int, count: Int, like: Boolean) {
 
     fun draw(brush: ConfettiBrush, canvas: android.graphics.Canvas, at: Offset, age: Float) {
         if (age >= life) return
-        // Slowed down by the air, and pulled down at the same time.
         val slowed = (1 - exp(-drag * age)) / drag
         val x = at.x + vx * slowed + sin(age * 5 + flip) * 3 * size
         val y = at.y + vy * slowed + fall / drag * (age - slowed)
@@ -61,13 +59,10 @@ private class Throw(val at: Offset, like: Boolean) {
     var began = 0L
 }
 
-/** The New Year's Eve confetti, thrown from anywhere on the screen. Costs nothing while there is none. */
 class NewYearConfetti {
     private val thrown = mutableStateListOf<Throw>()
 
-    /** [at] is in the pixels of the root. */
     fun throwFrom(at: Offset, like: Boolean) {
-        // Whoever taps quickly doesn't need all of them at once.
         if (thrown.size >= MOST) thrown.removeAt(0)
         thrown += Throw(at, like)
     }
@@ -107,5 +102,4 @@ class NewYearConfetti {
     }
 }
 
-/** Null in previews. */
 val LocalNewYearConfetti = staticCompositionLocalOf<NewYearConfetti?> { null }

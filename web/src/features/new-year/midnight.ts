@@ -3,7 +3,6 @@ export type Midnight = {
   left: number;
 };
 
-/** What is shown at `now`, and how many milliseconds until that changes. */
 export function midnightAt(
   times: { countdownFrom: string; midnight: string; until: string },
   now: number,

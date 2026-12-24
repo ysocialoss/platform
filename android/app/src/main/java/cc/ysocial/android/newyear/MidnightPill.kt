@@ -83,10 +83,8 @@ private val Ease = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 private val Night = Color(0xFF0B1A12)
 private val Lights = listOf(Ink.Spark, Ink.Coral, Ink.Gold, Ink.Pink, Ink.Green).map(::Color)
 
-// The server's clock is read again now and then, so no wait relies on an old one for long.
 private const val LONGEST_WAIT_MS = 30_000L
 
-/** The time by the server's clock. Wakes up only when the second changes. */
 @Composable
 private fun rememberMoment(newYear: NewYearController, clock: MidnightClock?): Moment {
     var moment by remember(clock) { mutableStateOf(clock?.at(newYear.nowMillis()) ?: Moment(MidnightPhase.Off)) }
@@ -100,16 +98,11 @@ private fun rememberMoment(newYear: NewYearController, clock: MidnightClock?): M
     return moment
 }
 
-/**
- * The countdown at the side of the feed, turned by 90 degrees. At midnight it becomes the way into
- * the show. [active] is whether the feed can be seen.
- */
 @Composable
 fun MidnightPill(newYear: NewYearController, active: Boolean, modifier: Modifier = Modifier) {
     val season = newYear.season
     val clock = remember(season?.countdownFrom, season?.midnight, season?.until) { season?.let(MidnightClock::of) }
     val moment = rememberMoment(newYear, clock)
-    // What it showed last stays while it leaves.
     var last by remember { mutableStateOf(clock to moment) }
     if (clock != null && moment.phase != MidnightPhase.Off) last = clock to moment
     AnimatedVisibility(
@@ -132,7 +125,6 @@ private fun Pill(newYear: NewYearController, clock: MidnightClock, moment: Momen
     LaunchedEffect(moment) {
         val was = before[0]
         before[0] = moment
-        // Only for those who watched it happen.
         if (moment.phase == MidnightPhase.Celebrate && was.phase == MidnightPhase.Countdown && was.left <= 3) {
             turning = true
             place[0]?.takeIf { active && it.isAttached }?.let { confetti?.throwFrom(it.boundsInRoot().center, like = false) }
@@ -147,7 +139,6 @@ private fun Pill(newYear: NewYearController, clock: MidnightClock, moment: Momen
     val turn by animateFloatAsState(if (ready) 1f else 0f, tween(600, easing = Ease), label = "midnight")
     val color by animateColorAsState(if (ready) Color(Ink.Green) else Night, tween(700, easing = Ease), label = "midnightColor")
     val timeLeft = stringResource(R.string.new_year_countdown)
-    // Turned on its side: laid out lying down, then rotated in a standing box.
     Box(Modifier.size(Thickness, Length).onGloballyPositioned { place[0] = it }) {
         Box(
             Modifier
@@ -201,7 +192,6 @@ private fun Pill(newYear: NewYearController, clock: MidnightClock, moment: Momen
 private fun yearOf(midnight: Long): String =
     Calendar.getInstance(TimeZone.getTimeZone("Europe/Berlin")).apply { timeInMillis = midnight }.get(Calendar.YEAR).toString()
 
-/** As big as the pill allows, whatever the phone's text size is. */
 @Composable
 private fun digitStyle(size: Dp) = with(LocalDensity.current) {
     TextStyle(fontFamily = Inter, fontWeight = FontWeight.ExtraBold, fontSize = size.toSp(), lineHeight = size.toSp(), fontFeatureSettings = "tnum")
@@ -211,7 +201,6 @@ private fun digitStyle(size: Dp) = with(LocalDensity.current) {
 private fun Digits(left: Int, year: String?) {
     val last = year == null && left <= 10
     val short = year == null && left < 60
-    // After midnight the four digits settle on the new year.
     val digits = year ?: ((left / 60).toString().padStart(2, '0') + (left % 60).toString().padStart(2, '0'))
     val grown by animateFloatAsState(if (last) 1.28f else if (short) 1.14f else 1f, tween(700, easing = Ease), label = "digits")
     val tone = if (last) Lights[left % Lights.size] else Color(Ink.Snow)
@@ -247,7 +236,6 @@ private fun Digit(value: Char, width: Dp, color: Color) {
 
 private class Ember(val vx: Float, val vy: Float, val color: Int, val born: Float)
 
-/** A fuse around the pill. It burns down over the hour, and once more over the last minute. */
 @Composable
 private fun Fuse(newYear: NewYearController, midnight: Long, running: Boolean) {
     val still = animationsOff()
@@ -256,7 +244,6 @@ private fun Fuse(newYear: NewYearController, midnight: Long, running: Boolean) {
     val ash = remember { strokePaint(2.5f, 0x17FFFFFF) }
     val ember = remember { fillPaint() }
     val outline = remember {
-        // Starts at the top left and runs clockwise.
         Path().apply {
             val inset = 5f
             val (w, h) = Length.value to Thickness.value
@@ -273,13 +260,11 @@ private fun Fuse(newYear: NewYearController, midnight: Long, running: Boolean) {
     val burning = remember { Path() }
     val tip = remember { FloatArray(2) }
     val embers = remember { ArrayList<Ember>() }
-    // Glides to where it belongs, also when the last minute lights it again.
     val shown = remember { floatArrayOf(-1f) }
     var frame by remember { mutableLongStateOf(0L) }
     LaunchedEffect(running, still) {
         var last = 0L
         while (running) {
-            // 30 frames are plenty for a spark.
             withFrameNanos { now ->
                 if (now - last < 30_000_000L) return@withFrameNanos
                 val seconds = min(0.05f, (now - last) / 1e9f)
@@ -336,7 +321,6 @@ private fun Fuse(newYear: NewYearController, midnight: Long, running: Boolean) {
 private val EmberTones = listOf(Ink.Spark, Ink.Gold, Ink.Coral)
 private fun heatAt(secondsLeft: Float) = if (secondsLeft <= 10) 1.7f else if (secondsLeft <= 60) 1.25f else 1f
 
-/** The viewer's rocket in small, or a plain one. */
 @Composable
 private fun LittleRocket(newYear: NewYearController, modifier: Modifier) {
     val rocket = (newYear.mine?.rocket ?: DefaultRocket.copy(color = RocketColor.WHITE, shape = RocketShape.CLASSIC)).copy(length = RocketLength.SHORT)

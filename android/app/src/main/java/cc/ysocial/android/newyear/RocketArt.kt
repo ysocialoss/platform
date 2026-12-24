@@ -27,10 +27,6 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/*
- * Rockets, trails and explosions, the same as on the web. Everything is a function of time, so
- * nothing is simulated. What looks the same in every frame is drawn once and kept as a picture.
- */
 
 internal val DefaultRocket = Rocket(RocketLength.MEDIUM, RocketShape.CLASSIC, RocketColor.GOLD, RocketTrail.SPARKS)
 
@@ -58,7 +54,6 @@ internal val Rocket.height: Float get() = length.body + if (shape == RocketShape
 
 private const val TAU = (2 * PI).toFloat()
 
-/** Always the same number between 0 and 1 for [n]. */
 private fun noise(n: Int): Float {
     val value = sin(n * 127.1 + 11.7) * 43758.5453
     return (value - floor(value)).toFloat()
@@ -88,7 +83,6 @@ private fun bodyPath(shape: RocketShape, h: Float) = Path().apply {
     close()
 }
 
-/** The rocket without its flame. 0, 0 is the middle of its bottom edge. */
 private fun drawBody(canvas: Canvas, rocket: Rocket) {
     val h = rocket.length.body
     val shape = rocket.shape
@@ -152,7 +146,6 @@ private fun drawBody(canvas: Canvas, rocket: Rocket) {
         canvas.withClip(nose) { drawRect(4f, -h - 30, 24f, -h + 4, fill(shade)) }
     }
     if (shape == RocketShape.HAT || shape == RocketShape.BOTTLE) {
-        // Scalloped trim, as on the wordmark's hat.
         val hat = shape == RocketShape.HAT
         val bumps = if (hat) 8 else 6
         for (index in 0..bumps) {
@@ -175,7 +168,6 @@ private fun drawBody(canvas: Canvas, rocket: Rocket) {
     }
 }
 
-/** The body as a picture, sharp up to [size] pixels per unit. */
 internal class RocketPicture(rocket: Rocket, size: Float) {
     private val top = -rocket.length.body - ABOVE
     private val place = RectF(-HALF, top, HALF, BELOW)
@@ -192,7 +184,6 @@ internal class RocketPicture(rocket: Rocket, size: Float) {
     fun draw(canvas: Canvas, paint: Paint) = canvas.drawBitmap(bitmap, null, place, paint)
 
     private companion object {
-        // Room around the body for fins, the pompom and the bottle rocket's stick.
         const val HALF = 34f
         const val ABOVE = 30f
         const val BELOW = 62f
@@ -218,7 +209,6 @@ private fun heart(k: Float, count: Int, tone: Int) = List(count) {
 
 private const val HALF_TURN = PI.toFloat()
 
-/** An explosion's dots, sorted so that each color can be drawn at once. */
 private class Figure(val dots: List<Dot>, val drawn: Boolean)
 
 private val Figures: Map<RocketExplosion, Figure> by lazy {
@@ -256,7 +246,6 @@ private val Figures: Map<RocketExplosion, Figure> by lazy {
     )
 }
 
-/** Draws everything that moves. Keeps its paints and buffers, so a frame allocates next to nothing. Main thread only. */
 internal class RocketBrush {
     private val fill = fillPaint()
     private val stroke = strokePaint()
@@ -285,7 +274,6 @@ internal class RocketBrush {
         body.draw(this, picture)
     }
 
-    /** The rocket on its own, without a flame. */
     fun still(canvas: Canvas, body: RocketPicture, x: Float, y: Float, scale: Float) = canvas.withSave {
         translate(x, y)
         scale(scale, scale)
@@ -314,7 +302,6 @@ internal class RocketBrush {
         }
     }
 
-    /** Falls away below [x], [y] for [reach] units. [density] thins it out when many are in the air. */
     fun trail(canvas: Canvas, rocket: Rocket, x: Float, y: Float, scale: Float, t: Float, reach: Float, strength: Float = 1f, density: Float = 1f) {
         if (strength <= 0) return
         val palette = rocket.color.palette

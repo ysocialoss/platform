@@ -93,7 +93,6 @@ export const env = z
     // shared across replicas through the rate_limits table. false turns every limit off.
     RATE_LIMITS_ENABLED: z.stringbool().default(true),
     STAGING_LOGIN: z.stringbool().default(false),
-    // Starts the clock for celebrations and seasonal events at this time, to try them out early.
     CELEBRATIONS_TEST_NOW: blank(z.coerce.date()),
     RATE_LIMIT_IP_PER_MINUTE: z.coerce.number().int().min(1).default(600),
     ANDROID_LATEST_URL: z.url({ protocol: /^https$/ }).default("https://github.com/ysocialoss/platform/releases/download/android-latest/latest.json"),

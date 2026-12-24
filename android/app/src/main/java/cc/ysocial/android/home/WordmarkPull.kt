@@ -56,7 +56,6 @@ private val MarkWidth = 132.dp
 private class Letter(val path: Path, val bounds: Rect, val fill: Brush?) {
     val native: android.graphics.Path = path.asAndroidPath()
 
-    /** The hat is the only part that isn't on the line of the letters. */
     val hat: Boolean get() = bounds.top < 20f
 }
 
@@ -82,7 +81,6 @@ private fun rememberLetters(): List<Letter> {
     }
 }
 
-/** The hat or the confetti of a festive wordmark, moving as one. */
 private class Decoration(val parts: List<VectorPath>, val hat: Boolean) {
     val paths = parts.map { it.pathData.toPath() }
     val bounds = paths.map { it.getBounds() }.reduce { all, next ->
@@ -90,7 +88,6 @@ private class Decoration(val parts: List<VectorPath>, val hat: Boolean) {
     }
 }
 
-// How much further down the letters are in the festive drawing.
 private const val FestiveOffset = 95f
 
 @Composable
@@ -222,7 +219,6 @@ fun HeaderWordmark(pull: HeaderPull?, modifier: Modifier = Modifier, width: Dp =
                     }
                 }
                 letters.forEachIndexed { index, letter ->
-                    // The party hat takes the place of the usual one, the only part that isn't a letter.
                     if (decorations.isNotEmpty() && letter.hat) return@forEachIndexed
                     moving(index, letter.bounds) { drawPath(letter.path, letter.fill ?: SolidColor(green)) }
                 }

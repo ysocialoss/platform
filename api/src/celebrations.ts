@@ -34,7 +34,6 @@ function newYear(at: Date) {
   };
 }
 
-/** When the answer changes next, so clients can ask again right then. */
 function nextChange(at: Date) {
   const season = newYearSeason(at);
   const midnight = nextBerlinMidnight(at).getTime();

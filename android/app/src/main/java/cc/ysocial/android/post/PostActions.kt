@@ -77,7 +77,6 @@ internal fun PostActions(post: Post, modifier: Modifier = Modifier) {
     val replyHandler = LocalReplyHandler.current
     val quoteHandler = LocalQuoteHandler.current
     val share = LocalShare.current
-    // Only for people who can take part, so never for likes that ask to sign in.
     val festive = LocalNewYear.current?.festive == true
     val confetti = LocalNewYearConfetti.current
     val density = LocalDensity.current.density

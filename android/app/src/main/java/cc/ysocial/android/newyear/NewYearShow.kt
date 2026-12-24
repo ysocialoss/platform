@@ -67,7 +67,6 @@ private fun smooth(from: Float, to: Float, value: Float): Float {
     return k * k * (3 - 2 * k)
 }
 
-/** The app fades to night, and the rockets of the viewer and the people here fly through it. */
 @Composable
 fun NewYearShowOverlay(newYear: NewYearController) {
     val show = newYear.show ?: return
@@ -88,13 +87,11 @@ fun NewYearShowOverlay(newYear: NewYearController) {
             .fillMaxSize()
             .graphicsLayer { alpha = night.value }
             .background(Sky)
-            // Nothing below can be touched meanwhile.
             .pointerInput(Unit) {
                 awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
             },
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            // Turning the phone doesn't start it again: places are kept as shares of the screen.
             val plan = remember(show) { Planned(ShowPlan.of(show, maxWidth.value, maxHeight.value), maxWidth.value, maxHeight.value) }
             Flight(plan, onEnd = { leaving = true })
         }
@@ -104,7 +101,6 @@ fun NewYearShowOverlay(newYear: NewYearController) {
     }
 }
 
-/** Keeps the screen on, and the status bar readable on the night sky. */
 @Composable
 private fun AwakeAndDark() {
     val view = LocalView.current
@@ -158,7 +154,6 @@ private fun Flight(planned: Planned, onEnd: () -> Unit) {
     LaunchedEffect(plan) {
         var last = 0L
         while (time < plan.end) withFrameNanos { now ->
-            // Goes on where it was after the app was in the background.
             val passed = if (last == 0L) 0f else min(0.05f, (now - last) / 1e9f)
             last = now
             climbed[0] += passed * climb(time) * 210
@@ -167,7 +162,6 @@ private fun Flight(planned: Planned, onEnd: () -> Unit) {
         end()
     }
     val thinning = if (plan.flyers.size > 16) 0.65f else 1f
-    // Reads the time only while drawing, so no frame recomposes or lays out anything.
     Spacer(
         Modifier.fillMaxSize().drawBehind {
             val now = time

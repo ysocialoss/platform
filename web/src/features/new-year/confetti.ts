@@ -19,12 +19,10 @@ type Piece = {
 
 const LIKE_REACH = 150;
 
-/** Throws confetti from a point of the page. Each throw has a canvas of its own that goes when it's over. */
 export function throwConfetti(x: number, y: number, size: "like" | "midnight") {
   if (document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches)
     return;
   const like = size === "like";
-  // A like only needs the pixels around its button.
   const left = like ? x - LIKE_REACH : 0;
   const top = like ? y - LIKE_REACH : 0;
   const width = like ? LIKE_REACH * 2 : innerWidth;

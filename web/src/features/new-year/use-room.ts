@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from "react";
 
-/** How much space the right side of the page has: the full sidebar, the tight one, or none. */
 export type Room = "wide" | "narrow" | "phone";
 
 const queries = ["(min-width: 1024px)", "(min-width: 768px)"];

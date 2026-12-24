@@ -5,7 +5,6 @@ const rocket = { length: "long", shape: "hat", color: "pink", trail: "stars" };
 
 async function newYear(page: Page, { left, invited = true }: { left: number; invited?: boolean }) {
   await signInForFeed(page);
-  // The server's clock, not the browser's.
   const start = Date.parse("2026-12-31T23:00:00Z") - left * 1000;
   const loaded = Date.now();
   let answers = 0;

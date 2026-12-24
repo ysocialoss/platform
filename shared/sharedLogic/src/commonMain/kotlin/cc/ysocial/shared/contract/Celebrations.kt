@@ -21,8 +21,6 @@ data class Celebrations(
     val branding: String? = null,
     /** The side the viewer's party hat sits on, on the anniversary: `left` or `right`. */
     val hatSide: String? = null,
-    /** Around New Year's Eve only. */
     val newYear: NewYear? = null,
-    /** When this changes next, ISO 8601. */
     val nextChange: String? = null,
 )

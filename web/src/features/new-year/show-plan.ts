@@ -1,6 +1,5 @@
 import type { ShowCast, ShowRocket } from "./store";
 
-/** Seconds until a figure has burned out. */
 export const explosionSeconds: Record<ShowRocket["explosion"], number> = {
   burst: 2.6,
   willow: 4,
@@ -10,16 +9,13 @@ export const explosionSeconds: Record<ShowRocket["explosion"], number> = {
 
 export type Flyer = ShowRocket & {
   own: boolean;
-  /** Where it hovers once it caught up, and how big it is drawn. */
   x: number;
   y: number;
   scale: number;
-  /** Seconds: when it enters from below, how long it takes, when its handle fades in and when it explodes. */
   start: number;
   travel: number;
   label: number;
   boom: number;
-  /** Keeps rockets from swaying in step. */
   seed: number;
 };
 
@@ -27,7 +23,6 @@ const OWN_START = 2.4;
 const FIRST_GUEST = 8.5;
 const TRAVEL = 9.5;
 
-/** Who flies where and when. Everything after this is a function of time. */
 export function planShow(
   { own, others }: ShowCast,
   w: number,
@@ -41,9 +36,7 @@ export function planShow(
   );
   const spots = [{ x: w / 2, y: h * 0.56 }];
   const edge = Math.max(30, w * 0.06);
-  // Hearts and cats need room around them to be readable.
   const room = 0.25 * Math.min(w, h);
-  // Each takes the emptiest of a few random spots, with extra room around the viewer's own.
   for (const { explosion } of others) {
     const figure = explosion === "heart" || explosion === "cat";
     const left = figure ? room * 1.2 : edge;
@@ -95,7 +88,6 @@ export function planShow(
     };
   });
   const ownBoom = firstBoom + count * boomGap + 2.4;
-  // Last, so it's drawn in front.
   flyers.push({
     ...own,
     ...spots[0],

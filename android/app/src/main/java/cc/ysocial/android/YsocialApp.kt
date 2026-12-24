@@ -194,7 +194,6 @@ class YsocialApp : Application(), SingletonImageLoader.Factory {
     lateinit var celebrations: CelebrationsController
         private set
 
-    /** The viewer's rocket and the show on New Year's Eve. */
     lateinit var newYear: NewYearController
         private set
 

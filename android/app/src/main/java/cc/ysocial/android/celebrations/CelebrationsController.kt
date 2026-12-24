@@ -58,7 +58,6 @@ class CelebrationsController(
         today = next.copy(now = null)
     }
 
-    /** Right after something changes, spread out a little so not everyone asks in the same instant. */
     private fun untilNextRefresh(): Long {
         val change = today.nextChange?.let(Instant::parseOrNull) ?: return REFRESH_MS
         val wait = (change.toEpochMilliseconds() - nowMillis()).coerceAtLeast(0) + Random.nextLong(100, 1600)

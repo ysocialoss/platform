@@ -58,7 +58,6 @@ export const useNewYearState = () =>
     () => empty,
   );
 
-/** Answers for someone who has signed out meanwhile are dropped. */
 async function forViewer<T>(
   answer: Promise<T>,
   apply: (value: T) => Partial<State>,
@@ -88,7 +87,6 @@ export const startShow = () =>
   }));
 export const endShow = () => set({ cast: null });
 
-/** Closing either step answers the invitation, on all devices. */
 export function answerInvite() {
   if (!state.mine || state.mine.invited) return;
   set({ mine: { ...state.mine, invited: true } });
@@ -105,10 +103,8 @@ export function closeRocket() {
 }
 
 const off: Midnight = { phase: "off", left: 0 };
-// The server's clock is read again now and then, so no wait relies on an old one for long.
 const LONGEST_WAIT = 30_000;
 
-/** The countdown by the server's clock. Wakes up only when the second changes. */
 export function useMidnight(): Midnight {
   const { newYear } = useCelebrations();
   const [value, setValue] = useState<Midnight>(() =>
@@ -127,7 +123,6 @@ export function useMidnight(): Midnight {
         timer = window.setTimeout(tick, Math.min(LONGEST_WAIT, next + 4));
     };
     tick();
-    // Timers are slowed down in background tabs.
     const onVisible = () => {
       window.clearTimeout(timer);
       tick();

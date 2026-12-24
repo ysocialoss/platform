@@ -18,7 +18,6 @@ router.use((_req, res, next) => {
   next();
 });
 
-/** Rockets in one show, the viewer's own included. */
 export const MAX_ROCKETS = 40;
 
 const rocketSchema = z.strictObject({
@@ -29,10 +28,8 @@ const rocketSchema = z.strictObject({
 });
 type Rocket = z.infer<typeof rocketSchema>;
 
-/** For viewers who never built one: only they see it. */
 const plainRocket: Rocket = { length: "medium", shape: "classic", color: "green", trail: "sparks" };
 
-/** Out of 100, common to rare. */
 export const explosionOdds: readonly [RocketExplosion, number][] = [["burst", 55], ["willow", 28], ["heart", 13], ["cat", 4]];
 
 export function explosionFor(ticket: number): RocketExplosion {
@@ -51,7 +48,6 @@ const rocketSelection = {
   trail: newYearRockets.trail,
 };
 
-// The explosion is left out on purpose: it stays a surprise until midnight.
 const rocketOf = async (userId: string, year: number) =>
   (await db.select(rocketSelection).from(newYearRockets)
     .where(and(eq(newYearRockets.year, year), eq(newYearRockets.userId, userId))))[0] ?? null;
@@ -74,11 +70,9 @@ router.put("/rocket", async (req, res) => {
   const rocket = rocketSchema.safeParse(req.body);
   if (!rocket.success) throw new AuthError(400, "invalid_rocket");
   await limitUser("new_year_rocket", user.id);
-  // Read last, so nothing slow sits between the check and the save.
   const at = celebrationsNow();
   const season = newYearSeason(at);
   if (!builderOpen(season, at)) throw new AuthError(409, "rocket_locked");
-  // The first save decides the explosion. The update leaves it out, so later edits can't roll again.
   await db
     .insert(newYearRockets)
     .values({ year: season.year, userId: user.id, ...rocket.data, explosion: explosionFor(randomInt(100)) })
@@ -89,7 +83,6 @@ router.put("/rocket", async (req, res) => {
   res.json({ rocket: rocket.data, open: true, invited: true });
 });
 
-/** The invitation to build a rocket was answered, so no device shows it again. */
 router.post("/invite", async (req, res) => {
   const user = await requireUser(req);
   const season = newYearSeason(celebrationsNow());
@@ -120,7 +113,6 @@ router.get("/show", async (req, res) => {
   const [[own], everyone] = await Promise.all([
     db.select({ ...rocketSelection, explosion: newYearRockets.explosion }).from(newYearRockets)
       .where(and(eq(newYearRockets.year, season.year), eq(newYearRockets.userId, user.id))),
-    // One more than fits is enough to know whether they all fit.
     guests(false),
   ]);
   const others = everyone.length < MAX_ROCKETS ? everyone : await guests(true);

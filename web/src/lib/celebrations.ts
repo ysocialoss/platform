@@ -47,11 +47,9 @@ export async function refreshCelebrations() {
   try {
     const asked = performance.now();
     const { now, nextChange, ...next } = await sendRequest("/api/celebrations", responseSchema);
-    // The server read its clock about halfway through the request.
     clock = { server: Date.parse(now), local: (asked + performance.now()) / 2 };
     window.clearTimeout(changeTimer);
     const wait = nextChange ? Date.parse(nextChange) - serverNow() : Infinity;
-    // A little spread keeps everyone from asking in the same instant.
     if (wait < REFRESH_MS) changeTimer = window.setTimeout(refreshCelebrations, Math.max(0, wait) + 100 + Math.random() * 1500);
     if (JSON.stringify(next) === JSON.stringify(current)) return;
     current = next;

@@ -1,5 +1,3 @@
-// Rockets, trails and explosions. Everything is a function of time, so nothing is simulated or stored.
-// What looks the same in every frame is drawn once and kept as a picture.
 import { ink, star } from "./confetti-art";
 import { explosionSeconds } from "./show-plan";
 import type { Rocket, ShowRocket } from "./store";
@@ -53,7 +51,6 @@ function bodyPath(shape: Rocket["shape"], h: number) {
   return p;
 }
 
-/** The rocket without its flame, standing on 0, 0. */
 function drawBody(c: C, r: Rocket) {
   const h = heights[r.length];
   const p = palettes[r.color];
@@ -103,7 +100,6 @@ function drawBody(c: C, r: Rocket) {
   c.fillStyle = "rgb(0 0 0 / .13)";
   c.fillRect(4, -h - 24, 32, h + 34);
   c.restore();
-  // The hat's soft highlight.
   c.strokeStyle = "rgb(255 255 255 / .55)";
   c.lineWidth = 3.2;
   c.lineCap = "round";
@@ -142,7 +138,6 @@ function drawBody(c: C, r: Rocket) {
     c.restore();
   }
   if (r.shape === "hat" || r.shape === "bottle") {
-    // Scalloped trim, as on the wordmark's hat.
     const reach = r.shape === "hat" ? 19 : 10,
       at = r.shape === "hat" ? 0 : -h;
     c.fillStyle = r.color === "white" ? ink.mist : ink.snow;
@@ -179,12 +174,10 @@ function drawBody(c: C, r: Rocket) {
   c.restore();
 }
 
-// Room around the body for fins, the pompom and the bottle rocket's stick.
 const HALF = 34;
 const ABOVE = 30;
 const BELOW = 62;
 
-/** Draws the still rocket: x, y is the middle of its bottom edge. */
 export function drawStillRocket(
   c: C,
   rocket: Rocket,
@@ -221,7 +214,6 @@ function drawFlame(c: C, t: number) {
 
 export type RocketPicture = { canvas: HTMLCanvasElement; height: number };
 
-/** Draws the body once, sharp up to `size` canvas pixels per unit. */
 export function paintRocket(rocket: Rocket, size: number): RocketPicture {
   const height = heights[rocket.length];
   const canvas = document.createElement("canvas");
@@ -262,7 +254,6 @@ export function drawRocket(
 const SPRITE = 64;
 const sprites = new Map<string, HTMLCanvasElement>();
 
-/** A star, or a glowing dot that takes up the middle fifth of its picture. */
 function sprite(kind: "star" | "dot", color: string) {
   const key = kind + color;
   let canvas = sprites.get(key);
@@ -298,7 +289,6 @@ const stamp = (
   radius: number,
 ) => c.drawImage(picture, x - radius, y - radius, radius * 2, radius * 2);
 
-/** A soft light in one color that fades out towards its edge. */
 export function paintGlow(color: string) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
@@ -313,7 +303,6 @@ export function paintGlow(color: string) {
   return canvas;
 }
 
-/** Falls away below x, y for `reach` units. `density` thins it out when many are in the air. */
 export function drawTrail(
   c: C,
   rocket: Rocket,
@@ -519,7 +508,6 @@ export function drawExplosion(
       ? 0.75
       : 0.26;
   const visible = Math.min(1, (total * 0.92 - age) / (total * 0.35));
-  // One stroke per color and piece of tail, instead of one for each dot.
   if (visible > 0 && tail * radius > 4) {
     c.lineCap = "round";
     c.lineWidth = size * 0.9;
@@ -582,7 +570,6 @@ export function drawExplosion(
 let whiteGlow: HTMLCanvasElement | undefined;
 const white = () => (whiteGlow ??= paintGlow("#ffffff"));
 
-/** Matches the canvas to its size on the page and clears it. */
 export function fitCanvas(canvas: HTMLCanvasElement, most = 2) {
   const ratio = Math.min(most, devicePixelRatio);
   const w = canvas.clientWidth;

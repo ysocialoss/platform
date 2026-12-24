@@ -1,4 +1,3 @@
-// The confetti of the New Year's Eve wordmark, in its colors and shapes.
 export const ink = {
   green: "#16DB65",
   forest: "#0F6B39",
@@ -13,7 +12,6 @@ export const ink = {
 };
 
 type Draw = (c: CanvasRenderingContext2D) => void;
-// Ribbons are the wordmark's own paths, moved to the middle.
 const ribbon = (cx: number, cy: number, parts: [string, string][]): Draw => {
   const paths = parts.map(([d, fill]) => [new Path2D(d), fill] as const);
   return (c) => {

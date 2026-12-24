@@ -1,4 +1,3 @@
-/** Throws confetti from the middle of an element. The drawing code is only loaded when it's needed. */
 export function throwConfettiFrom(element: Element, size: "like" | "midnight") {
   const box = element.getBoundingClientRect();
   void import("./confetti")

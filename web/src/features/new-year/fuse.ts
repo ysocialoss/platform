@@ -1,4 +1,3 @@
-/** A rounded rectangle whose outline starts at its top left and runs clockwise. */
 export type FuseShape = {
   x: number;
   y: number;
@@ -13,7 +12,6 @@ export const fuseLength = ({ w, h, r }: FuseShape) =>
 export const fusePath = ({ x, y, w, h, r }: FuseShape) =>
   `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}Z`;
 
-/** The point `along` pixels into the outline. */
 export function fusePoint(
   { x, y, w, h, r }: FuseShape,
   along: number,

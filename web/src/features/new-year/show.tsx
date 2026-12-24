@@ -17,7 +17,6 @@ import { endShow, type ShowCast } from "./store";
 
 const FADE_IN_MS = 1500;
 const FADE_OUT_MS = 1200;
-// Explosions and long trails are soft, so they don't need every pixel of a dense screen.
 const MOST_PIXELS = 3_600_000;
 const SLOW_FRAME = 1 / 42;
 
@@ -59,7 +58,6 @@ function Sky({ cast, onEnd }: { cast: ShowCast; onEnd: () => void }) {
         () => [Math.random(), Math.random()],
       ),
     }));
-    // Handles are measured once; their outline is what's slow to draw.
     const names = plan.flyers.map(({ handle, own }) =>
       paintName(`@${handle}`, own ? 16 : 13, quality),
     );
@@ -89,7 +87,6 @@ function Sky({ cast, onEnd }: { cast: ShowCast; onEnd: () => void }) {
       const passed = Math.max(0, now - last) / 1000;
       last = now;
       time += Math.min(0.05, passed);
-      // Draws fewer pixels on devices that can't keep up.
       if (passed < 0.25) average += (passed - average) * 0.04;
       if (average > SLOW_FRAME && quality > 0.6) {
         quality *= 0.8;

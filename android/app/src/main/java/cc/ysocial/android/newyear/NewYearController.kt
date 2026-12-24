@@ -17,7 +17,6 @@ import kotlinx.coroutines.launch
 
 enum class RocketStep { Invite, Build }
 
-/** The viewer's New Year's Eve: their rocket and the show at midnight. */
 class NewYearController(
     private val api: NewYearApi,
     private val celebrations: CelebrationsController,
@@ -26,30 +25,24 @@ class NewYearController(
     var viewerId by mutableStateOf<String?>(null)
         private set
 
-    /** Null until it's known. */
     var mine by mutableStateOf<OwnRocket?>(null)
         private set
 
-    /** What the sheet shows, null while it's closed. */
     var step by mutableStateOf<RocketStep?>(null)
         private set
 
-    /** The show that's running. */
     var show by mutableStateOf<NewYearShow?>(null)
         private set
     var starting by mutableStateOf(false)
         private set
 
-    /** Why something the viewer tapped didn't work. */
     var error by mutableStateOf<ApiError?>(null)
         private set
 
-    /** Null outside the season, and for people who can't take part. */
     val season: NewYear? get() = celebrations.today.newYear.takeIf { viewerId != null }
     val builderOpen: Boolean get() = season?.builder == true && mine?.open == true
     val inviteDue: Boolean get() = builderOpen && mine?.invited == false && step == null
 
-    /** Likes throw confetti on New Year's Eve and New Year's Day. */
     val festive: Boolean get() = season?.active == true
 
     private var loading: Job? = null
@@ -74,7 +67,6 @@ class NewYearController(
             try {
                 mine = api.rocket()
             } catch (_: ApiError) {
-                // Read again when the season changes or the app is opened again.
             }
         }
     }
@@ -83,7 +75,6 @@ class NewYearController(
         step = next
     }
 
-    /** Goes on from the invitation to the builder. */
     fun accept() {
         answerInvite()
         step = RocketStep.Build
@@ -94,7 +85,6 @@ class NewYearController(
         step = null
     }
 
-    /** On all of the viewer's devices, so they're asked only once. */
     private fun answerInvite() {
         val current = mine ?: return
         if (current.invited) return
@@ -116,7 +106,6 @@ class NewYearController(
         } catch (e: ApiError) {
             if (viewer == viewerId) {
                 error = e
-                // It may have been locked meanwhile.
                 load()
             }
             false
@@ -148,5 +137,4 @@ class NewYearController(
     }
 }
 
-/** Null in previews. */
 val LocalNewYear = staticCompositionLocalOf<NewYearController?> { null }

@@ -64,7 +64,6 @@ test("clients are told when to ask again", () => {
   assert.equal(next("2026-12-31T22:55:00"), "2026-12-31T23:00:00.000Z");
   assert.equal(next("2026-07-01T12:00:00"), "2026-07-01T22:00:00.000Z");
   assert.equal(next("2026-07-01T22:30:00"), "2026-07-02T22:00:00.000Z");
-  // The days the clocks change.
   assert.equal(next("2026-03-28T23:30:00"), "2026-03-29T22:00:00.000Z");
   assert.equal(next("2026-10-25T12:00:00"), "2026-10-25T23:00:00.000Z");
 });

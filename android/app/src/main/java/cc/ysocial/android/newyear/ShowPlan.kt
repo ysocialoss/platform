@@ -8,7 +8,6 @@ import kotlin.math.min
 import kotlin.math.sqrt
 import kotlin.random.Random
 
-/** Seconds until a figure has burned out. */
 internal val RocketExplosion.seconds: Float
     get() = when (this) {
         RocketExplosion.BURST -> 2.6f
@@ -17,24 +16,19 @@ internal val RocketExplosion.seconds: Float
         RocketExplosion.CAT -> 3.9f
     }
 
-/** Sizes are in dp, times in seconds. */
 internal class Flyer(
     val rocket: ShowRocket,
     val own: Boolean,
-    /** Where it hovers once it caught up, and how big it's drawn. */
     val x: Float,
     val y: Float,
     val scale: Float,
-    /** When it enters from below, how long that takes, when its handle fades in and when it explodes. */
     val start: Float,
     val travel: Float,
     val label: Float,
     val boom: Float,
-    /** Keeps rockets from swaying in step. */
     val seed: Float,
 )
 
-/** Who flies where and when. Everything after this is a function of time. */
 internal class ShowPlan(val flyers: List<Flyer>, val ownBoom: Float, val end: Float) {
     companion object {
         const val OWN_START = 1.8f
@@ -48,9 +42,7 @@ internal class ShowPlan(val flyers: List<Flyer>, val ownBoom: Float, val end: Fl
             val spots = ArrayList<Pair<Float, Float>>()
             spots += w / 2 to h * 0.56f
             val edge = maxOf(30f, w * 0.06f)
-            // Hearts and cats need room around them to be readable.
             val room = 0.25f * min(w, h)
-            // Each takes the emptiest of a few random spots, with extra room around the viewer's own.
             for (guest in others) {
                 val figure = guest.explosion == RocketExplosion.HEART || guest.explosion == RocketExplosion.CAT
                 val left = if (figure) room * 1.2f else edge
@@ -99,7 +91,6 @@ internal class ShowPlan(val flyers: List<Flyer>, val ownBoom: Float, val end: Fl
                 boom = ownBoom,
                 seed = 0.4f,
             )
-            // Last, so it's drawn in front.
             return ShowPlan(guests + own, ownBoom, ownBoom + show.own.explosion.seconds + 1.6f)
         }
     }

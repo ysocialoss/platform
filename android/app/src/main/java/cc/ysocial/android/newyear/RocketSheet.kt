@@ -76,7 +76,6 @@ private val Night = Brush.verticalGradient(listOf(Color(0xFF0A1711), Color(0xFF1
 private val TileNight = Color(0xFF0E1F16)
 private val InviteRocket = Rocket(RocketLength.MEDIUM, RocketShape.HAT, RocketColor.GOLD, RocketTrail.SPARKS)
 
-/** The invitation to build a rocket, then the builder, in one sheet. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RocketSheet(newYear: NewYearController) {
@@ -270,7 +269,6 @@ private class Speck(val x: Float, val y: Float, val depth: Float)
 
 private class Floating(val kind: Int, val x: Float, val y: Float, val size: Float, val turn: Float)
 
-/** A rocket on its way through the night. */
 @Composable
 private fun Flight(rocket: Rocket, confetti: Boolean, modifier: Modifier = Modifier) {
     val still = animationsOff()
@@ -280,7 +278,6 @@ private fun Flight(rocket: Rocket, confetti: Boolean, modifier: Modifier = Modif
     val bits = remember { ConfettiBrush() }
     val specks = remember { List(46) { Speck(Random.nextFloat(), Random.nextFloat(), 0.3f + Random.nextFloat() * 0.7f) } }
     val pieces = remember {
-        // Around the rocket, not on it.
         List(26) {
             val left = it % 2 == 0
             Floating(it, if (left) Random.nextFloat() * 0.38f else 0.62f + Random.nextFloat() * 0.38f, Random.nextFloat(), 0.8f + Random.nextFloat() * 0.6f, Random.nextFloat() * 360)
@@ -310,7 +307,6 @@ private fun Flight(rocket: Rocket, confetti: Boolean, modifier: Modifier = Modif
                     val y = (it.y * (h + 40) + t * 16 * it.size) % (h + 40) - 20
                     bits.draw(c, it.kind, it.x * w + sin(t + it.turn) * 5, y, it.size, it.turn + t * 24, flip = 0.8f + 0.2f * sin(t * 2 + it.turn))
                 }
-                // A little hop when something about it changed.
                 val hop = min(1f, (t - since) / 0.45f).let { sin(it * 3.1416f) * if (since > 0) 1f else 0f }
                 val scale = 1.18f + hop * 0.12f
                 val tilt = if (confetti) 0.28f else sin(t * 1.4f) * 0.05f

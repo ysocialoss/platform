@@ -36,7 +36,6 @@ const stars = Array.from({ length: 34 }, (_, i) => ({
   r: 0.5 + ((i * 7) % 5) * 0.22,
 }));
 
-/** The rocket flying past a night sky. With confetti it's the picture on the invitation. */
 function Flight({
   rocket,
   confetti = false,
@@ -219,7 +218,6 @@ function Builder() {
     } catch (reason) {
       toast.add({ title: errorMessage(reason) });
       setBusy(false);
-      // It may have been locked meanwhile.
       void loadRocket().catch(() => undefined);
     }
   }
@@ -307,7 +305,6 @@ function Builder() {
 
 export default function RocketDialog() {
   const { dialog } = useNewYearState();
-  // Keeps showing the last step while the dialog closes.
   const [step, setStep] = useState<"invite" | "build">(dialog ?? "invite");
   if (dialog && dialog !== step) setStep(dialog);
   return (

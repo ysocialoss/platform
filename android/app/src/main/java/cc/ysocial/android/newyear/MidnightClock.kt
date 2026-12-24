@@ -5,10 +5,8 @@ import kotlin.time.Instant
 
 enum class MidnightPhase { Off, Countdown, Celebrate }
 
-/** What's shown now: [left] seconds to go, and [next] milliseconds until this changes. */
 data class Moment(val phase: MidnightPhase, val left: Int = 0, val next: Long = Long.MAX_VALUE)
 
-/** The countdown and the turn of the year, in milliseconds. */
 data class MidnightClock(val from: Long, val midnight: Long, val until: Long) {
     fun at(now: Long): Moment = when {
         now < from -> Moment(MidnightPhase.Off, next = from - now)

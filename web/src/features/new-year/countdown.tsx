@@ -12,7 +12,6 @@ import { startShow, useMidnight, useNewYearState, type Rocket } from "./store";
 import { throwConfettiFrom } from "./throw-from";
 import type { Room } from "./use-room";
 
-/** `w` is null where the card fills its column. Text sizes in pixels, like the card itself. */
 const sizes: Record<Room, { w: number | null; h: number; text: number }> = {
   wide: { w: null, h: 104, text: 58 },
   narrow: { w: 172, h: 52, text: 31 },
@@ -32,10 +31,6 @@ type Ember = {
   tone: string;
 };
 
-/**
- * A fuse around the card. It burns down over the hour, and once more over the last minute.
- * Only the small spark is redrawn, and only while it can be seen.
- */
 function Fuse({
   midnight,
   width,
@@ -84,7 +79,6 @@ function Fuse({
       last = time;
       const left = Math.max(0, end - serverNow()) / 1000;
       const want = left > 60 ? left / 3600 : left / 60;
-      // Glides to where it belongs, also when the last minute lights it again.
       shown =
         shown < 0 || still
           ? want
@@ -201,7 +195,6 @@ const finalTones = [ink.spark, ink.coral, ink.gold, ink.pink, ink.green];
 function Digits({ left, year }: { left: number; year: string | null }) {
   const last = year === null && left <= 10;
   const short = year === null && left < 60;
-  // After midnight the four digits settle on the new year.
   const [a, b, c, d] =
     year ??
     String(Math.floor(left / 60)).padStart(2, "0") +
@@ -263,7 +256,6 @@ const newYearFormat = new Intl.DateTimeFormat("en", {
   year: "numeric",
 });
 
-/** The countdown, then the turn of the year, then the way into the show, all in one card. */
 export default function MidnightCard({
   room,
   className,
@@ -284,7 +276,6 @@ export default function MidnightCard({
   useEffect(() => {
     const was = before.current;
     before.current = { phase, left };
-    // Only for those who watched it happen.
     if (phase !== "celebrate" || was.phase !== "countdown" || was.left > 3)
       return;
     setTurning(true);
