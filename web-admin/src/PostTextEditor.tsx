@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button, Callout, Dialog, DialogBody, DialogFooter, FormGroup, TextArea } from '@blueprintjs/core'
-import { AdminAccessError, adminRequest } from './adminApi'
+import { AdminAccessError, editPost } from './adminApi'
 import { requestGround } from './ground'
 
 export default function PostTextEditor({ postId, content, onClose, onAccessLost, onSaved }: {
@@ -23,11 +23,7 @@ export default function PostTextEditor({ postId, content, onClose, onAccessLost,
     setSaving(true)
     setError('')
     try {
-      await adminRequest('/api/admin/posts/' + postId, undefined, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: text, ground }),
-      })
+      await editPost(postId, text, ground)
       onSaved()
     } catch (cause) {
       if (cause instanceof AdminAccessError) onAccessLost()

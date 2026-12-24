@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button, ButtonGroup, Callout, Dialog, DialogBody, DialogFooter, FormGroup } from '@blueprintjs/core'
-import { AdminAccessError, adminRequest } from './adminApi'
+import { MediaUrl } from '@ysocialoss/shared'
+import { AdminAccessError, removePostAttachment, uploadPostImage } from './adminApi'
 import { PostImage } from './PostPreview'
 import { requestGround } from './ground'
 
@@ -34,23 +35,12 @@ export default function PostImageAttachments({ postId, imageIds, canEdit, onAcce
     if (!action || saving) return
     const ground = action.kind === 'remove' ? await requestGround('Why remove this image?') : null
     if (action.kind === 'remove' && !ground) return
-    const request: RequestInit | null = action.kind === 'remove'
-      ? { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ground }) }
-      : file && {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/octet-stream',
-        'X-Post-Image-Name': encodeURIComponent(file.name),
-      },
-      body: file,
-    }
-    if (!request) return
-    const path = '/api/admin/posts/' + postId + '/attachments/images' +
-      (action.kind === 'add' ? '' : '/' + action.imageId)
+    if (action.kind !== 'remove' && !file) return
     setSaving(true)
     setError('')
     try {
-      await adminRequest(path, undefined, request)
+      if (action.kind === 'remove') await removePostAttachment(postId, 'images', ground!, action.imageId)
+      else await uploadPostImage(postId, file!, action.kind === 'add' ? undefined : action.imageId)
       setAction(null)
       onSaved(successMessages[action.kind])
     } catch (cause) {
@@ -63,7 +53,7 @@ export default function PostImageAttachments({ postId, imageIds, canEdit, onAcce
 
   return <>
     {imageIds.map((imageId, index) => <div key={imageId}>
-      <PostImage url={`/api/admin/post-images/${imageId}`} alt={`Attached image ${index + 1}`} />
+      <PostImage url={MediaUrl.adminPostImage(imageId)} alt={`Attached image ${index + 1}`} />
       {canEdit && <ButtonGroup>
         <Button variant="minimal" icon="edit" aria-label={`Replace image ${index + 1}`}
           onClick={() => open({ kind: 'replace', imageId, position: index + 1 })}>Replace attachment</Button>

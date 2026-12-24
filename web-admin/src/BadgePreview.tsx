@@ -1,3 +1,4 @@
+import { MediaUrl } from '@ysocialoss/shared'
 import type { UserBadge } from './adminApi'
 import { badgeArt } from './badgeArt'
 
@@ -8,7 +9,7 @@ export function BadgePreview({ badge }: { badge: PreviewBadge }) {
   return <span aria-hidden="true" className="admin-badge-face">
     {art
       ? <img src={art} alt="" width={24} height={24} decoding="sync" draggable={false} />
-      : <span className="admin-badge-icon" style={{ maskImage: `url("/api/profiles/badge-icons/${badge.icon}")` }} />}
+      : <span className="admin-badge-icon" style={{ maskImage: `url("${MediaUrl.badgeIcon(badge.icon ?? '')}")` }} />}
   </span>
 }
 

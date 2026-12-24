@@ -1,16 +1,28 @@
 import { useEffect, useState } from 'react'
 import { Button, Callout, Card, Classes, Dialog, DialogBody, DialogFooter, FormGroup, H1, HTMLTable, InputGroup, NonIdealState, Switch, Tag, TextArea } from '@blueprintjs/core'
-import { z } from 'zod'
-import { AdminAccessError, AdminRoleRequiredError, adminRequest } from './adminApi'
+import { AdminModerationApi } from '@ysocialoss/shared'
+import { AdminAccessError, AdminRoleRequiredError, admin } from './adminApi'
 import { LoadingRows, LoadingStatus } from './LoadingState'
 
-const incident = z.object({
-  id: z.uuid(), userId: z.string().nullable(), handle: z.string(), surface: z.string(), provider: z.string(), matchId: z.string().nullable(),
-  sha256: z.string(), mime: z.string(), size: z.number(), ip: z.string().nullable(), hold: z.boolean(),
-  reportedBkaAt: z.string().nullable(), bkaRef: z.string().nullable(), reportedNcmecAt: z.string().nullable(), ncmecRef: z.string().nullable(),
-  note: z.string().nullable(), createdAt: z.string(),
-})
-type Incident = z.infer<typeof incident>
+type Incident = {
+  id: string
+  userId: string | null
+  handle: string
+  surface: string
+  provider: string
+  matchId: string | null
+  sha256: string
+  mime: string
+  size: number
+  ip: string | null
+  hold: boolean
+  reportedBkaAt: string | null
+  bkaRef: string | null
+  reportedNcmecAt: string | null
+  ncmecRef: string | null
+  note: string | null
+  createdAt: string
+}
 
 export default function Safety({ onAccessLost }: { onAccessLost: () => void }) {
   const [revision, setRevision] = useState(0)
@@ -18,8 +30,8 @@ export default function Safety({ onAccessLost }: { onAccessLost: () => void }) {
   const [editing, setEditing] = useState<Incident | null>(null)
   useEffect(() => {
     const controller = new AbortController()
-    adminRequest('/api/admin/safety/incidents', controller.signal)
-      .then(value => setState({ revision, incidents: z.object({ incidents: z.array(incident) }).parse(value).incidents }))
+    admin<{ incidents: Incident[] }>(AdminModerationApi.incidents(controller.signal))
+      .then(({ incidents }) => setState({ revision, incidents }))
       .catch(cause => {
         if (controller.signal.aborted) return
         if (cause instanceof AdminAccessError) onAccessLost()
@@ -69,10 +81,9 @@ function IncidentDialog({ incident, onClose, onDone, onAccessLost }: {
     setSaving(true)
     setError('')
     try {
-      await adminRequest('/api/admin/safety/incidents/' + incident.id, undefined, {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ hold, note, ...(bkaRef.trim() ? { bkaRef: bkaRef.trim() } : {}), ...(ncmecRef.trim() ? { ncmecRef: ncmecRef.trim() } : {}) }),
-      })
+      await admin(AdminModerationApi.updateIncident(incident.id, {
+        hold, note, bkaRef: bkaRef.trim() || undefined, ncmecRef: ncmecRef.trim() || undefined,
+      }))
       onDone()
     } catch (cause) {
       if (cause instanceof AdminAccessError) onAccessLost()

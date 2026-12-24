@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useHistoryPage } from './useHistoryPage'
 import { Alert, Button, ButtonGroup, Callout, Card, Classes, H1, HTMLTable, NonIdealState, Tag } from '@blueprintjs/core'
-import { AdminAccessError, adminRequest, imageFlagPage } from './adminApi'
+import { AdminContentApi, MediaUrl } from '@ysocialoss/shared'
+import { AdminAccessError, admin, loadImageFlags } from './adminApi'
+import type { ImageFlagPage } from './adminApi'
 import { LoadingRows, LoadingStatus } from './LoadingState'
 import { PostImage } from './PostPreview'
-
-type FlagPage = ReturnType<typeof imageFlagPage.parse>
 
 export default function Flags({ onAccessLost, onOpenUser }: {
   onAccessLost: () => void
@@ -13,20 +13,20 @@ export default function Flags({ onAccessLost, onOpenUser }: {
 }) {
   const [page, setPage] = useHistoryPage()
   const [revision, setRevision] = useState(0)
-  const [result, setResult] = useState<FlagPage | null>(null)
+  const [result, setResult] = useState<ImageFlagPage | null>(null)
   const [error, setError] = useState('')
   const [revealed, setRevealed] = useState<string | null>(null)
-  const [removal, setRemoval] = useState<FlagPage['flags'][number] | null>(null)
+  const [removal, setRemoval] = useState<ImageFlagPage['flags'][number] | null>(null)
   const [removing, setRemoving] = useState(false)
   const [removalError, setRemovalError] = useState('')
   const [notice, setNotice] = useState('')
-  const [suspected, setSuspected] = useState<FlagPage['flags'][number] | null>(null)
+  const [suspected, setSuspected] = useState<ImageFlagPage['flags'][number] | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
-    adminRequest('/api/admin/flags?page=' + page, controller.signal)
+    loadImageFlags(page, controller.signal)
       .then(value => {
-        if (!controller.signal.aborted) setResult(imageFlagPage.parse(value))
+        if (!controller.signal.aborted) setResult(value)
       })
       .catch(cause => {
         if (controller.signal.aborted) return
@@ -44,11 +44,11 @@ export default function Flags({ onAccessLost, onOpenUser }: {
     setRevealed(null)
   }
 
-  async function remove(flag: FlagPage['flags'][number]) {
+  async function remove(flag: ImageFlagPage['flags'][number]) {
     setRemoving(true)
     setRemovalError('')
     try {
-      await adminRequest(`/api/admin/flags/${flag.id}`, undefined, { method: 'DELETE' })
+      await admin(AdminContentApi.removeFlag(flag.id))
       setRemoval(null)
       setNotice('Flag removed.')
       load(result?.flags.length === 1 && page > 1 ? page - 1 : page)
@@ -60,11 +60,11 @@ export default function Flags({ onAccessLost, onOpenUser }: {
     }
   }
 
-  async function markSuspected(flag: FlagPage['flags'][number]) {
+  async function markSuspected(flag: ImageFlagPage['flags'][number]) {
     setRemoving(true)
     setRemovalError('')
     try {
-      await adminRequest(`/api/admin/safety/flags/${flag.id}/suspected-csam`, undefined, { method: 'POST' })
+      await admin(AdminContentApi.reportSuspectedAbuse(flag.id))
       setSuspected(null)
       setRevealed(null)
       setNotice('Image deleted, account suspended and incident recorded. Report it from Safety incidents.')
@@ -99,7 +99,7 @@ export default function Flags({ onAccessLost, onOpenUser }: {
                   aria-expanded={revealed === flag.id} onClick={() => setRevealed(revealed === flag.id ? null : flag.id)}>
                   {revealed === flag.id ? 'Hide image' : 'Reveal image'}
                 </Button>
-                {revealed === flag.id && <PostImage url={`/api/admin/flags/${flag.id}/image`} alt="Flagged upload" />}
+                {revealed === flag.id && <PostImage url={MediaUrl.adminFlagImage(flag.id)} alt="Flagged upload" />}
               </td>
               <td><Button variant="minimal" onClick={() => onOpenUser(flag.uploaderId)}>@{flag.handle}</Button></td>
               <td><Tag minimal intent="warning">NSFW</Tag>

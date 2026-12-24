@@ -1,69 +1,68 @@
 import { useCallback, useEffect, useState } from 'react'
-import { z } from 'zod'
 import type { Intent } from '@blueprintjs/core'
-import { AdminAccessError, adminRequest } from './adminApi'
+import { AdminDashboardApi } from '@ysocialoss/shared'
+import { AdminAccessError, admin } from './adminApi'
 
-const probe = z.object({ status: z.string(), checkedAt: z.string(), latencyMs: z.number() })
-const failed = z.object({ error: z.literal(true) })
-const section = <T extends z.ZodType>(schema: T) => z.union([schema, failed])
-const day = z.array(z.object({ day: z.string(), count: z.number() }))
+type Probe = { status: string; checkedAt: string; latencyMs: number }
+/** `error` when the server could not read it. */
+type Section<T> = T | { error: true }
+type Days = { day: string; count: number }[]
 
-const database = z.object({
-  version: z.string(), sizeBytes: z.number(), startedAt: z.string(), latencyMs: z.number(),
-  connections: z.object({ open: z.number(), max: z.number() }),
-  pool: z.object({ total: z.number(), idle: z.number(), waiting: z.number(), max: z.number() }),
-  cacheHitRatio: z.number().nullable(),
-  transactions: z.object({ commits: z.number(), rollbacks: z.number() }),
-  deadlocks: z.number(),
-  migrations: z.object({ applied: z.number() }).nullable(),
-  tables: z.array(z.object({ name: z.string(), rows: z.number(), bytes: z.number() })),
-})
-const queues = z.object({
-  mediaDeletions: z.object({ pending: z.number(), due: z.number(), retrying: z.number() }),
-  voiceJobs: z.object({ pending: z.number(), failed: z.number() }),
-  githubContributions: z.object({ due: z.number() }),
-  pushDeliveries: z.object({ pending: z.number(), retrying: z.number() }),
-  pushSubscriptions: z.number(),
-})
-const community = z.object({
-  users: z.object({
-    total: z.number(), pendingApproval: z.number(), banned: z.number(),
-    admins: z.number(), moderators: z.number(), ogs: z.number(), signups7d: z.number(),
-  }),
-  posts: z.object({ total: z.number(), topLevel: z.number(), replies: z.number(), last7d: z.number() }),
-  activeSessions: z.number(), images: z.number(), conversations: z.number(),
-  signupsByDay: day, postsByDay: day,
-})
-const moderation = z.object({
-  openReports: z.number(), oldestOpenReportAt: z.string().nullable(), reports7d: z.number(), handled7d: z.number(),
-  imageFlags7d: z.number(), actions24h: z.number(), actions7d: z.number(), waitlist: z.number(),
-  openByReason: z.array(z.object({ reason: z.string(), count: z.number() })),
-})
-const feed = z.object({
-  events: z.number(), events24h: z.number(), trackedUsers7d: z.number(), personalizationOff: z.number(),
-  byType24h: z.array(z.object({ type: z.string(), count: z.number() })),
-  eventsByDay: day,
-})
-const runtime = z.object({
-  node: z.string(), platform: z.string(), pid: z.number(), environment: z.string(), startedAt: z.string(),
-  uptimeSeconds: z.number(), draining: z.boolean(),
-  memory: z.object({ rss: z.number(), heapUsed: z.number(), heapTotal: z.number(), external: z.number() }),
-  eventLoopMs: z.object({ mean: z.number(), p99: z.number(), max: z.number() }),
-  host: z.object({ cores: z.number(), load: z.array(z.number()), memoryTotal: z.number(), memoryFree: z.number() }),
-  liveStreams: z.object({ open: z.number(), max: z.number() }),
-})
-export const systemStatus = z.object({
-  generatedAt: z.string(),
-  services: z.record(z.string(), probe),
-  runtime,
-  configured: z.record(z.string(), z.boolean()),
-  database: section(database),
-  queues: section(queues),
-  community: section(community),
-  moderation: section(moderation),
-  feed: section(feed).optional(),
-})
-export type SystemStatus = z.infer<typeof systemStatus>
+type Database = {
+  version: string; sizeBytes: number; startedAt: string; latencyMs: number
+  connections: { open: number; max: number }
+  pool: { total: number; idle: number; waiting: number; max: number }
+  cacheHitRatio: number | null
+  transactions: { commits: number; rollbacks: number }
+  deadlocks: number
+  migrations: { applied: number } | null
+  tables: { name: string; rows: number; bytes: number }[]
+}
+type Queues = {
+  mediaDeletions: { pending: number; due: number; retrying: number }
+  voiceJobs: { pending: number; failed: number }
+  githubContributions: { due: number }
+  pushDeliveries: { pending: number; retrying: number }
+  pushSubscriptions: number
+}
+type Community = {
+  users: {
+    total: number; pendingApproval: number; banned: number
+    admins: number; moderators: number; ogs: number; signups7d: number
+  }
+  posts: { total: number; topLevel: number; replies: number; last7d: number }
+  activeSessions: number; images: number; conversations: number
+  signupsByDay: Days; postsByDay: Days
+}
+type ModerationLoad = {
+  openReports: number; oldestOpenReportAt: string | null; reports7d: number; handled7d: number
+  imageFlags7d: number; actions24h: number; actions7d: number; waitlist: number
+  openByReason: { reason: string; count: number }[]
+}
+type Feed = {
+  events: number; events24h: number; trackedUsers7d: number; personalizationOff: number
+  byType24h: { type: string; count: number }[]
+  eventsByDay: Days
+}
+type Runtime = {
+  node: string; platform: string; pid: number; environment: string; startedAt: string
+  uptimeSeconds: number; draining: boolean
+  memory: { rss: number; heapUsed: number; heapTotal: number; external: number }
+  eventLoopMs: { mean: number; p99: number; max: number }
+  host: { cores: number; load: number[]; memoryTotal: number; memoryFree: number }
+  liveStreams: { open: number; max: number }
+}
+export type SystemStatus = {
+  generatedAt: string
+  services: Record<string, Probe>
+  runtime: Runtime
+  configured: Record<string, boolean>
+  database: Section<Database>
+  queues: Section<Queues>
+  community: Section<Community>
+  moderation: Section<ModerationLoad>
+  feed: Section<Feed> | null
+}
 export const available = <T extends object>(value: T | { error: true }): value is T => !('error' in value)
 
 export const serviceLabels: Record<string, string> = {
@@ -84,7 +83,7 @@ export function useSystemStatus(onAccessLost: () => void, pollMs: number | null 
     const controller = new AbortController()
     async function load() {
       try {
-        const data = systemStatus.parse(await adminRequest('/api/admin/system', controller.signal))
+        const data = await admin<SystemStatus>(AdminDashboardApi.system(controller.signal))
         if (!controller.signal.aborted) setState({ data, error: '', loading: false })
       } catch (cause) {
         if (controller.signal.aborted) return

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Alert, Button, ButtonGroup, Callout, Card, Classes, FormGroup, H1, HTMLSelect, HTMLTable, InputGroup, NonIdealState, SegmentedControl, Tag } from '@blueprintjs/core'
 import { z } from 'zod'
-import { AdminAccessError, adminRequest, postList, removeWithGround, setPostVisibility, voiceLabel } from './adminApi'
+import { AdminAccessError, loadPosts, removePost, removePostAttachment, setPostVisibility, voiceLabel } from './adminApi'
+import type { PostList } from './adminApi'
 import { LoadingRows, LoadingStatus } from './LoadingState'
 import ContentMenu, { type ContentAction } from './ContentMenu'
 import PostPreview, { PostVoice } from './PostPreview'
@@ -11,7 +12,7 @@ const authorFilter = z.string().trim().toLowerCase().regex(/^(?:@?[a-z0-9_]{3,32
 const periodFilter = z.enum(['all', '1d', '7d', '30d']).catch('all')
 const sortFilter = z.enum(['newest', 'oldest', 'author_asc', 'author_desc']).catch('newest')
 const defaultFilters = { q: '', author: '', period: periodFilter.parse(undefined), sort: sortFilter.parse(undefined) }
-type PostRow = z.infer<typeof postList>['posts'][number]
+type PostRow = PostList['posts'][number]
 type PostChange = { post: PostRow; kind: 'visibility' | 'post' | 'gif' | 'voice' | 'song' | 'images' | 'all' }
 const attachmentLabels = { gif: 'GIF', voice: 'voice message', song: 'song', images: 'images' }
 const attachmentLabel = (post: PostRow, kind: keyof typeof attachmentLabels) =>
@@ -49,7 +50,7 @@ export default function ContentReview({ type, onType, onOpenPost, onOpenUser, on
     return Number.isInteger(value) && value >= 1 && value <= 1_000_000 ? value : 1
   })
   const [revision, setRevision] = useState(0)
-  const [result, setResult] = useState<ReturnType<typeof postList.parse> | null>(null)
+  const [result, setResult] = useState<PostList | null>(null)
   const [error, setError] = useState('')
   const [feedback, setFeedback] = useState<{ intent: 'success' | 'danger'; text: string } | null>(null)
   const [change, setChange] = useState<PostChange | null>(null)
@@ -67,9 +68,8 @@ export default function ContentReview({ type, onType, onOpenPost, onOpenUser, on
 
   useEffect(() => {
     const controller = new AbortController()
-    const params = new URLSearchParams({ ...filters, type, page: String(page) })
-    adminRequest('/api/admin/posts?' + params, controller.signal)
-      .then(value => { if (!controller.signal.aborted) setResult(postList.parse(value)) })
+    loadPosts({ ...filters, type, page }, controller.signal)
+      .then(value => { if (!controller.signal.aborted) setResult(value) })
       .catch(cause => {
         if (controller.signal.aborted) return
         if (cause instanceof AdminAccessError) onAccessLost()
@@ -138,7 +138,8 @@ export default function ContentReview({ type, onType, onOpenPost, onOpenUser, on
         : await requestGround(kind === 'visibility' ? 'Why hide this?' : kind === 'post' ? 'Why delete this?' : 'Why remove this attachment?')
       if (!ground && !(kind === 'visibility' && post.hiddenAt)) return
       if (kind === 'visibility') await setPostVisibility(post.id, !post.hiddenAt, ground ?? undefined)
-      else await removeWithGround('/api/admin/posts/' + post.id + (kind === 'post' ? '' : '/attachments/' + kind), ground!)
+      else if (kind === 'post') await removePost(post.id, ground!)
+      else await removePostAttachment(post.id, kind, ground!)
       setChange(null)
       setFeedback({ intent: 'success', text: kind === 'visibility' ? post.kind + (post.hiddenAt ? ' unhidden.' : ' hidden.')
         : kind === 'post' ? post.kind + ' deleted.'

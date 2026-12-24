@@ -1,5 +1,5 @@
-import { z } from 'zod'
-import { AdminAccessError, AdminRoleRequiredError } from './adminApi'
+import { AdminEventsApi, MediaUrl } from '@ysocialoss/shared'
+import { admin, adminError } from './adminApi'
 
 export const stageKinds = ['info', 'submission', 'review', 'voting', 'results'] as const
 export type StageKind = (typeof stageKinds)[number]
@@ -29,142 +29,102 @@ export const fieldTypeLabels: Record<FieldType, string> = {
   checkbox: 'Checkbox',
 }
 
-const stage = z.object({
-  id: z.uuid(),
-  kind: z.enum(stageKinds),
-  title: z.string(),
-  blurb: z.string(),
-  startsAt: z.string(),
-  endsAt: z.string(),
-})
-export type EventStage = z.infer<typeof stage>
-
-const image = z.object({ id: z.uuid(), width: z.number(), height: z.number(), blurhash: z.string().nullable() })
-export type EventImage = z.infer<typeof image>
-
-const field = z.object({
-  key: z.string(),
-  label: z.string(),
-  type: z.enum(fieldTypes),
-  required: z.boolean(),
-  help: z.string().optional(),
-  maxLength: z.number().optional(),
-  choices: z.array(z.string()).optional(),
-})
-export type EventField = z.infer<typeof field>
-
-const settings = z.object({
-  maxSubmissionsPerUser: z.number(),
-  votesPerUser: z.number().nullable(),
-  showLiveCounts: z.boolean(),
-  anonymize: z.boolean(),
-  requireReview: z.boolean(),
-  minAccountAgeDays: z.number(),
-})
-export type EventSettings = z.infer<typeof settings>
+export type EventStage = { id: string; kind: StageKind; title: string; blurb: string; startsAt: string; endsAt: string }
+export type EventImage = { id: string; width: number; height: number; blurhash: string | null }
+export type EventField = {
+  key: string
+  label: string
+  type: FieldType
+  required: boolean
+  help?: string | null
+  maxLength?: number | null
+  choices?: string[] | null
+}
+export type EventSettings = {
+  maxSubmissionsPerUser: number
+  votesPerUser: number | null
+  showLiveCounts: boolean
+  anonymize: boolean
+  requireReview: boolean
+  minAccountAgeDays: number
+}
 
 export const visibilities = ['draft', 'published', 'archived'] as const
 export type Visibility = (typeof visibilities)[number]
-const phase = z.enum(['upcoming', 'live', 'judging', 'ended'])
-export type Phase = z.infer<typeof phase>
+export type Phase = 'upcoming' | 'live' | 'judging' | 'ended'
 
-const eventContent = z.object({
-  id: z.uuid(),
-  slug: z.string(),
-  title: z.string(),
-  tagline: z.string(),
-  description: z.string(),
-  rules: z.string(),
-  reward: z.string(),
-  visibility: z.enum(visibilities),
-  settings,
-  fields: z.array(field),
-  cover: image.nullable(),
-  coverSquare: image.nullable(),
-  resultsPublished: z.boolean(),
-})
+export type EventDetail = {
+  now: string
+  canEdit: boolean
+  event: {
+    id: string
+    slug: string
+    title: string
+    tagline: string
+    description: string
+    rules: string
+    reward: string
+    visibility: Visibility
+    settings: EventSettings
+    fields: EventField[]
+    cover: EventImage | null
+    coverSquare: EventImage | null
+    resultsPublished: boolean
+  }
+  stages: EventStage[]
+  currentStageId: string | null
+  nextStageId: string | null
+  overridden: boolean
+  phase: Phase
+  submissionCount: number
+  pendingCount: number
+}
 
-export const eventDetail = z.object({
-  now: z.string(),
-  canEdit: z.boolean(),
-  event: eventContent,
-  stages: z.array(stage),
-  currentStageId: z.uuid().nullable(),
-  nextStageId: z.uuid().nullable(),
-  overridden: z.boolean(),
-  phase,
-  submissionCount: z.number(),
-  pendingCount: z.number(),
-})
-export type EventDetail = z.infer<typeof eventDetail>
+export type EventList = {
+  canEdit: boolean
+  events: {
+    id: string
+    slug: string
+    title: string
+    visibility: Visibility
+    phase: Phase
+    stageTitle: string | null
+    submissionCount: number
+    pendingCount: number
+    resultsPublished: boolean
+  }[]
+}
 
-export const eventList = z.object({
-  canEdit: z.boolean(),
-  events: z.array(z.object({
-    id: z.uuid(),
-    slug: z.string(),
-    title: z.string(),
-    visibility: z.enum(visibilities),
-    phase,
-    stageTitle: z.string().nullable(),
-    submissionCount: z.number(),
-    pendingCount: z.number(),
-    resultsPublished: z.boolean(),
-  })),
-})
-
-const author = z.object({
-  id: z.uuid(),
-  handle: z.string(),
-  displayName: z.string().nullable().optional(),
-  avatarUrl: z.string().nullable().optional(),
-}).nullable()
-
-const entryData = z.record(z.string(), z.union([z.string(), z.boolean()]))
+type Author = { id: string; handle: string; displayName: string | null; avatarUrl: string | null } | null
+type EntryData = Record<string, string | boolean>
 
 export const submissionStatuses = ['pending', 'approved', 'rejected', 'withdrawn'] as const
 export type SubmissionStatus = (typeof submissionStatuses)[number]
 
-const submission = z.object({
-  id: z.uuid(),
-  status: z.enum(submissionStatuses),
-  data: entryData,
-  reviewNote: z.string().nullable(),
-  feedback: z.string().nullable(),
-  reviewedAt: z.string().nullable(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-  images: z.array(image),
-  author,
-  votes: z.number(),
-})
-export type EventSubmission = z.infer<typeof submission>
-
-export const submissionPage = z.object({
-  page: z.number(),
-  pageSize: z.number(),
-  total: z.number(),
-  submissions: z.array(submission),
-})
-
-const ranked = z.object({
-  id: z.uuid(),
-  data: entryData,
-  images: z.array(image),
-  author,
-  votes: z.number(),
-  place: z.number().nullable(),
-  note: z.string().nullable(),
-})
-export type RankedSubmission = z.infer<typeof ranked>
-
-export const winnersList = z.object({
-  canEdit: z.boolean(),
-  resultsPublishedAt: z.string().nullable(),
-  submissions: z.array(ranked),
-})
-
-const published = z.object({ skippedBadges: z.number(), submissions: z.array(ranked) })
+export type EventSubmission = {
+  id: string
+  status: SubmissionStatus
+  data: EntryData
+  reviewNote: string | null
+  feedback: string | null
+  reviewedAt: string | null
+  createdAt: string
+  updatedAt: string
+  images: EventImage[]
+  author: Author
+  votes: number
+}
+export type SubmissionPage = { page: number; pageSize: number; total: number; submissions: EventSubmission[] }
+export type RankedSubmission = {
+  id: string
+  data: EntryData
+  images: EventImage[]
+  author: Author
+  votes: number
+  place: number | null
+  note: string | null
+}
+export type WinnersList = { canEdit: boolean; resultsPublishedAt: string | null; submissions: RankedSubmission[] }
 
 export const phaseLabels: Record<Phase, string> = { upcoming: 'Upcoming', live: 'Live', judging: 'Judging', ended: 'Ended' }
 export const phaseIntents: Record<Phase, 'none' | 'success' | 'warning'> = { upcoming: 'none', live: 'success', judging: 'warning', ended: 'none' }
@@ -190,44 +150,18 @@ const messages = new Map([
   ['post_image_check_unavailable', 'The NSFW check is unavailable. Try again shortly.'],
 ])
 
-async function request(path: string, options?: RequestInit, signal?: AbortSignal): Promise<unknown> {
-  const response = await fetch(path, { ...options, credentials: 'same-origin', signal, cache: 'no-store' })
-  if (!response.ok) {
-    if (response.status === 401) throw new AdminAccessError('Your session expired. Sign in again.')
-    const code = z.object({ error: z.string() }).safeParse(await response.json().catch(() => null)).data?.error ?? ''
-    if (code === 'admin_required') throw new AdminRoleRequiredError()
-    const message = messages.get(code)
-    if (message) throw new Error(message)
-    if (response.status === 403) {
-      if (code === 'invalid_origin') throw new Error('The dashboard origin is not configured for moderation actions.')
-      throw new AdminAccessError('You do not have permission to access the admin dashboard.')
-    }
-    if (response.status === 404) throw new Error('This item was not found.')
-    if (response.status === 503) throw new Error('Admin API unavailable. Check API configuration and database connectivity.')
-    throw new Error(`API request failed (${response.status}).`)
-  }
-  return response.status === 204 ? null : response.json()
+function eventError(status: number, code: string): Error {
+  const message = messages.get(code)
+  if (message) return new Error(message)
+  return status === 409 ? new Error('API request failed (409).') : adminError(status, code)
 }
+const call = <T>(promise: Promise<T>): Promise<T> => admin(promise, eventError)
 
-const base = '/api/admin/features/events'
+export const loadEvents = (signal: AbortSignal): Promise<EventList> => call(AdminEventsApi.list(signal))
 
-const send = (path: string, method: string, body?: unknown) => request(base + path, {
-  method,
-  headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-  body: body === undefined ? undefined : JSON.stringify(body),
-})
+export const loadEvent = (id: string, signal: AbortSignal): Promise<EventDetail> => call(AdminEventsApi.detail(id, signal))
 
-export async function loadEvents(signal: AbortSignal) {
-  return eventList.parse(await request(base, undefined, signal))
-}
-
-export async function loadEvent(id: string, signal: AbortSignal) {
-  return eventDetail.parse(await request(`${base}/${id}`, undefined, signal))
-}
-
-export async function createEvent(slug: string, title: string) {
-  return eventDetail.parse(await send('', 'POST', { slug, title }))
-}
+export const createEvent = (slug: string, title: string): Promise<EventDetail> => call(AdminEventsApi.create(slug, title))
 
 export type EventChanges = Partial<{
   title: string
@@ -242,65 +176,46 @@ export type EventChanges = Partial<{
   coverSquareAssetId: string | null
 }>
 
-export async function updateEvent(id: string, changes: EventChanges) {
-  return eventDetail.parse(await send('/' + id, 'PATCH', changes))
-}
+export const updateEvent = (id: string, changes: EventChanges): Promise<EventDetail> => call(AdminEventsApi.update(id, changes))
 
-export async function deleteEvent(id: string) {
-  await send('/' + id, 'DELETE')
-}
+export const deleteEvent = (id: string) => call(AdminEventsApi.remove(id))
 
 export type StageInput = { id?: string; kind: StageKind; title: string; blurb: string; startsAt: string; endsAt: string }
 
-export async function saveStages(id: string, stages: StageInput[]) {
-  return eventDetail.parse(await send(`/${id}/stages`, 'PUT', { stages }))
-}
+export const saveStages = (id: string, stages: StageInput[]): Promise<EventDetail> => call(AdminEventsApi.saveStages(id, stages))
 
-export async function setStageOverride(id: string, stageId: string | null) {
-  return eventDetail.parse(await send(`/${id}/override`, 'PUT', { stageId }))
-}
+export const setStageOverride = (id: string, stageId: string | null): Promise<EventDetail> =>
+  call(AdminEventsApi.setStageOverride(id, stageId))
 
-export async function uploadEventImage(id: string, file: File) {
-  return image.parse(await request(`${base}/${id}/assets`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/octet-stream', 'X-Post-Image-Name': encodeURIComponent(file.name) },
-    body: file,
-  }))
-}
+export const uploadEventImage = (id: string, file: File): Promise<EventImage> => call(AdminEventsApi.uploadImage(id, file, file.name))
 
-export const assetUrl = (eventId: string, assetId: string) => `${base}/${eventId}/assets/${assetId}`
-export const submissionImageUrl = (eventId: string, submissionId: string, imageId: string) =>
-  `${base}/${eventId}/submissions/${submissionId}/images/${imageId}`
+export const assetUrl = (eventId: string, assetId: string): string => MediaUrl.adminEventAsset(eventId, assetId)
+export const submissionImageUrl = (eventId: string, submissionId: string, imageId: string): string =>
+  MediaUrl.adminEventImage(eventId, submissionId, imageId)
 
 export function previewImageUrl(eventId: string, slug: string, url: string) {
   const match = new RegExp(`^/api/events/${slug}/assets/([0-9a-f-]{36})$`).exec(url)
   return match ? assetUrl(eventId, match[1]) : url
 }
 
-export const publicAssetPath = (slug: string, assetId: string) => `/api/events/${slug}/assets/${assetId}`
+export const publicAssetPath = (slug: string, assetId: string): string => MediaUrl.eventAsset(slug, assetId)
 
-export async function loadSubmissions(id: string, status: SubmissionStatus | null, page: number, signal: AbortSignal) {
-  const params = new URLSearchParams({ page: String(page) })
-  if (status) params.set('status', status)
-  return submissionPage.parse(await request(`${base}/${id}/submissions?${params}`, undefined, signal))
-}
+export const loadSubmissions = (
+  id: string, status: SubmissionStatus | null, page: number, signal: AbortSignal,
+): Promise<SubmissionPage> => call(AdminEventsApi.submissions(id, status, page, signal))
 
 export type ReviewDecision = { status: 'pending' | 'approved' | 'rejected'; reviewNote: string | null; feedback: string | null }
 
-export async function reviewSubmission(id: string, submissionId: string, decision: ReviewDecision) {
-  await send(`/${id}/submissions/${submissionId}`, 'PATCH', decision)
-}
+export const reviewSubmission = (id: string, submissionId: string, decision: ReviewDecision) =>
+  call(AdminEventsApi.review(id, submissionId, decision))
 
-export async function loadWinners(id: string, signal: AbortSignal) {
-  return winnersList.parse(await request(`${base}/${id}/winners`, undefined, signal))
-}
+export const loadWinners = (id: string, signal: AbortSignal): Promise<WinnersList> => call(AdminEventsApi.ranking(id, signal))
 
 export type WinnerInput = { submissionId: string; place: number; note: string | null }
 
-export async function publishWinners(id: string, results: WinnerInput[], badgeMaxPlace: number | null, badgeReason: string | null) {
-  return published.parse(await send(`/${id}/winners`, 'POST', { results, badgeMaxPlace, badgeReason }))
-}
+export const publishWinners = (
+  id: string, results: WinnerInput[], badgeMaxPlace: number | null, badgeReason: string | null,
+): Promise<{ skippedBadges: number; submissions: RankedSubmission[] }> =>
+  call(AdminEventsApi.publishWinners(id, { results, badgeMaxPlace, badgeReason }))
 
-export async function unpublishWinners(id: string) {
-  await send(`/${id}/winners`, 'DELETE')
-}
+export const unpublishWinners = (id: string) => call(AdminEventsApi.unpublishWinners(id))

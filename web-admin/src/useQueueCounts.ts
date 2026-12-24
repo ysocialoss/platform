@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { AdminAccessError, adminRequest } from './adminApi'
+import { AdminDashboardApi } from '@ysocialoss/shared'
+import { AdminAccessError, admin } from './adminApi'
 import { parseQueues, sameQueues, type QueueState } from './queueCounts'
 import type { Role } from './navigation'
 
@@ -31,7 +32,7 @@ export function useQueueCounts(onAccessLost: () => void, refreshKey: unknown) {
       controller.abort()
       controller = new AbortController()
       const { signal } = controller
-      adminRequest('/api/admin/queues', signal)
+      admin(AdminDashboardApi.queues(signal))
         .then(value => {
           if (signal.aborted) return
           const next = parseQueues(value)

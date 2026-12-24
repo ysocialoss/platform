@@ -1,20 +1,34 @@
 import { useEffect, useState } from 'react'
 import { Button, Callout, Card, Classes, Dialog, DialogBody, DialogFooter, FormGroup, H1, NonIdealState, SegmentedControl, Tag, TextArea } from '@blueprintjs/core'
-import { z } from 'zod'
-import { AdminAccessError, adminRequest } from './adminApi'
+import { AdminModerationApi } from '@ysocialoss/shared'
+import { AdminAccessError, admin } from './adminApi'
 import { LoadingRows, LoadingStatus } from './LoadingState'
 import { legalCategories, termsClauses } from './ground'
 
-const appeal = z.object({
-  id: z.uuid(), text: z.string(), status: z.enum(['open', 'upheld', 'reversed']), staffNote: z.string().nullable(),
-  resolvedByHandle: z.string().nullable(), resolvedAt: z.string().nullable(), createdAt: z.string(), userHandle: z.string(),
-  decision: z.object({
-    id: z.uuid(), action: z.string(), targetType: z.string(), targetKey: z.string().nullable(), excerpt: z.string(),
-    groundType: z.enum(['terms', 'illegal']), groundRef: z.string(), facts: z.string(),
-    decidedByHandle: z.string().nullable(), decidedById: z.string().nullable(), automatedDecision: z.boolean(), createdAt: z.string(),
-  }),
-})
-type Appeal = z.infer<typeof appeal>
+type Appeal = {
+  id: string
+  text: string
+  status: 'open' | 'upheld' | 'reversed'
+  staffNote: string | null
+  resolvedByHandle: string | null
+  resolvedAt: string | null
+  createdAt: string
+  userHandle: string
+  decision: {
+    id: string
+    action: string
+    targetType: string
+    targetKey: string | null
+    excerpt: string
+    groundType: 'terms' | 'illegal'
+    groundRef: string
+    facts: string
+    decidedByHandle: string | null
+    decidedById: string | null
+    automatedDecision: boolean
+    createdAt: string
+  }
+}
 const statuses = ['open', 'upheld', 'reversed', 'all'] as const
 
 function groundLabel(decision: Appeal['decision']) {
@@ -31,8 +45,8 @@ export default function Appeals({ onAccessLost, onOpenUser }: { onAccessLost: ()
   const key = status + revision
   useEffect(() => {
     const controller = new AbortController()
-    adminRequest('/api/admin/appeals?status=' + status, controller.signal)
-      .then(value => setState({ key, appeals: z.object({ appeals: z.array(appeal) }).parse(value).appeals }))
+    admin<{ appeals: Appeal[] }>(AdminModerationApi.appeals(status, controller.signal))
+      .then(({ appeals }) => setState({ key, appeals }))
       .catch(cause => {
         if (controller.signal.aborted) return
         if (cause instanceof AdminAccessError) onAccessLost()
@@ -85,9 +99,7 @@ function ResolveAppeal({ appeal, onClose, onDone, onAccessLost }: {
     setSaving(outcome)
     setError('')
     try {
-      await adminRequest('/api/admin/appeals/' + appeal.id + '/resolve', undefined, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ outcome, note: note.trim() }),
-      })
+      await admin(AdminModerationApi.resolveAppeal(appeal.id, outcome === 'reversed', note.trim()))
       onDone(outcome === 'reversed' ? 'Decision reversed.' : 'Decision upheld.')
     } catch (cause) {
       if (cause instanceof AdminAccessError) onAccessLost()
