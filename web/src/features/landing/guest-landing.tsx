@@ -6,6 +6,7 @@ import { useFeed } from "@/features/feed/use-feed";
 import { TrendingTopicsStrip } from "@/components/account/trending-topics";
 import { SiteLogoLink, SiteWordmark } from "@/components/layout/site-wordmark";
 import { loginPageHref } from "@/features/auth/login-prompt";
+import { AppDownloadButton } from "@/features/mobile-app/app-download-button";
 import type { Session } from "@/lib/shared-types";
 import { GITHUB_URL, inlineFeatures, leftFeatures, rightFeatures, type Feature } from "./landing-features";
 import { HeroSides, scrollToFeed } from "./landing-hero";
@@ -120,6 +121,7 @@ export function GuestLanding({ session, onLogoClick }: { session: Session | null
         </nav>
         <div className="gl-header-actions">
           <Link to={loginPageHref("login")} className="gl-ghost">Log in</Link>
+          <AppDownloadButton className="size-11 md:hidden" />
           <Link to={loginPageHref("join")} className="sticker-button sticker-cut gl-header-join">Join ysocial</Link>
         </div>
       </header>
