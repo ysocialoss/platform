@@ -133,6 +133,9 @@ func (s *Sync) Once(ctx context.Context) error {
 		return err
 	}
 	failure := r.add(ctx, posts)
+	if full {
+		failure = errors.Join(failure, r.removals(ctx))
+	}
 	if full && failure == nil {
 		s.lastFull = s.now()
 	}
