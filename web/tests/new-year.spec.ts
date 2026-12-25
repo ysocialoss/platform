@@ -48,6 +48,7 @@ for (const [name, viewport] of Object.entries({ desktop: { width: 1440, height: 
     await page.setViewportSize(viewport);
     await newYear(page, { left: 8 });
     await expect(page.getByRole("timer")).toBeVisible();
+    await expect(page.locator("body > [data-midnight]")).toHaveCount(name === "phone" ? 1 : 0);
     await expect(page.getByRole("button", { name: "Celebrate" })).toHaveCount(0);
     await page.getByRole("button", { name: "Celebrate" }).click({ timeout: 20_000 });
     await expect(page.getByRole("dialog", { name: "New Year's fireworks" })).toBeVisible();

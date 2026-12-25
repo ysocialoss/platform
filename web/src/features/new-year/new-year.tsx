@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useLocation } from "react-router";
 import { OptionalBoundary } from "@/components/optional-boundary";
 import { useCelebrations } from "@/lib/celebrations";
@@ -94,7 +95,7 @@ export function Midnight({ place }: { place: "sidebar" | "feed" }) {
     (place === "feed") !== (room === "phone")
   )
     return null;
-  return (
+  const card = (
     <OptionalBoundary>
       <Suspense fallback={null}>
         <MidnightCard
@@ -110,4 +111,5 @@ export function Midnight({ place }: { place: "sidebar" | "feed" }) {
       </Suspense>
     </OptionalBoundary>
   );
+  return room === "phone" ? createPortal(card, document.body) : card;
 }
