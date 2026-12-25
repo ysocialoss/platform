@@ -27,6 +27,7 @@ import { readFeedContext, recordFeedEvent } from "./ranking/events.ts";
 import { blockState, notBlockedSql, requireNotBlocked } from "./blocks.ts";
 import { badgeIconDirectory, isBadgeIcon, resolveBadges } from "./profile-badges.ts";
 import { displayNameSchema } from "./display-name.ts";
+import { isBlockedHandle } from "./blocked-handles.ts";
 import { hasTooManyBlankLines } from "./blank-lines.ts";
 import { generalPronounRecommendations, pronounRecommendations, pronounsLimit, pronounsSchema } from "./pronouns.ts";
 
@@ -83,16 +84,25 @@ router.patch("/me", async (req, res) => {
     .refine((changes) => Object.keys(changes).length > 0)
     .safeParse(req.body);
   if (!input.success) throw new AuthError(400, "invalid_profile");
-  const [profile] = await db
-    .update(users)
-    .set({ ...input.data, updatedAt: new Date() })
-    .where(eq(users.id, viewer.id))
-    .returning({
-      handle: users.handle,
-      displayName: users.displayName,
-      bio: users.bio,
-      pronouns: users.pronouns,
-    });
+  const { handle } = input.data;
+  const profile = await db.transaction(async (tx) => {
+    if (handle !== undefined && isBlockedHandle(handle)) {
+      const [current] = await tx.select({ handle: users.handle }).from(users)
+        .where(eq(users.id, viewer.id)).for("update");
+      if (current && current.handle !== handle) throw new AuthError(409, "Handle is already taken");
+    }
+    const [updated] = await tx
+      .update(users)
+      .set({ ...input.data, updatedAt: new Date() })
+      .where(eq(users.id, viewer.id))
+      .returning({
+        handle: users.handle,
+        displayName: users.displayName,
+        bio: users.bio,
+        pronouns: users.pronouns,
+      });
+    return updated;
+  });
   if (!profile) throw new AuthError(404, "profile_not_found");
   res.json(profile);
 });
@@ -135,7 +145,14 @@ router.get("/:handle/availability", async (req, res) => {
     .from(userHandles)
     .where(eq(userHandles.handle, handle.data))
     .limit(1);
-  const available = !existing || existing.id === (await readViewerId(req));
+  const viewerId = await readViewerId(req);
+  let available = !existing || existing.id === viewerId;
+  if (isBlockedHandle(handle.data)) {
+    const [current] = viewerId
+      ? await db.select({ handle: users.handle }).from(users).where(eq(users.id, viewerId))
+      : [];
+    available = current?.handle === handle.data;
+  }
   res.json({ available });
 });
 router.get("/:handle/card", async (req, res) => {
