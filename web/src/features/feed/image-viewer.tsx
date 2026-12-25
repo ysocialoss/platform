@@ -20,6 +20,15 @@ function paintedBox(image: HTMLImageElement) {
   return { left, top, right: left + width, bottom: top + height };
 }
 
+function saveFile(href: string, name: string) {
+  const link = document.createElement("a");
+  link.href = href;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+}
+
 type View = { scale: number; x: number; y: number };
 type ZoomControls = { zoom: (kind: "in" | "out" | "reset") => void };
 const reset: View = { scale: 1, x: 0, y: 0 };
@@ -173,7 +182,7 @@ export function ImageViewer({
   onIndexChange,
   onClose,
 }: {
-  images: { src: string; alt: string }[];
+  images: { src: string; alt: string; fileName?: string }[];
   index: number | null;
   onIndexChange: (index: number) => void;
   onClose: () => void;
@@ -199,17 +208,16 @@ export function ImageViewer({
     if (!image || downloading) return;
     setDownloading(true);
     try {
+      if (image.src.startsWith("blob:")) {
+        saveFile(image.src, image.fileName ?? `ysocial-image-${current + 1}`);
+        return;
+      }
       const response = await fetch(image.src, { credentials: "same-origin" });
       if (!response.ok) throw new Error(String(response.status));
       const blob = await response.blob();
       const extension = blob.type.split("/")[1]?.replace("jpeg", "jpg") || "img";
       const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `ysocial-image-${image.src.split("/").at(-1)?.slice(0, 8) ?? current + 1}.${extension}`;
-      document.body.append(link);
-      link.click();
-      link.remove();
+      saveFile(url, `ysocial-image-${image.src.split("/").at(-1)?.slice(0, 8) ?? current + 1}.${extension}`);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
       toast.add({ type: "error", title: "Couldn't download the image" });

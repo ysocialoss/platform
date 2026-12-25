@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import type { WireMessage } from "../src/features/dms/dm-api";
 import type { Registration } from "../src/features/dms/dm-crypto";
@@ -143,6 +144,27 @@ test("an image in a chat downloads on its own on an unmetered connection", async
   try {
     await expect(page.getByRole("button", { name: "Open photo.png" })).toBeVisible();
     expect(downloads.count).toBe(1);
+  } finally {
+    await otherPage.close();
+  }
+});
+
+test("a chat image can be saved from the viewer under the production content policy", async ({ page }) => {
+  const caddyfile = readFileSync(new URL("../Caddyfile", import.meta.url), "utf8");
+  const connect = caddyfile.match(/connect-src [^;]+/)![0].replace(/\{[^}]*\}/g, "");
+  await page.route(`**/messages/${conversationId}`, async (route) => {
+    if (route.request().resourceType() !== "document") return route.fallback();
+    const response = await route.fetch();
+    return route.fulfill({ response, headers: { ...response.headers(), "content-security-policy": connect } });
+  });
+  const { otherPage } = await openConversation(page, false);
+  try {
+    await page.getByRole("button", { name: "Open photo.png" }).click();
+    const saved = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download image" }).click();
+    const download = await saved;
+    expect(download.suggestedFilename()).toBe("photo.png");
+    expect(readFileSync(await download.path())).toEqual(pixel);
   } finally {
     await otherPage.close();
   }
