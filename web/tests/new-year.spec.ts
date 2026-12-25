@@ -54,3 +54,16 @@ for (const [name, viewport] of Object.entries({ desktop: { width: 1440, height: 
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
+
+test("the app stays up when the countdown cannot be loaded", async ({ page }) => {
+  let blocked = 0;
+  await page.route("**/new-year/countdown.tsx*", (route) => {
+    blocked++;
+    return route.abort();
+  });
+  await newYear(page, { left: 1800 });
+  await expect.poll(() => blocked).toBeGreaterThan(0);
+  await page.waitForTimeout(500);
+  await expect(page.getByRole("timer")).toHaveCount(0);
+  await expect(page.locator(".content-scroll").first()).toBeVisible();
+});
