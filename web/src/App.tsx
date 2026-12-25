@@ -71,6 +71,7 @@ import { useChatCallSync, useIncomingRing } from "@/features/dms/dm-calls";
 import { useMessageSound } from "@/features/dms/message-sound";
 import { ActivityPage, NotificationsPage } from "@/features/notifications/notifications";
 import { ChangelogDialog } from "@/features/changelog/changelog-dialog";
+import { AppDrawerHost } from "@/features/mobile-app/app-drawer-host";
 import { UpdateBanner } from "@/features/changelog/update-banner";
 import { RecoveryBanner } from "@/features/dms/recovery-key";
 import { AdventCalendar } from "@/features/advent/advent-calendar";
@@ -373,6 +374,7 @@ function AppShell() {
           <RecoveryBanner signedIn={Boolean(viewer) && !awaitingApproval && !threadView} />
         </div>
         <ChangelogDialog />
+        <AppDrawerHost session={auth.session} pathname={pathname} />
         <AdventCalendar
           signedIn={
             !!auth.session?.authenticated && !auth.session.needsOnboarding && !auth.session.pendingApproval && !auth.session.ban
