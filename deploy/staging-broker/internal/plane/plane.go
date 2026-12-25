@@ -104,12 +104,12 @@ func (c *Client) commentsPath(item Item) string {
 
 func (c *Client) UpsertComment(ctx context.Context, item Item, externalID, html string) error {
 	var page struct {
-		Data []comment `json:"data"`
+		Results []comment `json:"results"`
 	}
 	if err := c.call(ctx, http.MethodGet, c.commentsPath(item)+"?external_source=ysocial-staging&per_page=100&order_by=created_at", nil, &page); err != nil {
 		return err
 	}
-	for _, existing := range page.Data {
+	for _, existing := range page.Results {
 		if existing.ExternalID == externalID {
 			return c.call(ctx, http.MethodPatch, c.commentsPath(item)+url.PathEscape(existing.ID)+"/", map[string]string{"comment_html": html}, nil)
 		}

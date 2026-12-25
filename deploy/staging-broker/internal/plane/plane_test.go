@@ -40,7 +40,7 @@ func TestItemAndComments(t *testing.T) {
 		case r.URL.Path == "/api/v1/workspaces/ys/work-items/YS-12/":
 			w.Write([]byte(`{"id":"i1","project_id":"p1","state":{"name":"Testing","group":"started"},"labels":[{"name":"keep-staging"}]}`))
 		case r.URL.Path == "/api/v1/workspaces/ys/projects/p1/work-items/i1/comments/" && r.Method == http.MethodGet:
-			w.Write([]byte(`{"data":[{"id":"c1","external_id":"staging:a-1b2c"}]}`))
+			w.Write([]byte(`{"results":[{"id":"c1","external_id":"staging:a-1b2c"}]}`))
 		case r.URL.Path == "/api/v1/workspaces/ys/projects/p1/work-items/i1/comments/" && r.Method == http.MethodPost:
 			posted++
 		case r.URL.Path == "/api/v1/workspaces/ys/projects/p1/work-items/i1/comments/c1/" && r.Method == http.MethodPatch:
