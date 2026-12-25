@@ -20,6 +20,16 @@ import (
 
 var ErrNotFound = errors.New("work item not found")
 
+type StatusError struct {
+	Method string
+	Path   string
+	Code   int
+}
+
+func (e StatusError) Error() string {
+	return fmt.Sprintf("%s %s returned %d", e.Method, e.Path, e.Code)
+}
+
 type Client struct {
 	Base      string
 	Workspace string
@@ -80,12 +90,12 @@ func (c *Client) call(ctx context.Context, method, path string, in, out any) err
 		return fmt.Errorf("plane rate limit reached, retry in %ds", wait)
 	}
 	if res.StatusCode >= 300 {
-		return fmt.Errorf("%s %s returned %d", method, path, res.StatusCode)
+		return StatusError{Method: method, Path: path, Code: res.StatusCode}
 	}
 	if out == nil {
 		return nil
 	}
-	return json.NewDecoder(io.LimitReader(res.Body, 4<<20)).Decode(out)
+	return json.NewDecoder(io.LimitReader(res.Body, 16<<20)).Decode(out)
 }
 
 func (c *Client) ws() string {
