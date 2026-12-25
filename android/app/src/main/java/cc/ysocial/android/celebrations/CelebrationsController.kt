@@ -60,14 +60,14 @@ class CelebrationsController(
 
     private fun untilNextRefresh(): Long {
         val change = today.nextChange?.let(Instant::parseOrNull) ?: return REFRESH_MS
-        val wait = (change.toEpochMilliseconds() - nowMillis()).coerceAtLeast(0) + Random.nextLong(100, 1600)
-        return wait.coerceAtMost(REFRESH_MS)
-    }
-
-    private companion object {
-        const val REFRESH_MS = 5 * 60_000L
+        return refreshDelay(change.toEpochMilliseconds() - nowMillis(), Random.nextLong(100, 1600))
     }
 }
+
+internal const val REFRESH_MS = 5 * 60_000L
+
+internal fun refreshDelay(untilChange: Long, spread: Long): Long =
+    if (untilChange <= 0) REFRESH_MS else (untilChange + spread).coerceAtMost(REFRESH_MS)
 
 /** Null in previews. */
 val LocalCelebrations = staticCompositionLocalOf<CelebrationsController?> { null }
