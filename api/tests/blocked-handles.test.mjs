@@ -33,7 +33,9 @@ test("blocked handles look taken, and only an admin can assign them", async () =
     const { isBlockedHandle } = await import("../src/blocked-handles.ts");
     await migrate(database.db, { migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)) });
 
-    for (const handle of ["admin", "help", "support", "ad_min", "_support_", "no_reply", "noreply"])
+    for (const handle of ["admin", "help", "support", "ad_min", "_support_", "no_reply", "noreply",
+      "admins", "mods", "moderators", "support_team", "supportteam",
+      "ysocial", "ysocial_support", "ysocial_admin", "real_ysocial", "the_ysocial", "y_social"])
       assert.equal(isBlockedHandle(handle), true, handle);
     for (const handle of ["adminjane", "helpful", "admin1", "alice"])
       assert.equal(isBlockedHandle(handle), false, handle);
