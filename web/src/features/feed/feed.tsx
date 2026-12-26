@@ -51,7 +51,7 @@ export function Feed({
   const sentinel = useRef<HTMLDivElement>(null);
   const composerBox = useRef<HTMLDivElement>(null);
   const anchor = useRef<HTMLDivElement>(null);
-  const { loadMore, loading, error, feedPosts, unread, revealNew, restoreTarget, finishRestore } = feed;
+  const { loadMore, loading, loaded, error, feedPosts, unread, revealNew, restoreTarget, finishRestore } = feed;
   useFollowingPositionSaver(anchor, feed.viewerId, surface === "following" && !feed.restoring, feed.seenHead);
   useLayoutEffect(() => {
     if (!restoreTarget) return;
@@ -133,7 +133,7 @@ export function Feed({
               {between?.(position)}
             </Fragment>
           ))}
-        {feed.loading && (
+        {(loading || (!loaded && feed.feedPosts.length === 0 && !error)) && (
           <PostListSkeleton
             count={feed.feedPosts.length ? 2 : 4}
             label={
@@ -142,7 +142,7 @@ export function Feed({
             lockScroll={feed.feedPosts.length === 0}
           />
         )}
-        {!feed.loading && !feed.error && feed.feedPosts.length === 0 && (
+        {loaded && !loading && !error && feed.feedPosts.length === 0 && (
           <p className="py-4 text-muted-foreground">{emptyMessage}</p>
         )}
         {feed.loadMore && feed.error && feed.feedPosts.length > 0 && (

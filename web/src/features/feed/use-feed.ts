@@ -79,7 +79,8 @@ export function useFeed(
   const [nextCursor, setNextCursor] = useState<string | null>(
     seed?.nextCursor ?? null,
   );
-  const [loading, setLoading] = useState(!seed);
+  const [loading, setLoading] = useState(!seed?.posts.length);
+  const [loaded, setLoaded] = useState(!!seed?.posts.length);
   const [error, setError] = useState("");
   const [unread, setUnread] = useState(0);
   const [unreadMore, setUnreadMore] = useState(false);
@@ -115,6 +116,7 @@ export function useFeed(
   const load = useCallback(
     async (cursor?: string, signal?: AbortSignal, revalidate = false) => {
       const startedAt = getActionRevision();
+      setLoaded(false);
       try {
         const page = parentId
           ? await api.replies(parentId, cursor, signal)
@@ -156,6 +158,7 @@ export function useFeed(
           );
           if (!revalidate) setNextCursor(page.nextCursor);
           setError("");
+          setLoaded(true);
         });
         acknowledgePosts(page.posts);
       } catch (error) {
@@ -189,6 +192,7 @@ export function useFeed(
             setNextCursor(page.nextCursor);
             acknowledgePosts(page.posts);
             setError("");
+            setLoaded(true);
             setRestoreReady(true);
           } catch (cause) {
             if (controller.signal.aborted) return;
@@ -457,6 +461,7 @@ export function useFeed(
     setDraft,
     publishPost,
     loading,
+    loaded,
     sessionLoading: session === null,
     authenticated: !!session?.authenticated,
     error,
