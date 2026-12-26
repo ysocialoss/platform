@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import cc.ysocial.android.BuildConfig
 import cc.ysocial.android.R
 import cc.ysocial.android.advent.LocalAdvent
+import cc.ysocial.android.newyear.LocalNewYear
 import cc.ysocial.android.settings.SettingsPage
 import cc.ysocial.android.ui.theme.Corners
 
@@ -50,10 +51,12 @@ fun MoreOverlay(visible: Boolean, onSelect: (HomeMenuItem) -> Unit, onClose: () 
 @Composable
 private fun MoreContent(onSelect: (HomeMenuItem) -> Unit) {
     val advent = LocalAdvent.current?.available == true
+    val rocket = LocalNewYear.current?.builderOpen == true
     val featured = listOfNotNull(
         HomeMenuItem.WhatsNew,
         HomeMenuItem.Events,
         HomeMenuItem.Advent.takeIf { advent },
+        HomeMenuItem.Rocket.takeIf { rocket },
     )
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),

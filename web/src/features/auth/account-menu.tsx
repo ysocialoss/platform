@@ -11,6 +11,7 @@ import {
   Ban,
   Bookmark,
   Gift,
+  Rocket,
   LogOut,
   Mail,
   RefreshCw,
@@ -41,6 +42,7 @@ import { preloadRoute } from "@/routes";
 import { countLabel, useDmUnread } from "@/features/dms/dm-unread";
 import { MessagesBadge } from "@/features/dms/call-badge";
 import type { AuthState } from "./use-auth";
+import { openRocket, useNewYearState } from "@/features/new-year/store";
 import { useSessionHint } from "./session-hint";
 import { loginPageHref } from "./login-prompt";
 import {
@@ -169,6 +171,7 @@ export function AccountMenu({ auth }: { auth: AuthState }) {
   const showMessageBadge = showMessages && unread > 0;
   const adventNow = useAdventNow();
   const { adventSeason } = useCelebrations();
+  const { mine: rocket } = useNewYearState();
   const advent = useAdventState();
   const adventToday = adventDay(adventNow);
   const showAdvent = session?.authenticated && !session.needsOnboarding &&
@@ -271,6 +274,18 @@ export function AccountMenu({ auth }: { auth: AuthState }) {
           {isStandaloneApp() && (
             <MenuRow icon={RefreshCw} onClick={reloadApp}>
               Reload app
+            </MenuRow>
+          )}
+          {rocket?.open && (
+            <MenuRow
+              icon={Rocket}
+              aria-haspopup="dialog"
+              onClick={() => {
+                close();
+                openRocket("build");
+              }}
+            >
+              Your rocket
             </MenuRow>
           )}
           {showAdvent && (

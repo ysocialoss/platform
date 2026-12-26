@@ -62,6 +62,7 @@ export async function collectExport(userId: string) {
       submissions: await rows(sql`select s.id, e.slug as event, s.status, s.data, s.feedback, s.created_at, s.updated_at from event_submissions s join events e on e.id = s.event_id where s.user_id = ${id} order by s.created_at`),
       votes: await rows(sql`select e.slug as event, v.submission_id, v.created_at from event_votes v join events e on e.id = v.event_id where v.user_id = ${id} order by v.created_at`),
     },
+    "new_year.json": await rows(sql`select year, length, shape, color, trail, explosion, created_at, updated_at from new_year_rockets where user_id = ${id} order by year`),
     "social.json": {
       following: await rows(sql`select u.handle, f.created_at from user_follows f join users u on u.id = f.following_id where f.follower_id = ${id}`),
       followers: await rows(sql`select u.handle, f.created_at from user_follows f join users u on u.id = f.follower_id where f.following_id = ${id}`),
