@@ -60,7 +60,7 @@ data class OutgoingMessage(
     internal val voice: PreparedVoice? = null,
     val createdAt: String = Instant.now().toString(),
 ) {
-    fun asMessage(senderId: String) =
+    fun asDmMessage(senderId: String) =
         DmMessage(id, senderId, "", createdAt, null, emptyList(), emptyList(), emptyList(), null, payload ?: preview)
 }
 
@@ -94,8 +94,7 @@ class ThreadController(
     var outgoing by mutableStateOf<List<OutgoingMessage>>(emptyList())
         private set
 
-    /** How many messages were sent since the chat was opened. */
-    var sent by mutableIntStateOf(0)
+    var sentSinceOpenCount by mutableIntStateOf(0)
         private set
     var busy by mutableStateOf(false)
         private set
@@ -348,7 +347,7 @@ class ThreadController(
     private fun start(message: OutgoingMessage) {
         firstUnread = null
         outgoing = outgoing + message
-        sent++
+        sentSinceOpenCount++
         transmit(message)
     }
 

@@ -507,27 +507,27 @@ private fun MessageList(
     }
     val canWrite = context.inviteStatus == InviteStatus.Accepted || context.isGroup
     val density = LocalDensity.current
-    val following = rememberSaveable { mutableStateOf(true) }
-    val follow = remember(listState) { BottomFollow(listState, following, with(density) { 24.dp.toPx() }) }
+    val followingBottom = rememberSaveable { mutableStateOf(true) }
+    val bottomFollow = remember(listState) { BottomFollow(listState, followingBottom, with(density) { 24.dp.toPx() }) }
     val newestId = thread.outgoing.lastOrNull()?.id ?: thread.messages.lastOrNull()?.id
-    var seenSent by remember(thread) { mutableIntStateOf(thread.sent) }
-    DisposableEffect(newestId, thread.sent) {
-        follow.onNewest(own = thread.sent != seenSent)
-        seenSent = thread.sent
+    var handledSendCount by remember(thread) { mutableIntStateOf(thread.sentSinceOpenCount) }
+    DisposableEffect(newestId, thread.sentSinceOpenCount) {
+        bottomFollow.onNewest(own = thread.sentSinceOpenCount != handledSendCount)
+        handledSendCount = thread.sentSinceOpenCount
         onDispose {}
     }
-    LaunchedEffect(newestId, thread.sent) { follow.catchUp() }
+    LaunchedEffect(newestId, thread.sentSinceOpenCount) { bottomFollow.catchUp() }
     val mentions = remember(context) {
         (context.members.map { it.toUser() } + context.former).map { PostMention(it.id, it.handle, it.handle) }
     }
     val confirmedIds = items.mapTo(HashSet()) { it.id }
     val outgoing = thread.outgoing.asReversed().filter { it.id !in confirmedIds }
     fun messageAt(index: Int): DmMessage? =
-        if (index < outgoing.size) outgoing[index].asMessage(thread.selfId) else items.getOrNull(index - outgoing.size)
+        if (index < outgoing.size) outgoing[index].asDmMessage(thread.selfId) else items.getOrNull(index - outgoing.size)
     // The list is reversed: a negative offset moves the item up from the bottom edge.
     suspend fun show(id: String, up: Float) {
         val index = items.indexOfFirst { it.id == id }
-        if (index >= 0) follow.show(outgoing.size + index, -(listState.layoutInfo.viewportSize.height * up).toInt())
+        if (index >= 0) bottomFollow.show(outgoing.size + index, -(listState.layoutInfo.viewportSize.height * up).toInt())
     }
     LaunchedEffect(thread.firstUnread) { thread.firstUnread?.let { show(it, 0.6f) } }
     var pointedOut by remember { mutableStateOf<String?>(null) }
@@ -550,7 +550,7 @@ private fun MessageList(
         LazyColumn(
             state = listState,
             reverseLayout = true,
-            modifier = Modifier.fillMaxSize().nestedScroll(follow),
+            modifier = Modifier.fillMaxSize().nestedScroll(bottomFollow),
             contentPadding = PaddingValues(start = 8.dp, top = 12.dp, end = 8.dp, bottom = TypingSlot),
         ) {
             items(
