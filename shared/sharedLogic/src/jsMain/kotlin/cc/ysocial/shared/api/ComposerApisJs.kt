@@ -245,17 +245,3 @@ class SuggestionsApiJs private constructor() {
             scope.abortablePromise(signal) { toPlain(ListSerializer(FoundUser.serializer()), api.people(query)) }
     }
 }
-
-/** [VoiceChatsApi] for JS/TypeScript. Start a voice chat with `PostsApi.publish` and `PostInput.voiceChat`. */
-@JsExport
-@JsName("VoiceChatsApi")
-class VoiceChatsApiJs private constructor() {
-    companion object {
-        private val scope = MainScope()
-        private val api = VoiceChatsApi(webClient())
-
-        /** Whether the server has voice chats turned on. */
-        @JsStatic
-        fun available(signal: AbortSignal? = null): Promise<Boolean> = scope.abortablePromise(signal) { api.available() }
-    }
-}

@@ -3,13 +3,21 @@ package cc.ysocial.shared.api
 import cc.ysocial.shared.contract.ChangelogPage
 import cc.ysocial.shared.network.decode
 import io.ktor.client.HttpClient
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.request.put
 import kotlinx.serialization.Serializable
 
+/** One build of an app: [app] is `web` or `android`, [build] its version code or build id. */
+data class ChangelogBuild(val app: String, val build: String)
+
 /** The public changelog ("What's new") and whether the viewer has seen its latest release. */
-class ChangelogApi(private val client: HttpClient) {
+class ChangelogApi(
+    private val client: HttpClient,
+    /** The app asking, so it only sees releases its build already has. Null shows every release. */
+    private val build: ChangelogBuild? = null,
+) {
 
     /**
      * `GET /api/changelog`: up to 10 releases, newest first. Pass the previous page's
@@ -17,17 +25,27 @@ class ChangelogApi(private val client: HttpClient) {
      * signed out.
      */
     suspend fun page(before: String? = null): ChangelogPage =
-        client.get("api/changelog") { before?.let { parameter("before", it) } }.decode()
+        client.get("api/changelog") {
+            scope()
+            before?.let { parameter("before", it) }
+        }.decode()
 
     /**
      * `GET /api/changelog/unseen`: whether a release came out since the viewer last called
      * [markSeen]. Always `false` signed out.
      */
-    suspend fun unseen(): Boolean = client.get("api/changelog/unseen").decode<Unseen>().unseen
+    suspend fun unseen(): Boolean = client.get("api/changelog/unseen") { scope() }.decode<Unseen>().unseen
 
     /** `PUT /api/changelog/seen`: the viewer has seen everything released so far. Needs a session. */
     suspend fun markSeen() {
         client.put("api/changelog/seen")
+    }
+
+    private fun HttpRequestBuilder.scope() {
+        build?.let {
+            parameter("app", it.app)
+            parameter("build", it.build)
+        }
     }
 
     @Serializable

@@ -1,0 +1,15 @@
+# The build context is the monorepo root; only web-admin and shared go in
+*
+!web-admin
+!shared
+
+web-admin/node_modules
+web-admin/dist
+web-admin/.env
+web-admin/.env.*
+**/*.log
+
+shared/.gradle
+shared/.kotlin
+shared/**/build
+shared/local.properties

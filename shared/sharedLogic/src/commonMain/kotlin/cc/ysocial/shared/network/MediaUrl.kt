@@ -60,5 +60,67 @@ object MediaUrl {
     fun linkPreviewIcon(baseUrl: String, postId: String, iconKey: String): String =
         api(baseUrl, "posts/${postId.encodeURLPathPart()}/link-preview-icon/${iconKey.encodeURLPathPart()}")
 
+    /** An uploaded profile picture, by its file name. The API sends these as paths, see [resolve]. */
+    fun avatar(baseUrl: String, file: String): String = api(baseUrl, "avatars/${file.encodeURLPathPart()}")
+
+    /** An uploaded profile banner, by its file name. */
+    fun banner(baseUrl: String, file: String): String = api(baseUrl, "banners/${file.encodeURLPathPart()}")
+
+    /** A voice message or audio file, by its file name. Supports range requests. */
+    fun voice(baseUrl: String, file: String): String = api(baseUrl, "voices/${file.encodeURLPathPart()}")
+
+    /** The icon of a profile badge, a one-colour mask, by its `icon` name. */
+    fun badgeIcon(baseUrl: String, icon: String): String = api(baseUrl, "profiles/badge-icons/${icon.encodeURLPathPart()}")
+
+    /** The site icon of a verified [domain]. */
+    fun domainIcon(baseUrl: String, domain: String): String = api(baseUrl, "domains/icon/${domain.encodeURLPathPart()}")
+
+    /** An event's cover or an image in its texts. */
+    fun eventAsset(baseUrl: String, slug: String, id: String): String =
+        api(baseUrl, "events/${slug.encodeURLPathPart()}/assets/${id.encodeURLPathPart()}")
+
+    /** An image in an event entry. */
+    fun eventImage(baseUrl: String, slug: String, id: String): String =
+        api(baseUrl, "events/${slug.encodeURLPathPart()}/images/${id.encodeURLPathPart()}")
+
+    /** The 1200 × 630 PNG card shown when a post is linked elsewhere. */
+    fun postCard(baseUrl: String, postId: String): String = api(baseUrl, "og/posts/${postId.encodeURLPathPart()}.png")
+
+    /** The 1200 × 630 PNG card shown when a profile is linked elsewhere. */
+    fun profileCard(baseUrl: String, handle: String): String =
+        api(baseUrl, "og/profiles/${handle.encodeURLPathPart()}.png")
+
+    /** The 1200 × 630 PNG card shown when an event is linked elsewhere. */
+    fun eventCard(baseUrl: String, slug: String): String = api(baseUrl, "og/events/${slug.encodeURLPathPart()}.png")
+
+    /** The page with a post's Open Graph tags, for link preview crawlers. */
+    fun postMeta(baseUrl: String, postId: String): String = api(baseUrl, "og/posts/${postId.encodeURLPathPart()}")
+
+    /** The page with a profile's Open Graph tags, for link preview crawlers. */
+    fun profileMeta(baseUrl: String, handle: String): String = api(baseUrl, "og/profiles/${handle.encodeURLPathPart()}")
+
+    /** The page with an event's Open Graph tags, for link preview crawlers. */
+    fun eventMeta(baseUrl: String, slug: String): String = api(baseUrl, "og/events/${slug.encodeURLPathPart()}")
+
+    /** An image attached to a post, for staff: hidden posts' too. */
+    fun adminPostImage(baseUrl: String, imageId: String): String =
+        api(baseUrl, "admin/post-images/${imageId.encodeURLPathPart()}")
+
+    /** An upload the NSFW check rejected, for staff. */
+    fun adminFlagImage(baseUrl: String, flagId: String): String =
+        api(baseUrl, "admin/flags/${flagId.encodeURLPathPart()}/image")
+
+    /** An event's cover or an image in its texts, for staff: drafts' too. */
+    fun adminEventAsset(baseUrl: String, eventId: String, id: String): String =
+        api(baseUrl, "admin/features/events/${eventId.encodeURLPathPart()}/assets/${id.encodeURLPathPart()}")
+
+    /** An image in an event entry, for staff: entries nobody approved too. */
+    fun adminEventImage(baseUrl: String, eventId: String, submissionId: String, id: String): String =
+        api(
+            baseUrl,
+            "admin/features/events/${eventId.encodeURLPathPart()}/submissions/${submissionId.encodeURLPathPart()}" +
+                "/images/${id.encodeURLPathPart()}",
+        )
+
     private fun api(baseUrl: String, path: String) = baseUrl.trimEnd('/') + "/api/" + path
 }

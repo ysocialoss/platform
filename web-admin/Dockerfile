@@ -1,14 +1,23 @@
+# syntax=docker/dockerfile:1
+
+ARG JDK_IMAGE=eclipse-temurin:21-jdk
 ARG NODE_IMAGE=node:24-bookworm-slim
 ARG CADDY_IMAGE=caddy:2.10-alpine
 ARG ALPINE_IMAGE=alpine:3.22
 
+FROM ${JDK_IMAGE} AS shared
+WORKDIR /src/shared
+COPY shared ./
+RUN sed -i 's/\r$//' gradlew && ./gradlew --no-daemon --console=plain :sharedLogic:jsBrowserProductionLibraryDistribution
+
 FROM ${NODE_IMAGE} AS build
-WORKDIR /app
+WORKDIR /src/web-admin
 RUN npm install --global pnpm@12.16.1
-COPY package.json pnpm-lock.yaml ./
+COPY --from=shared /src/shared/sharedLogic/build/dist/js/productionLibrary /src/shared/sharedLogic/build/dist/js/productionLibrary
+COPY web-admin/package.json web-admin/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
-COPY . .
-RUN pnpm build
+COPY web-admin ./
+RUN SHARED_PREBUILT=1 pnpm build
 
 FROM ${CADDY_IMAGE} AS caddy
 
@@ -22,8 +31,8 @@ LABEL org.opencontainers.image.title="ysocial-admin" \
 
 RUN addgroup -g 1001 -S web && adduser -S -u 1001 -G web web
 RUN --mount=from=caddy,source=/usr/bin/caddy,target=/tmp/caddy cp /tmp/caddy /usr/bin/caddy
-COPY Caddyfile /etc/caddy/Caddyfile
-COPY --from=build --chown=web:web /app/dist /srv
+COPY web-admin/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build --chown=web:web /src/web-admin/dist /srv
 
 ENV SITE_ADDRESS=:8080 \
     API_URL=http://127.0.0.1:3100 \

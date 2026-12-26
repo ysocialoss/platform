@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { AdminDashboardApi, ApiError } from '@ysocialoss/shared'
 type Status = 'loading' | 'allowed' | 'anonymous' | 'forbidden' | 'unavailable'
 
 export function useAdminSession() {
@@ -13,18 +14,12 @@ export function useAdminSession() {
 
   useEffect(() => {
     const controller = new AbortController()
-    fetch('/api/admin/session', { credentials: 'same-origin', cache: 'no-store', signal: controller.signal })
-      .then(response => {
+    AdminDashboardApi.session(controller.signal)
+      .then(() => { if (!controller.signal.aborted) setStatus('allowed') })
+      .catch(cause => {
         if (controller.signal.aborted) return
-        switch (response.status) {
-          case 204: setStatus('allowed'); break
-          case 401: setStatus('anonymous'); break
-          case 403: setStatus('forbidden'); break
-          default: setStatus('unavailable')
-        }
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setStatus('unavailable')
+        const status = cause instanceof ApiError ? cause.status : 0
+        setStatus(status === 401 ? 'anonymous' : status === 403 ? 'forbidden' : 'unavailable')
       })
     return () => controller.abort()
   }, [revision])

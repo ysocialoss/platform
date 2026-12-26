@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AdminAccessError, adminRequest, removeWithGround, setPostVisibility, targetSchema, voiceLabel } from './adminApi'
+import { AdminAccessError, loadModerationTarget, removePost, removePostAttachment, setPostVisibility, voiceLabel } from './adminApi'
 import type { AccountAction, ModerationDetail } from './adminApi'
 import UserAvatar from './UserAvatar'
 import { LoadingRows, LoadingStatus } from './LoadingState'
@@ -27,7 +27,8 @@ export default function Moderation({ onAccessLost, pathname, onNavigate, onOpenP
   navigationNotice: string
 }) {
   const match = /^\/moderation\/(user|post)\/([0-9a-f-]+)\/?$/i.exec(pathname)
-  const detailPath = match ? '/api/admin/' + match[1].toLowerCase() + '/' + match[2] : null
+  const kind = match && (match[1].toLowerCase() as ModerationTarget['kind'])
+  const id = match && match[2]
   const [revision, setRevision] = useState(0)
   const [profileAction, setProfileAction] = useState<UserProfileAction | null>(null)
   const [accountAction, setAccountAction] = useState<AccountAction | null>(null)
@@ -42,11 +43,11 @@ export default function Moderation({ onAccessLost, pathname, onNavigate, onOpenP
     { target: ModerationDetail } | { error: string }
   )>()
   useEffect(() => {
-    if (!detailPath) return
+    if (!kind || !id) return
     const controller = new AbortController()
-    adminRequest(detailPath, controller.signal)
+    loadModerationTarget(kind, id, controller.signal)
       .then(value => {
-        if (!controller.signal.aborted) setCompleted({ revision, target: targetSchema.parse(value) })
+        if (!controller.signal.aborted) setCompleted({ revision, target: value })
       })
       .catch(cause => {
         if (controller.signal.aborted) return
@@ -54,10 +55,10 @@ export default function Moderation({ onAccessLost, pathname, onNavigate, onOpenP
         else setCompleted({ revision, error: cause instanceof Error ? cause.message : 'Could not load item.' })
       })
     return () => controller.abort()
-  }, [detailPath, revision, onAccessLost])
+  }, [kind, id, revision, onAccessLost])
 
   const current = completed?.revision === revision ? completed : undefined
-  const loading = Boolean(detailPath && !current)
+  const loading = Boolean(id && !current)
   const error = current && 'error' in current ? current.error : ''
   const target = current && 'target' in current ? current.target : null
   const isUser = /^\/moderation\/user\//i.test(pathname)
@@ -71,7 +72,8 @@ export default function Moderation({ onAccessLost, pathname, onNavigate, onOpenP
         : await requestGround(kind === 'visibility' ? 'Why hide this?' : kind === 'images' ? 'Why remove the images?' : 'Why remove this?')
       if (!ground && !(kind === 'visibility' && post.hiddenAt)) return
       if (kind === 'visibility') await setPostVisibility(post.id, !post.hiddenAt, ground ?? undefined)
-      else await removeWithGround('/api/admin/posts/' + post.id + (kind === 'images' ? '/attachments/images' : ''), ground!)
+      else if (kind === 'images') await removePostAttachment(post.id, 'images', ground!)
+      else await removePost(post.id, ground!)
       if (kind === 'post') onRemoved()
       else {
         setConfirmation(null)

@@ -1,7 +1,8 @@
 package cc.ysocial.android
 
-import cc.ysocial.android.support.SupportApi
-import cc.ysocial.android.events.EventsApi
+import cc.ysocial.android.events.EventsClient
+import cc.ysocial.shared.api.ContactApi
+import cc.ysocial.shared.api.EventsApi
 import android.app.Application
 import android.os.Build
 import cc.ysocial.android.activity.NotificationsController
@@ -127,8 +128,10 @@ class YsocialApp : Application(), SingletonImageLoader.Factory {
 
     /** When to show "What's new" after an update. */
     lateinit var changelog: ChangelogController
-    lateinit var events: EventsApi
-    lateinit var support: SupportApi
+    lateinit var events: EventsClient
+    lateinit var contact: ContactApi
+        private set
+    lateinit var reports: ReportsApi
         private set
 
     /** The post composers, kept while the app runs. */
@@ -209,8 +212,9 @@ class YsocialApp : Application(), SingletonImageLoader.Factory {
         trending = TrendingTopics.create(this, feed, scope)
         profiles = ProfilesApi(httpClient)
         changelog = ChangelogController.create(this, httpClient, BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME, scope)
-        events = EventsApi(httpClient, BuildConfig.API_URL)
-        support = SupportApi(httpClient)
+        events = EventsClient(EventsApi(httpClient), BuildConfig.API_URL)
+        contact = ContactApi(httpClient)
+        reports = ReportsApi(httpClient)
         postMedia = PostMedia(BuildConfig.API_URL, httpClient, posts, SongsApi(httpClient), profiles, PostAudioPlayer(this, scope))
         homeFeeds = HomeFeeds(
             latest = HomeFeedController({ cursor, _ -> feed.latest(cursor) }, posts, scope),
@@ -263,7 +267,7 @@ class YsocialApp : Application(), SingletonImageLoader.Factory {
             available = { (session.state as? AuthState.Active)?.session?.translation == true && postInteractions.canReply },
         )
         relations = RelationsController(profiles, BlocksApi(httpClient), postInteractions, scope)
-        postMenu = PostMenuController(posts, ReportsApi(httpClient), postInteractions, relations, scope, newComposer = composers::edit)
+        postMenu = PostMenuController(posts, reports, postInteractions, relations, scope, newComposer = composers::edit)
         dm = DmController(
             api = DmApi(httpClient),
             trust = DmTrust(KeystoreDmStore(this)),

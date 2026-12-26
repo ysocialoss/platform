@@ -527,8 +527,8 @@ export function PostCard({
             <PublishedVoicePlayer
               url={post.voice.url}
               durationMs={post.voice.durationMs}
-              peaks={post.voice.waveform}
-              name={post.voice.name}
+              peaks={post.voice.waveform ?? undefined}
+              name={post.voice.name ?? undefined}
               uploaded={post.voice.kind === "audio"}
               pending={optimistic}
               postId={post.id}

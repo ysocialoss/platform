@@ -61,6 +61,8 @@ data class PushConfig(
     val publicKey: String? = null,
     val subscribed: Boolean = false,
     val hideContent: Boolean = false,
+    /** The viewer doesn't want to be asked to turn push on again, see [NotificationSettingsApi.dismissPushPrompt]. */
+    val promptDismissed: Boolean = false,
 )
 
 /** Where the server sends this device's Web Push messages, and the keys to encrypt them with. */
@@ -95,6 +97,11 @@ class NotificationSettingsApi(private val client: HttpClient) {
     /** `PUT /api/notifications/push`: sends this device's notifications to [subscription]. */
     suspend fun subscribe(subscription: PushSubscription) {
         client.put("api/notifications/push") { json(subscription) }
+    }
+
+    /** `PUT /api/notifications/push/prompt-dismissal`: don't ask to turn push on again, on any device. */
+    suspend fun dismissPushPrompt() {
+        client.put("api/notifications/push/prompt-dismissal")
     }
 
     /** `DELETE /api/notifications/push`: stops sending to [endpoint]. */

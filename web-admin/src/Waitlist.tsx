@@ -1,19 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useHistoryPage } from './useHistoryPage'
 import { Alert, Button, ButtonGroup, Callout, Card, Classes, H1, HTMLTable, InputGroup, NonIdealState } from '@blueprintjs/core'
-import { z } from 'zod'
-import { AdminAccessError, adminRequest } from './adminApi'
+import { AdminUsersApi } from '@ysocialoss/shared'
+import { AdminAccessError, admin } from './adminApi'
+import type { AdminUser } from './adminApi'
 import { LoadingRows, LoadingStatus } from './LoadingState'
 import UserAvatar from './UserAvatar'
 
-const waitlist = z.object({
-  users: z.array(z.object({
-    id: z.uuid(), name: z.string(), handle: z.string(), joined: z.string(), avatarUrl: z.string().nullable(),
-  })),
-  hasNextPage: z.boolean(),
-  canApprove: z.boolean(),
-})
-type Applicant = z.infer<typeof waitlist>['users'][number]
+type WaitlistPage = { users: AdminUser[]; hasNextPage: boolean; canApprove: boolean }
 
 export default function Waitlist({ onAccessLost, onOpenUser }: {
   onAccessLost: () => void
@@ -23,20 +17,19 @@ export default function Waitlist({ onAccessLost, onOpenUser }: {
   const [query, setQuery] = useState('')
   const [page, setPage] = useHistoryPage()
   const [revision, setRevision] = useState(0)
-  const [result, setResult] = useState<z.infer<typeof waitlist> | null>(null)
+  const [result, setResult] = useState<WaitlistPage | null>(null)
   const [error, setError] = useState('')
-  const [applicant, setApplicant] = useState<Applicant | null>(null)
+  const [applicant, setApplicant] = useState<AdminUser | null>(null)
   const [approving, setApproving] = useState(false)
   const [approvalError, setApprovalError] = useState('')
   const [notice, setNotice] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
-    const params = new URLSearchParams({ q: query, page: String(page) })
-    adminRequest('/api/admin/waitlist?' + params, controller.signal)
+    admin<WaitlistPage>(AdminUsersApi.waitlist(query, page, controller.signal))
       .then(value => {
         if (controller.signal.aborted) return
-        setResult(waitlist.parse(value))
+        setResult(value)
         setError('')
       })
       .catch(cause => {
@@ -48,23 +41,9 @@ export default function Waitlist({ onAccessLost, onOpenUser }: {
   }, [query, page, revision, onAccessLost])
 
   useEffect(() => {
-    let stream: EventSource
-    let retry: number | undefined
     const refresh = () => setRevision(value => value + 1)
-    function connect() {
-      stream = new EventSource('/api/admin/waitlist/live')
-      stream.addEventListener('open', refresh)
-      stream.addEventListener('waitlist', refresh)
-      stream.addEventListener('resync', refresh)
-      stream.addEventListener('error', () => {
-        if (stream.readyState === EventSource.CLOSED) {
-          refresh()
-          retry = window.setTimeout(connect, 5000)
-        }
-      })
-    }
-    connect()
-    return () => { stream.close(); window.clearTimeout(retry) }
+    // It ends once the session does, which loading the waitlist again finds out.
+    return AdminUsersApi.watchWaitlist(refresh, refresh)
   }, [])
 
   function load(nextPage: number) {
@@ -74,11 +53,11 @@ export default function Waitlist({ onAccessLost, onOpenUser }: {
     setRevision(current => current + 1)
   }
 
-  async function approve(user: Applicant) {
+  async function approve(user: AdminUser) {
     setApproving(true)
     setApprovalError('')
     try {
-      await adminRequest('/api/admin/waitlist/' + user.id + '/approve', undefined, { method: 'POST' })
+      await admin(AdminUsersApi.approve(user.id))
       setApplicant(null)
       setNotice(user.handle + ' approved.')
       load(result?.users.length === 1 && page > 1 ? page - 1 : page)

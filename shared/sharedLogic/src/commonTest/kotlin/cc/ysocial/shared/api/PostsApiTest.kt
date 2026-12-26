@@ -44,7 +44,7 @@ class PostsApiTest {
 
         assertEquals(LikeState(3, true), api.like("p1"))
         assertEquals(LikeState(2, false), api.unlike("p1"))
-        assertEquals(RepostState(1, true), api.repost("p1"))
+        assertEquals(RepostState(1, true, "public"), api.repost("p1"))
         assertEquals(
             listOf(
                 "PUT /api/posts/p1/like ",

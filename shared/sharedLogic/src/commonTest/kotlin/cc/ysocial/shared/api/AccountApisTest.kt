@@ -170,7 +170,7 @@ class AccountApisTest {
     @Test
     fun joinsVoiceChats() = runTest {
         val api = VoiceChatsApi(client("""{"url": "wss://live.example.com", "token": "t", "expiresAt": "x", "votes": 1, "needed": 2, "kicked": false}"""))
-        assertEquals(VoiceChatTicket("wss://live.example.com", "t"), api.join("p1"))
+        assertEquals(VoiceChatTicket("wss://live.example.com", "t", expiresAt = "x"), api.join("p1"))
         assertEquals("{}", bodies.last())
         assertEquals(2, api.voteToKick("p1", "u1", true).needed)
         assertEquals(listOf("POST /api/voice-chats/p1/token", "POST /api/voice-chats/p1/kick-vote/u1"), requests)

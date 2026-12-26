@@ -18,7 +18,13 @@ import web.abort.AbortSignal
 class ChangelogApiJs private constructor() {
     companion object {
         private val scope = MainScope()
-        private val api = ChangelogApi(webClient())
+        private var api = ChangelogApi(webClient())
+
+        /** Only show releases that [build] of the app (`"web"`) already has, from the next call on. */
+        @JsStatic
+        fun setBuild(app: String, build: String) {
+            api = ChangelogApi(webClient(), ChangelogBuild(app, build))
+        }
 
         /**
          * Resolves to `{ upcoming, releases, nextCursor }`: up to 10 releases, newest first, each

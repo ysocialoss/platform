@@ -4,10 +4,11 @@ import {
   HTMLSelect, HTMLTable, InputGroup, NonIdealState, SegmentedControl, Tag, Text, TextArea,
 } from '@blueprintjs/core'
 import type { Intent } from '@blueprintjs/core'
+import { MediaUrl } from '@ysocialoss/shared'
 import {
-  AdminAccessError, adminRequest, escalateReport, reopenReport, reportDetail, reportPage, reportReasonLabels, reportReasons, resolveReport,
+  AdminAccessError, escalateReport, loadReport, loadReports, reopenReport, reportReasonLabels, reportReasons, resolveReport,
 } from './adminApi'
-import type { ReportDetail, ReportResolution, ReportRow, ReportSnapshot } from './adminApi'
+import type { ReportDetail, ReportPage, ReportResolution, ReportRow, ReportSnapshot } from './adminApi'
 import { LoadingRows, LoadingStatus } from './LoadingState'
 import { GroundFields } from './GroundDialog'
 import { emptyGround, groundReady, reasonClause, type Ground } from './ground'
@@ -85,7 +86,7 @@ function ReportQueue({ onOpen, onAccessLost }: { onOpen: (id: string) => void; o
   const [filters, setFilters] = useState(readFilters)
   const [page, setPage] = useHistoryPage()
   const [revision, setRevision] = useState(0)
-  const [result, setResult] = useState<{ key: string; data: ReturnType<typeof reportPage.parse> } | { key: string; error: string } | null>(null)
+  const [result, setResult] = useState<{ key: string; data: ReportPage } | { key: string; error: string } | null>(null)
   const key = JSON.stringify({ filters, page, revision })
   const [cursor, setCursor] = useState<{ key: string; index: number }>({ key: '', index: -1 })
 
@@ -97,9 +98,8 @@ function ReportQueue({ onOpen, onAccessLost }: { onOpen: (id: string) => void; o
 
   useEffect(() => {
     const controller = new AbortController()
-    const params = new URLSearchParams({ ...filters, page: String(page) })
-    adminRequest('/api/admin/reports?' + params, controller.signal)
-      .then(value => { if (!controller.signal.aborted) setResult({ key, data: reportPage.parse(value) }) })
+    loadReports({ ...filters, page }, controller.signal)
+      .then(value => { if (!controller.signal.aborted) setResult({ key, data: value }) })
       .catch(cause => {
         if (controller.signal.aborted) return
         if (cause instanceof AdminAccessError) onAccessLost()
@@ -221,7 +221,7 @@ function SnapshotView({ report, onOpenUser, onOpenPost }: {
     {snapshot.content && <Text className="overview-details">{snapshot.content}</Text>}
     {snapshot.gifUrl && <img src={snapshot.gifUrl} alt="Attached GIF" referrerPolicy="no-referrer" className="admin-post-media" />}
     {report.target.exists && snapshot.imageIds.map((imageId, index) =>
-      <PostImage key={imageId} url={`/api/admin/post-images/${imageId}`} alt={`Attached image ${index + 1}`} />)}
+      <PostImage key={imageId} url={MediaUrl.adminPostImage(imageId)} alt={`Attached image ${index + 1}`} />)}
     {!report.target.exists && snapshot.imageIds.length > 0 && <Callout icon="media">{snapshot.imageIds.length} image attachment(s), no longer available.</Callout>}
     {snapshot.songTitle && <Callout icon="music">Song attached: {snapshot.songTitle}</Callout>}
     {snapshot.hasVoice && <Callout icon="volume-up">Voice message attached.</Callout>}
@@ -277,8 +277,8 @@ function ReportView({ id, onBack, onOpenReport, onOpenUser, onOpenPost, onAccess
 
   useEffect(() => {
     const controller = new AbortController()
-    adminRequest('/api/admin/reports/' + id, controller.signal)
-      .then(value => { if (!controller.signal.aborted) setState({ revision, report: reportDetail.parse(value) }) })
+    loadReport(id, controller.signal)
+      .then(value => { if (!controller.signal.aborted) setState({ revision, report: value }) })
       .catch(cause => {
         if (controller.signal.aborted) return
         if (cause instanceof AdminAccessError) onAccessLost()

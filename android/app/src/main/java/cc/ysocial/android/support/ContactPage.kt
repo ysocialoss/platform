@@ -1,5 +1,7 @@
 package cc.ysocial.android.support
 
+import cc.ysocial.shared.api.ContactApi
+import cc.ysocial.shared.api.ContactInput
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,7 +28,7 @@ import cc.ysocial.shared.network.ApiError
 import kotlinx.coroutines.launch
 
 @Composable
-fun ContactOverlay(visible: Boolean, api: SupportApi, onReport: () -> Unit, onClose: () -> Unit) {
+fun ContactOverlay(visible: Boolean, api: ContactApi, onReport: () -> Unit, onClose: () -> Unit) {
     SlidingPage(visible = visible) {
         PredictiveBackPage(onBack = onClose) {
             SettingsPage(title = stringResource(R.string.contact_title), onBack = onClose) {
@@ -37,7 +39,7 @@ fun ContactOverlay(visible: Boolean, api: SupportApi, onReport: () -> Unit, onCl
 }
 
 @Composable
-private fun ContactForm(api: SupportApi, onReport: () -> Unit, onClose: () -> Unit) {
+private fun ContactForm(api: ContactApi, onReport: () -> Unit, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var name by rememberSaveable { mutableStateOf("") }
@@ -60,7 +62,7 @@ private fun ContactForm(api: SupportApi, onReport: () -> Unit, onClose: () -> Un
         }
         return
     }
-    val ready = message.trim().length >= SupportApi.CONTACT_MIN
+    val ready = message.trim().length >= ContactInput.MESSAGE_MIN
     SupportForm {
         SupportText(stringResource(R.string.contact_intro))
         OutlinedButton(onClick = onReport, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.contact_open_report)) }
@@ -69,9 +71,9 @@ private fun ContactForm(api: SupportApi, onReport: () -> Unit, onClose: () -> Un
         SupportField(
             stringResource(R.string.contact_message),
             message,
-            { message = it.take(SupportApi.CONTACT_MAX) },
+            { message = it.take(ContactInput.MESSAGE_MAX) },
             enabled = !busy,
-            placeholder = stringResource(R.string.contact_placeholder, SupportApi.CONTACT_MIN),
+            placeholder = stringResource(R.string.contact_placeholder, ContactInput.MESSAGE_MIN),
             minLines = 6,
         )
         SupportText(stringResource(R.string.contact_privacy), small = true)
@@ -82,7 +84,7 @@ private fun ContactForm(api: SupportApi, onReport: () -> Unit, onClose: () -> Un
                 error = null
                 scope.launch {
                     try {
-                        api.contact(message, name, email)
+                        api.send(ContactInput(message, name, email))
                         sent = true
                     } catch (failure: ApiError) {
                         error = errorMessage(context, failure)

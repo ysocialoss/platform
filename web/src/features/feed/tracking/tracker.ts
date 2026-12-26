@@ -110,12 +110,13 @@ function contextFor(postId: string | undefined) {
   return { surface: surfaceForPath(window.location.pathname) };
 }
 
-export function feedContextHeader(postId: string): Record<string, string> | undefined {
-  if (!enabled) return undefined;
+/** Where the viewer last saw a post, sent along with what they do with it (`setFeedContextProvider`). */
+export function feedContext(postId: string): string | null {
+  if (!enabled) return null;
   const entry = lastContext.get(postId);
-  if (!entry || Date.now() - entry.at > CONTEXT_TTL_MS) return undefined;
+  if (!entry || Date.now() - entry.at > CONTEXT_TTL_MS) return null;
   const { surface, position, requestId } = entry.context;
-  return { "X-Feed-Context": `${surface} ${position ?? "-"} ${requestId ?? "-"}` };
+  return `${surface} ${position ?? "-"} ${requestId ?? "-"}`;
 }
 
 export function trackFeedEvent(

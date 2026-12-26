@@ -6,6 +6,8 @@ import cc.ysocial.shared.contract.PinState
 import cc.ysocial.shared.contract.Post
 import cc.ysocial.shared.contract.PostActivityPage
 import cc.ysocial.shared.contract.PostActivityType
+import cc.ysocial.shared.contract.PollResults
+import cc.ysocial.shared.contract.RepostAudience
 import cc.ysocial.shared.contract.PostEdits
 import cc.ysocial.shared.contract.PostLinkPreviews
 import cc.ysocial.shared.contract.PostPoll
@@ -16,6 +18,7 @@ import cc.ysocial.shared.contract.RepostState
 import cc.ysocial.shared.contract.SaveState
 import cc.ysocial.shared.network.decode
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.retry
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.delete
@@ -55,12 +58,12 @@ class PostsApi(
     /** `DELETE /api/posts/:id/like` */
     suspend fun unlike(postId: String): LikeState = client.delete(path(postId, "like")) { seen(postId) }.decode()
 
-    /** `PUT /api/posts/:id/repost`, visible to everyone. */
-    suspend fun repost(postId: String): RepostState =
+    /** `PUT /api/posts/:id/repost`, visible to [audience]. Reposting again changes who sees it. */
+    suspend fun repost(postId: String, audience: RepostAudience = RepostAudience.Everyone): RepostState =
         client.put(path(postId, "repost")) {
             seen(postId)
             contentType(ContentType.Application.Json)
-            setBody(RepostRequest(audience = "public"))
+            setBody(RepostRequest(audience = audience.id))
         }.decode()
 
     /** `DELETE /api/posts/:id/repost` */
@@ -133,6 +136,7 @@ class PostsApi(
      */
     suspend fun publish(input: PostInput): Post =
         client.post("api/posts") {
+            input.quotedPostId?.let { seen(it) }
             contentType(ContentType.Application.Json)
             setBody(input)
             timeout { requestTimeoutMillis = if (input.voiceToken != null) 15_000 else 20_000 }
@@ -179,6 +183,25 @@ class PostsApi(
     }
 
     /**
+     * `GET /api/posts/poll-results`: the current results of up to 50 posts' polls. Cheaper than
+     * [states] when only the votes can have changed. Not retried: ask again at the next refresh. Works signed out.
+     */
+    suspend fun pollResults(ids: List<String>): PollResults {
+        require(ids.size in 1..50) { "pollResults takes 1 to 50 ids" }
+        return client.get("api/posts/poll-results") {
+            retry { noRetry() }
+            parameter("ids", ids.joinToString(","))
+        }.decode()
+    }
+
+    /**
+     * `GET /api/posts/:id/replies`: the direct replies to a post, a page at a time. Pass a page's
+     * `nextCursor` to get the one after it. See [thread] for the whole conversation. Works signed out.
+     */
+    suspend fun replies(postId: String, cursor: String? = null): FeedPage =
+        client.get(path(postId, "replies")) { cursor?.let { parameter("cursor", it) } }.decode()
+
+    /**
      * `GET /api/posts/:id`: one post, e.g. to preview a link to it. Works signed out.
      * Fails with `ApiError(404, "post_not_found")` when it was deleted or hidden.
      */
@@ -208,7 +231,7 @@ class PostsApi(
             seen(postId)
             contentType(ContentType.Application.Json)
             setBody(VoteRequest(optionIndex))
-        }.decode<PollResult>().poll
+        }.decode<VoteResult>().poll
 
     /**
      * `GET /api/posts/:id/activity`: who liked, reposted or quoted the post, 50 per page. Pass a
@@ -283,7 +306,7 @@ private data class VoteRequest(val optionIndex: Int)
 private data class TranslateRequest(val target: String)
 
 @Serializable
-private data class PollResult(val poll: PostPoll)
+private data class VoteResult(val poll: PostPoll)
 
 @Serializable
 private data class EditRequest(val content: String)

@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { z } from "zod/mini";
-import { sendRequest } from "@/lib/api";
+import { AdventApi } from "@ysocialoss/shared";
 import { useNow } from "@/hooks/use-now";
 import { serverNow } from "@/lib/celebrations";
 
@@ -8,6 +7,7 @@ export const ADVENT_DOORS = 24;
 
 const GIFT_HIDDEN_KEY = "advent:gift-hidden";
 
+type AdventYear = { year: number; opened: number[] };
 export type Reward = { year: number; day: number; enabled: boolean; doorsOpened: number | null };
 
 type State = {
@@ -112,18 +112,6 @@ export function adventDay(date: Date) {
   return { year: date.getFullYear(), month: date.getMonth(), day: date.getDate() };
 }
 
-const doorsSchema = z.object({ year: z.number(), opened: z.array(z.number()) });
-const rewardsSchema = z.object({
-  rewards: z.array(
-    z.object({
-      year: z.number(),
-      day: z.number(),
-      enabled: z.boolean(),
-      doorsOpened: z._default(z.nullable(z.number()), null),
-    }),
-  ),
-});
-
 function apply(year: number, opened: number[]) {
   if (state.year !== year) return;
   set({ opened: new Set(opened), loading: false, error: null });
@@ -133,7 +121,7 @@ export async function loadAdvent(year: number, signal?: AbortSignal) {
   if (state.year !== year) set({ year, opened: new Set(), loading: true, error: null });
   else set({ loading: true, error: null });
   try {
-    const result = await sendRequest(`/api/advent/${year}`, doorsSchema, "GET", undefined, signal);
+    const result: AdventYear = await AdventApi.year(year, signal);
     apply(year, result.opened);
   } catch (error) {
     if (signal?.aborted) return;
@@ -145,11 +133,7 @@ export async function openDoor(year: number, day: number) {
   const previous = state.opened;
   set({ opened: new Set([...previous, day]) });
   try {
-    const result = await sendRequest(
-      `/api/advent/${year}/${day}`,
-      doorsSchema,
-      "POST",
-    );
+    const result: AdventYear = await AdventApi.open(year, day);
     apply(year, result.opened);
     void loadRewards();
   } catch (error) {
@@ -160,8 +144,8 @@ export async function openDoor(year: number, day: number) {
 
 export async function loadRewards(signal?: AbortSignal) {
   try {
-    const result = await sendRequest("/api/advent/rewards", rewardsSchema, "GET", undefined, signal);
-    set({ rewards: result.rewards });
+    const rewards: Reward[] = await AdventApi.rewards(signal);
+    set({ rewards });
   } catch (error) {
     if (!signal?.aborted && state.rewards === null) set({ rewards: [] });
     if (!signal?.aborted) console.warn("[ysocial] could not load advent rewards", error);
@@ -173,8 +157,8 @@ export async function setRewardEnabled(year: number, day: number, enabled: boole
   const apply = (rewards: readonly Reward[] | null) => rewards?.map((reward) => (reward.year === year && reward.day === day ? { ...reward, enabled } : reward)) ?? null;
   set({ rewards: apply(previous) });
   try {
-    const result = await sendRequest(`/api/advent/rewards/${year}/${day}`, rewardsSchema, "PUT", { enabled });
-    set({ rewards: result.rewards });
+    const rewards: Reward[] = await AdventApi.show(year, day, enabled);
+    set({ rewards });
   } catch (error) {
     set({ rewards: previous });
     throw error;

@@ -90,6 +90,8 @@ class PostAttachmentsTest {
 
         val gone = assertNotNull(post(""""content": "Look", "quote": {"state": "unavailable"}""").quote)
         assertNull(gone.post)
+        assertEquals("available", available.state)
+        assertEquals("unavailable", gone.state)
     }
 
     @Test
@@ -113,6 +115,7 @@ class PostAttachmentsTest {
         assertNull(post.voice)
         assertNull(post.poll)
         assertNull(assertNotNull(post.quote).post)
+        assertEquals("unavailable", post.quote.state)
         assertNull(post.replyTo)
         assertFalse(post.mentions.isNotEmpty())
     }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Callout, Card, Classes, H1, H2, Icon } from '@blueprintjs/core'
-import { AdminAccessError, adminRequest, featureList } from './adminApi'
+import { AdminAccessError, loadFeatures } from './adminApi'
 import { featurePages } from './featurePages'
 import { LoadingStatus } from './LoadingState'
 
@@ -16,9 +16,9 @@ export default function Features({ pathname, onNavigate, onAccessLost }: {
   useEffect(() => {
     if (selected) return
     const controller = new AbortController()
-    adminRequest('/api/admin/features', controller.signal)
+    loadFeatures(controller.signal)
       .then(result => {
-        if (!controller.signal.aborted) setAvailable(new Map(featureList.parse(result).features.map(feature => [feature.id, feature.description])))
+        if (!controller.signal.aborted) setAvailable(new Map(result.features.map(feature => [feature.id, feature.description])))
       })
       .catch(cause => {
         if (controller.signal.aborted) return

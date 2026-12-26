@@ -4,7 +4,7 @@
 
 > *The staff dashboard for ysocial: waitlist, content review, users, moderation history and system status.*
 
-Ysocial Admin is a React and Vite app for admins and moderators. It runs on its own origin and uses the same [API](https://github.com/ysocialoss/api) as the main client.
+Ysocial Admin is a React and Vite app for admins and moderators. It runs on its own origin and uses the same [API](https://github.com/ysocialoss/api) as the main client. Its admin API calls come from the [shared library](../shared/README.md), which `pnpm dev`, `pnpm build` and `pnpm typecheck` build first. That needs JDK 21.
 
 Full documentation lives at [docs.ysocial.cc](https://docs.ysocial.cc).
 
@@ -65,7 +65,7 @@ pnpm install --frozen-lockfile
 pnpm build
 ```
 
-In production, serve the build over HTTPS and reverse proxy `/api`, `/auth` and `/health` on the dashboard origin to the API. The included `Dockerfile` and `Caddyfile` do this. In development, Vite proxies these paths to port 3100 unless you set `API_URL`.
+In production, serve the build over HTTPS and reverse proxy `/api`, `/auth` and `/health` on the dashboard origin to the API. The included `Dockerfile` and `Caddyfile` do this. Build the image from the repository root, because it also needs `shared`: `docker build -f web-admin/Dockerfile .` In development, Vite proxies these paths to port 3100 unless you set `API_URL`.
 
 
 ## Contributing

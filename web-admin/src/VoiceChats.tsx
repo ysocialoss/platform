@@ -1,29 +1,27 @@
 import { useEffect, useState } from 'react'
 import { Alert, Button, Callout, Card, Classes, H1, H2, HTMLTable, NonIdealState, Tag } from '@blueprintjs/core'
-import { z } from 'zod'
-import { AdminAccessError, adminRequest } from './adminApi'
+import { AdminModerationApi } from '@ysocialoss/shared'
+import { AdminAccessError, admin } from './adminApi'
 import { LoadingRows, LoadingStatus } from './LoadingState'
 import { formatAge, statusIntent, statusText } from './systemApi'
 
-const chat = z.object({
-  postId: z.uuid(),
-  title: z.string(),
-  audience: z.enum(['people', 'friends', 'public']),
-  participantCount: z.number(),
-  startedAt: z.string(),
-  endedAt: z.string().nullable(),
-  hidden: z.boolean(),
-  host: z.object({ id: z.uuid(), handle: z.string(), name: z.string() }),
-})
-type Chat = z.infer<typeof chat>
-const overview = z.object({
-  available: z.boolean(),
-  server: z.object({ status: z.string(), checkedAt: z.string(), latencyMs: z.number(), rooms: z.number().nullable() }),
-  maxParticipants: z.number(),
-  live: z.array(chat),
-  recent: z.array(chat),
-})
-type Overview = z.infer<typeof overview>
+type Chat = {
+  postId: string
+  title: string
+  audience: 'people' | 'friends' | 'public'
+  participantCount: number
+  startedAt: string
+  endedAt: string | null
+  hidden: boolean
+  host: { id: string; handle: string; name: string }
+}
+type Overview = {
+  available: boolean
+  server: { status: string; checkedAt: string; latencyMs: number; rooms: number | null }
+  maxParticipants: number
+  live: Chat[]
+  recent: Chat[]
+}
 
 const audienceLabels: Record<Chat['audience'], string> = {
   people: 'Invited people', friends: 'Friends', public: 'Everyone',
@@ -40,8 +38,8 @@ export default function VoiceChats({ onAccessLost, onOpenUser, onOpenPost }: Pro
 
   useEffect(() => {
     const controller = new AbortController()
-    adminRequest('/api/admin/voice-chats', controller.signal)
-      .then(value => setState({ revision, data: overview.parse(value) }))
+    admin<Overview>(AdminModerationApi.voiceChats(controller.signal))
+      .then(data => setState({ revision, data }))
       .catch(cause => {
         if (controller.signal.aborted) return
         if (cause instanceof AdminAccessError) onAccessLost()
@@ -59,7 +57,7 @@ export default function VoiceChats({ onAccessLost, onOpenUser, onOpenPost }: Pro
     setBusy(true)
     setEndError('')
     try {
-      await adminRequest(`/api/admin/voice-chats/${target.postId}/end`, undefined, { method: 'POST' })
+      await admin(AdminModerationApi.endVoiceChat(target.postId))
       setEnding(null)
       setRevision(value => value + 1)
     } catch (cause) {

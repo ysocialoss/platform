@@ -148,7 +148,7 @@ test("signed-in readers open Following from the sidebar", async ({ page }) => {
   await page.getByRole("link", { name: "Following" }).first().click();
   await expect(page).toHaveURL(/\/following$/);
   await expect(page.locator(`#post-${posts[2].id}`)).toHaveCount(0);
-  expect(feedRequests).toContain("following");
+  await expect.poll(() => feedRequests).toContain("following");
   await page.waitForTimeout(900);
   await hideTab(page);
   await expect.poll(() => events(batches).some((event) => event.type === "impression" && event.surface === "following")).toBe(true);

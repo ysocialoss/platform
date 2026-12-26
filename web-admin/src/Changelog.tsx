@@ -1,34 +1,28 @@
 import { useEffect, useState } from 'react'
 import { Button, Callout, Card, Checkbox, Classes, Dialog, DialogBody, DialogFooter, FormGroup, H1, H3, HTMLSelect, HTMLTable, InputGroup, NonIdealState, Tag, TextArea } from '@blueprintjs/core'
-import { z } from 'zod'
-import { AdminAccessError, AdminRoleRequiredError, adminRequest } from './adminApi'
+import { AdminDashboardApi } from '@ysocialoss/shared'
+import { AdminAccessError, AdminRoleRequiredError, admin } from './adminApi'
 import { LoadingRows } from './LoadingState'
 
 const apps = ['web', 'api', 'web-admin', 'android', 'mobile'] as const
 const categories = ['new', 'improved', 'fixed', 'removed', 'technical'] as const
-const entry = z.object({
-  id: z.uuid(),
-  app: z.enum(apps),
-  category: z.enum(categories),
-  title: z.string(),
-  body: z.string(),
-  publishedAt: z.string().nullable(),
-  createdAt: z.string(),
-  releaseTag: z.string().nullable(),
-})
-const changelog = z.object({ unreleased: z.array(entry), released: z.array(entry) })
-type Entry = z.infer<typeof entry>
+type Entry = {
+  id: string
+  app: (typeof apps)[number]
+  category: (typeof categories)[number]
+  title: string
+  body: string
+  publishedAt: string | null
+  createdAt: string
+  releaseTag: string | null
+}
+type ChangelogEntries = { unreleased: Entry[]; released: Entry[] }
+type Builds = { web: string | null; android: string | null }
 type Draft = Pick<Entry, 'app' | 'category' | 'title' | 'body'>
 const emptyDraft: Draft = { app: 'web', category: 'new', title: '', body: '' }
 
-const send = (path: string, method: string, body?: unknown) => adminRequest(path, undefined, {
-  method,
-  headers: body ? { 'Content-Type': 'application/json' } : undefined,
-  body: body ? JSON.stringify(body) : undefined,
-})
-
 export default function Changelog({ onAccessLost }: { onAccessLost: () => void }) {
-  const [data, setData] = useState<z.infer<typeof changelog> | null>(null)
+  const [data, setData] = useState<ChangelogEntries | null>(null)
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
   const [draft, setDraft] = useState<Draft>(emptyDraft)
@@ -39,8 +33,8 @@ export default function Changelog({ onAccessLost }: { onAccessLost: () => void }
 
   useEffect(() => {
     const controller = new AbortController()
-    adminRequest('/api/admin/changelog', controller.signal)
-      .then(value => { if (!controller.signal.aborted) { setData(changelog.parse(value)); setError('') } })
+    admin<ChangelogEntries>(AdminDashboardApi.changelog(controller.signal))
+      .then(value => { if (!controller.signal.aborted) { setData(value); setError('') } })
       .catch(cause => {
         if (controller.signal.aborted) return
         if (cause instanceof AdminAccessError) onAccessLost()
@@ -65,10 +59,10 @@ export default function Changelog({ onAccessLost }: { onAccessLost: () => void }
     }
   }
 
-  const save = () => run(() => editing
-    ? send('/api/admin/changelog/' + editing, 'PATCH', draft)
-    : send('/api/admin/changelog', 'POST', draft))
-  const remove = (id: string) => run(() => send('/api/admin/changelog/' + id, 'DELETE'))
+  const save = () => run(() => admin(editing
+    ? AdminDashboardApi.updateChangelogEntry(editing, draft)
+    : AdminDashboardApi.createChangelogEntry(draft)))
+  const remove = (id: string) => run(() => admin(AdminDashboardApi.removeChangelogEntry(id)))
   const edit = (item: Entry) => {
     setEditing(item.id)
     setDraft({ app: item.app, category: item.category, title: item.title, body: item.body })
@@ -157,7 +151,6 @@ function EntryTable({ entries, onEdit, onRemove, disabled }: {
   )
 }
 
-const builds = z.object({ web: z.string().nullable(), android: z.string().nullable() })
 const buildApps: Draft['app'][] = ['web', 'android']
 const buildLabel: Partial<Record<Draft['app'], { label: string, help: string }>> = {
   web: { label: 'Web build', help: 'The build id from /version.json. Builds from this one on show the release.' },
@@ -179,7 +172,7 @@ function ReleaseDialog({ unreleased, onClose, onReleased, onAccessLost }: {
 }) {
   const pending = apps.filter(app => unreleased.some(item => item.app === app))
   const [app, setApp] = useState<Draft['app']>(pending[0] ?? 'web')
-  const [live, setLive] = useState<z.infer<typeof builds> | null>(null)
+  const [live, setLive] = useState<Builds | null>(null)
   const [buildInput, setBuildInput] = useState<string | null>(null)
   const [tagInput, setTagInput] = useState<string | null>(null)
   const [skipped, setSkipped] = useState<Set<string>>(new Set())
@@ -194,8 +187,8 @@ function ReleaseDialog({ unreleased, onClose, onReleased, onAccessLost }: {
 
   useEffect(() => {
     const controller = new AbortController()
-    adminRequest('/api/admin/changelog/builds', controller.signal)
-      .then(value => { if (!controller.signal.aborted) setLive(builds.parse(value)) })
+    admin<Builds>(AdminDashboardApi.liveBuilds(controller.signal))
+      .then(value => { if (!controller.signal.aborted) setLive(value) })
       .catch(() => { if (!controller.signal.aborted) setLive({ web: null, android: null }) })
     return () => controller.abort()
   }, [])
@@ -217,12 +210,12 @@ function ReleaseDialog({ unreleased, onClose, onReleased, onAccessLost }: {
     setBusy(true)
     setError('')
     try {
-      await send('/api/admin/changelog/releases', 'POST', {
+      await admin(AdminDashboardApi.release({
         app,
         tag: tag.trim(),
         build: needsBuild ? build.trim() : undefined,
         entryIds: shipping.map(item => item.id),
-      })
+      }))
       onReleased()
     } catch (cause) {
       if (cause instanceof AdminAccessError) onAccessLost()

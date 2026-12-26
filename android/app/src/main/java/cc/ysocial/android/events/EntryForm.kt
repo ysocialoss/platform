@@ -1,5 +1,6 @@
 package cc.ysocial.android.events
 
+import cc.ysocial.shared.contract.EventImage
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -69,7 +70,7 @@ private sealed interface FieldProblem {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun EntryFormSheet(
-    api: EventsApi,
+    api: EventsClient,
     detail: EventDetail,
     submission: OwnSubmission?,
     onDismiss: () -> Unit,
@@ -246,7 +247,7 @@ internal fun EntryFormSheet(
 
 @Composable
 private fun FieldInput(
-    api: EventsApi,
+    api: EventsClient,
     slug: String,
     field: EventField,
     value: EntryValue?,

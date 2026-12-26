@@ -7,12 +7,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
+import cc.ysocial.shared.api.ChangelogApi
+import cc.ysocial.shared.api.ChangelogBuild
 import cc.ysocial.shared.contract.ChangelogPage
 import cc.ysocial.shared.contract.ChangelogRelease
-import cc.ysocial.shared.network.decode
 import io.ktor.client.HttpClient
-import io.ktor.client.request.get
-import io.ktor.client.request.parameter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -21,9 +20,8 @@ import kotlinx.coroutines.launch
 data class WhatsNew(val releases: List<ChangelogRelease>, val versionName: String)
 
 class ChangelogController(
-    private val client: HttpClient,
+    private val api: ChangelogApi,
     private val prefs: SharedPreferences,
-    private val versionCode: Int,
     private val versionName: String,
     /** The app was installed as an update over an older build, not freshly. */
     private val installedAsUpdate: Boolean,
@@ -43,7 +41,7 @@ class ChangelogController(
         checking = true
         scope.launch {
             try {
-                val page = page(null)
+                val page = api.page()
                 checkedAt = SystemClock.elapsedRealtime()
                 val latest = page.newestMillis ?: return@launch
                 val seen = prefs.getLong(KEY_SEEN, NONE).takeIf { it != NONE }
@@ -71,16 +69,10 @@ class ChangelogController(
 
     /** Every build up to this one, newest first, for the full changelog. */
     suspend fun history(): ChangelogPage {
-        var page = page(null)
-        while (page.nextCursor != null && page.releases.size < HISTORY_LIMIT) page = page.plus(page(page.nextCursor))
+        var page = api.page()
+        while (page.nextCursor != null && page.releases.size < HISTORY_LIMIT) page = page.plus(api.page(page.nextCursor))
         return page
     }
-
-    private suspend fun page(before: String?): ChangelogPage = client.get("api/changelog") {
-        parameter("app", "android")
-        parameter("build", versionCode)
-        before?.let { parameter("before", it) }
-    }.decode()
 
     companion object {
         private const val KEY_SEEN = "acknowledged_release_at"
@@ -91,9 +83,8 @@ class ChangelogController(
         fun create(context: Context, client: HttpClient, versionCode: Int, versionName: String, scope: CoroutineScope): ChangelogController {
             val info = context.packageManager.getPackageInfo(context.packageName, 0)
             return ChangelogController(
-                client = client,
+                api = ChangelogApi(client, ChangelogBuild("android", versionCode.toString())),
                 prefs = context.getSharedPreferences("changelog", Context.MODE_PRIVATE),
-                versionCode = versionCode,
                 versionName = versionName,
                 installedAsUpdate = info.lastUpdateTime > info.firstInstallTime,
                 scope = scope,

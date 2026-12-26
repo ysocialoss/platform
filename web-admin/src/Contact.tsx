@@ -1,14 +1,18 @@
 import { useEffect, useState } from 'react'
 import { Button, Card, Classes, H1, HTMLTable, NonIdealState, Tag } from '@blueprintjs/core'
-import { z } from 'zod'
-import { AdminAccessError, AdminRoleRequiredError, adminRequest } from './adminApi'
+import { AdminModerationApi } from '@ysocialoss/shared'
+import { AdminAccessError, AdminRoleRequiredError, admin } from './adminApi'
 import { LoadingRows, LoadingStatus } from './LoadingState'
 
-const message = z.object({
-  id: z.uuid(), name: z.string().nullable(), email: z.string().nullable(), message: z.string(),
-  handledAt: z.string().nullable(), handledByHandle: z.string().nullable(), createdAt: z.string(),
-})
-type ContactMessage = z.infer<typeof message>
+type ContactMessage = {
+  id: string
+  name: string | null
+  email: string | null
+  message: string
+  handledAt: string | null
+  handledByHandle: string | null
+  createdAt: string
+}
 
 export default function Contact({ onAccessLost }: { onAccessLost: () => void }) {
   const [revision, setRevision] = useState(0)
@@ -17,8 +21,8 @@ export default function Contact({ onAccessLost }: { onAccessLost: () => void }) 
   const [actionError, setActionError] = useState('')
   useEffect(() => {
     const controller = new AbortController()
-    adminRequest('/api/admin/contact', controller.signal)
-      .then(value => setState({ revision, messages: z.object({ messages: z.array(message) }).parse(value).messages }))
+    admin<{ messages: ContactMessage[] }>(AdminModerationApi.contactMessages(controller.signal))
+      .then(({ messages }) => setState({ revision, messages }))
       .catch(cause => {
         if (controller.signal.aborted) return
         if (cause instanceof AdminAccessError) onAccessLost()
@@ -29,13 +33,11 @@ export default function Contact({ onAccessLost }: { onAccessLost: () => void }) 
   }, [revision, onAccessLost])
   const current = state?.revision === revision ? state : undefined
 
-  async function change(item: ContactMessage, method: 'PATCH' | 'DELETE') {
+  async function change(item: ContactMessage, action: 'toggle' | 'remove') {
     setBusyId(item.id)
     setActionError('')
     try {
-      await adminRequest('/api/admin/contact/' + item.id, undefined, {
-        method, ...(method === 'PATCH' ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ handled: !item.handledAt }) } : {}),
-      })
+      await admin(action === 'remove' ? AdminModerationApi.removeContactMessage(item.id) : AdminModerationApi.setContactHandled(item.id, !item.handledAt))
       setRevision(value => value + 1)
     } catch (cause) {
       if (cause instanceof AdminAccessError) onAccessLost()
@@ -67,9 +69,9 @@ export default function Contact({ onAccessLost }: { onAccessLost: () => void }) 
             : <Tag minimal intent="warning">Open</Tag>}</td>
           <td>
             <Button variant="minimal" icon={item.handledAt ? 'undo' : 'tick'} loading={busyId === item.id}
-              onClick={() => void change(item, 'PATCH')}>{item.handledAt ? 'Reopen' : 'Mark handled'}</Button>
+              onClick={() => void change(item, 'toggle')}>{item.handledAt ? 'Reopen' : 'Mark handled'}</Button>
             <Button variant="minimal" icon="trash" intent="danger" disabled={busyId === item.id}
-              onClick={() => void change(item, 'DELETE')}>Delete</Button>
+              onClick={() => void change(item, 'remove')}>Delete</Button>
           </td>
         </tr>)}</tbody>
       </HTMLTable></div></Card>)}

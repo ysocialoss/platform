@@ -144,7 +144,19 @@ data class PollOption(val label: String, val votes: Int = 0)
 data class PostQuote(
     @Serializable(with = QuotedPostOrNullSerializer::class)
     val post: QuotedPost? = null,
-)
+) {
+    /**
+     * `available` or `unavailable`, as in the API's JSON. Always follows [post], so a quoted post
+     * that couldn't be read counts as unavailable.
+     */
+    var state: String = "unavailable"
+        private set
+
+    init {
+        // Runs after a `state` from the JSON was read, and overrides it.
+        state = if (post != null) "available" else "unavailable"
+    }
+}
 
 /**
  * A quoted post, one level deep: it carries its attachments, but a poll only as its title and a
@@ -183,7 +195,15 @@ data class QuotedPost(
 
 /** Who a reply answers, so a reply shown outside its thread still has context. */
 @Serializable
-data class ReplyTo(val id: String, val handle: String, val displayName: String)
+data class ReplyTo(
+    val id: String,
+    val handle: String,
+    val displayName: String,
+    @Serializable(with = PaintOrNullSerializer::class)
+    val paint: Paint? = null,
+    @Serializable(with = EveStarOrNullSerializer::class)
+    val eveStar: EveStar? = null,
+)
 
 /**
  * A live voice chat started as a post; the post's text is its title. [audience] is `public`,

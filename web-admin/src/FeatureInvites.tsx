@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Alert, Button, Callout, Card, Classes, FormGroup, H1, NumericInput } from '@blueprintjs/core'
-import { AdminAccessError, AdminRoleRequiredError, adminRequest, inviteDefault, setInviteDefault } from './adminApi'
+import { AdminAccessError, AdminRoleRequiredError, loadInviteDefault, setInviteDefault } from './adminApi'
 import type { InviteDefault } from './adminApi'
 import { LoadingStatus } from './LoadingState'
 
@@ -17,10 +17,9 @@ export default function FeatureInvites({ onAccessLost }: { onAccessLost: () => v
 
   useEffect(() => {
     const controller = new AbortController()
-    adminRequest('/api/admin/features/invites', controller.signal)
-      .then(result => {
+    loadInviteDefault(controller.signal)
+      .then(loaded => {
         if (controller.signal.aborted) return
-        const loaded = inviteDefault.parse(result)
         setData(loaded)
         setValue(loaded.allowance)
       })

@@ -1,5 +1,7 @@
 package cc.ysocial.android.events
 
+import cc.ysocial.shared.contract.VoteSummary
+import cc.ysocial.shared.contract.EventImage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -80,7 +82,7 @@ private fun split(fields: List<EventField>, data: Map<String, EntryValue>, image
 
 @Composable
 internal fun EntryContent(
-    api: EventsApi,
+    api: EventsClient,
     slug: String,
     fields: List<EventField>,
     data: Map<String, EntryValue>,
@@ -132,7 +134,7 @@ internal fun EntryContent(
 
 @Composable
 internal fun EntryCard(
-    api: EventsApi,
+    api: EventsClient,
     slug: String,
     fields: List<EventField>,
     item: GalleryItem,
@@ -225,7 +227,7 @@ internal fun EntrySkeleton() {
 
 @Composable
 internal fun Gallery(
-    api: EventsApi,
+    api: EventsClient,
     detail: EventDetail,
     canVote: Boolean,
     votesRemaining: Int?,
@@ -317,7 +319,7 @@ internal fun Gallery(
 }
 
 @Composable
-internal fun Results(api: EventsApi, detail: EventDetail) {
+internal fun Results(api: EventsClient, detail: EventDetail) {
     var results by remember(detail.slug) { mutableStateOf<List<GalleryItem>?>(null) }
     var error by remember(detail.slug) { mutableStateOf<Throwable?>(null) }
     LaunchedEffect(detail.slug) {
@@ -340,7 +342,7 @@ internal fun Results(api: EventsApi, detail: EventDetail) {
 
 @Composable
 internal fun OwnEntries(
-    api: EventsApi,
+    api: EventsClient,
     detail: EventDetail,
     canEdit: Boolean,
     canWithdraw: Boolean,

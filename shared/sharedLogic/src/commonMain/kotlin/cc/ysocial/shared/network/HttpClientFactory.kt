@@ -85,7 +85,6 @@ object HttpClientFactory {
 
             install(HttpRequestRetry) {
                 maxRetries = retry.maxRetries
-                modifyRequest { request -> request.attributes.getOrNull(RetryState)?.started() }
                 retryIf { request, response ->
                     request.method == HttpMethod.Get && response.status.value in ApiError.TRANSIENT_STATUSES
                 }
@@ -93,7 +92,11 @@ object HttpClientFactory {
                     request.method == HttpMethod.Get &&
                         (cause is HttpRequestTimeoutException || cause.isNetworkFailure())
                 }
-                delayMillis(respectRetryAfterHeader = false) { attempt -> retry.delayFor(attempt) }
+                delayMillis(respectRetryAfterHeader = false) { attempt ->
+                    // Asked for once a retry is decided on: people should know while it waits, not after.
+                    request.attributes.getOrNull(RetryState)?.started()
+                    retry.delayFor(attempt)
+                }
             }
 
             HttpResponseValidator {

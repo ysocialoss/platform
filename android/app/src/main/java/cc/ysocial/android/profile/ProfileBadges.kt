@@ -89,7 +89,7 @@ private fun ProfileBadge.shown(): ShownBadge {
     return ShownBadge(
         label,
         tooltip.takeIf { it != label }.orEmpty(),
-        asset?.let(::badgeAsset) ?: MediaUrl.resolve(BuildConfig.API_URL, "/api/profiles/badge-icons/${icon ?: "badge"}").orEmpty(),
+        asset?.let(::badgeAsset) ?: MediaUrl.badgeIcon(BuildConfig.API_URL, icon ?: "badge"),
         tinted = asset == null,
     )
 }

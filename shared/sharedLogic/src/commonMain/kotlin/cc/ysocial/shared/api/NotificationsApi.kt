@@ -21,9 +21,13 @@ import kotlinx.serialization.Serializable
  */
 class NotificationsApi(private val client: HttpClient) {
 
-    /** `GET /api/notifications`: newest first. Pass a page's `nextCursor` to get the one after it. */
-    suspend fun list(cursor: String? = null): NotificationsPage =
+    /**
+     * `GET /api/notifications`: newest first, only [unread] ones if asked. Pass a page's
+     * `nextCursor` to get the one after it.
+     */
+    suspend fun list(cursor: String? = null, unread: Boolean = false): NotificationsPage =
         client.get("api/notifications") {
+            if (unread) parameter("unread", true)
             // Without these the API turns newer kinds into ones older apps know.
             parameter("extendedKinds", true)
             parameter("voiceChats", true)

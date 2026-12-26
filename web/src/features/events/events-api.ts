@@ -1,173 +1,125 @@
-import { z } from "zod/mini";
-import { ApiError } from "@ysocialoss/shared";
-import { errorMessage, sendRequest, userSchema } from "@/lib/api";
+import { ApiError, EventsApi, MediaUrl } from "@ysocialoss/shared";
+import { errorMessage } from "@/lib/api";
+import type { User } from "@/lib/shared-types";
 
-export const stageKinds = ["info", "submission", "review", "voting", "results"] as const;
-export type StageKind = (typeof stageKinds)[number];
-export const phases = ["upcoming", "live", "judging", "ended"] as const;
-export type Phase = (typeof phases)[number];
+export type StageKind = "info" | "submission" | "review" | "voting" | "results";
+export type Phase = "upcoming" | "live" | "judging" | "ended";
+export type SubmissionStatus = "pending" | "approved" | "rejected" | "withdrawn";
+export type EntryData = Record<string, string | boolean>;
+export type EventImage = { id: string; width: number; height: number; blurhash: string | null };
 
-const imageSchema = z.object({
-  id: z.string(),
-  width: z.number(),
-  height: z.number(),
-  blurhash: z.nullable(z.string()),
-});
-export type EventImage = z.infer<typeof imageSchema>;
+export type EventStage = {
+  id: string;
+  kind: StageKind;
+  title: string;
+  blurb: string;
+  startsAt: string;
+  endsAt: string;
+};
 
-const stageSchema = z.object({
-  id: z.string(),
-  kind: z.enum(stageKinds),
-  title: z.string(),
-  blurb: z.string(),
-  startsAt: z.string(),
-  endsAt: z.string(),
-});
-export type EventStage = z.infer<typeof stageSchema>;
+export type EventField = {
+  key: string;
+  label: string;
+  type: "text" | "longtext" | "url" | "image" | "select" | "checkbox";
+  required: boolean;
+  help: string | null;
+  maxLength: number | null;
+  choices: string[] | null;
+};
 
-const fieldSchema = z.object({
-  key: z.string(),
-  label: z.string(),
-  type: z.enum(["text", "longtext", "url", "image", "select", "checkbox"]),
-  required: z.boolean(),
-  help: z.optional(z.string()),
-  maxLength: z.optional(z.number()),
-  choices: z.optional(z.array(z.string())),
-});
-export type EventField = z.infer<typeof fieldSchema>;
+export type EventSummary = {
+  slug: string;
+  title: string;
+  tagline: string;
+  cover: EventImage | null;
+  coverSquare: EventImage | null;
+  phase: Phase;
+  stage: { kind: StageKind; title: string; endsAt: string | null } | null;
+  startsAt: string | null;
+  endsAt: string | null;
+};
 
-const entryData = z.record(z.string(), z.union([z.string(), z.boolean()]));
-export type EntryData = z.infer<typeof entryData>;
+export type OwnSubmission = {
+  id: string;
+  status: SubmissionStatus;
+  data: EntryData;
+  feedback: string | null;
+  createdAt: string;
+  updatedAt: string;
+  images: EventImage[];
+};
 
-const listSchema = z.object({
-  now: z.string(),
-  events: z.array(z.object({
-    slug: z.string(),
-    title: z.string(),
-    tagline: z.string(),
-    cover: z.nullable(imageSchema),
-    coverSquare: z.nullable(imageSchema),
-    phase: z.enum(phases),
-    stage: z.nullable(z.object({
-      kind: z.enum(stageKinds),
-      title: z.string(),
-      endsAt: z.nullable(z.string()),
-    })),
-    startsAt: z.nullable(z.string()),
-    endsAt: z.nullable(z.string()),
-  })),
-});
-export type EventSummary = z.infer<typeof listSchema>["events"][number];
+export type EventDetail = {
+  now: string;
+  event: {
+    id: string;
+    slug: string;
+    title: string;
+    tagline: string;
+    description: string;
+    rules: string;
+    reward: string;
+    visibility: "published" | "archived";
+    settings: {
+      maxSubmissionsPerUser: number;
+      votesPerUser: number | null;
+      showLiveCounts: boolean;
+      anonymize: boolean;
+      requireReview: boolean;
+      minAccountAgeDays: number;
+    };
+    fields: EventField[];
+    cover: EventImage | null;
+    coverSquare: EventImage | null;
+    resultsPublished: boolean;
+  };
+  stages: EventStage[];
+  currentStageId: string | null;
+  nextStageId: string | null;
+  overridden: boolean;
+  phase: Phase;
+  galleryOpen: boolean;
+  viewer: {
+    signedIn: boolean;
+    submissions: OwnSubmission[];
+    votesUsed: number;
+    votesRemaining: number | null;
+  };
+};
 
-export const submissionStatuses = ["pending", "approved", "rejected", "withdrawn"] as const;
-export type SubmissionStatus = (typeof submissionStatuses)[number];
+export type GalleryItem = {
+  id: string;
+  data: EntryData;
+  images: EventImage[];
+  author: User | null;
+  votes: number | null;
+  voted: boolean;
+  own: boolean;
+};
+type GalleryPage = { page: number; pageSize: number; total: number; submissions: GalleryItem[] };
 
-const ownSubmissionSchema = z.object({
-  id: z.string(),
-  status: z.enum(submissionStatuses),
-  data: entryData,
-  feedback: z.nullable(z.string()),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-  images: z.array(imageSchema),
-});
-export type OwnSubmission = z.infer<typeof ownSubmissionSchema>;
+export type EventResult = GalleryItem & { place: number; note: string | null };
+export type VoteSummary = { votesUsed: number; votesRemaining: number | null };
 
-const detailSchema = z.object({
-  now: z.string(),
-  event: z.object({
-    id: z.string(),
-    slug: z.string(),
-    title: z.string(),
-    tagline: z.string(),
-    description: z.string(),
-    rules: z.string(),
-    reward: z.string(),
-    visibility: z.enum(["published", "archived"]),
-    settings: z.object({
-      maxSubmissionsPerUser: z.number(),
-      votesPerUser: z.nullable(z.number()),
-      showLiveCounts: z.boolean(),
-      anonymize: z.boolean(),
-      requireReview: z.boolean(),
-      minAccountAgeDays: z.number(),
-    }),
-    fields: z.array(fieldSchema),
-    cover: z.nullable(imageSchema),
-    coverSquare: z.nullable(imageSchema),
-    resultsPublished: z.boolean(),
-  }),
-  stages: z.array(stageSchema),
-  currentStageId: z.nullable(z.string()),
-  nextStageId: z.nullable(z.string()),
-  overridden: z.boolean(),
-  phase: z.enum(phases),
-  galleryOpen: z.boolean(),
-  viewer: z.object({
-    signedIn: z.boolean(),
-    submissions: z.array(ownSubmissionSchema),
-    votesUsed: z.number(),
-    votesRemaining: z.nullable(z.number()),
-  }),
-});
-export type EventDetail = z.infer<typeof detailSchema>;
+export const eventAssetUrl = (slug: string, id: string): string => MediaUrl.eventAsset(slug, id);
+export const eventImageUrl = (slug: string, id: string): string => MediaUrl.eventImage(slug, id);
 
-const galleryItemSchema = z.object({
-  id: z.string(),
-  data: entryData,
-  images: z.array(imageSchema),
-  author: z.nullable(userSchema),
-  votes: z.nullable(z.number()),
-  voted: z.boolean(),
-  own: z.boolean(),
-});
-export type GalleryItem = z.infer<typeof galleryItemSchema>;
-
-const galleryPageSchema = z.object({
-  page: z.number(),
-  pageSize: z.number(),
-  total: z.number(),
-  submissions: z.array(galleryItemSchema),
-});
-
-const resultsSchema = z.object({
-  publishedAt: z.string(),
-  results: z.array(z.extend(galleryItemSchema, { place: z.number(), note: z.nullable(z.string()) })),
-});
-export type EventResult = z.infer<typeof resultsSchema>["results"][number];
-
-const voteSummarySchema = z.object({ votesUsed: z.number(), votesRemaining: z.nullable(z.number()) });
-export type VoteSummary = z.infer<typeof voteSummarySchema>;
-
-const base = (slug: string) => `/api/events/${encodeURIComponent(slug)}`;
-
-export const eventAssetUrl = (slug: string, id: string) => `${base(slug)}/assets/${id}`;
-export const eventImageUrl = (slug: string, id: string) => `${base(slug)}/images/${id}`;
-
+/** `EventsApi` with its results typed. */
 export const eventsApi = {
-  list: (signal: AbortSignal) => sendRequest("/api/events", listSchema, "GET", undefined, signal),
-  detail: (slug: string, signal: AbortSignal) => sendRequest(base(slug), detailSchema, "GET", undefined, signal),
-  gallery: (slug: string, page: number, signal: AbortSignal) =>
-    sendRequest(`${base(slug)}/submissions?page=${page}`, galleryPageSchema, "GET", undefined, signal),
-  results: (slug: string, signal: AbortSignal) =>
-    sendRequest(`${base(slug)}/results`, resultsSchema, "GET", undefined, signal),
-  submit: (slug: string, data: EntryData) =>
-    sendRequest(`${base(slug)}/my-submissions`, ownSubmissionSchema, "POST", { data }, AbortSignal.timeout(20_000)),
-  update: (slug: string, id: string, data: EntryData) =>
-    sendRequest(`${base(slug)}/my-submissions/${id}`, ownSubmissionSchema, "PUT", { data }, AbortSignal.timeout(20_000)),
-  withdraw: (slug: string, id: string) =>
-    sendRequest(`${base(slug)}/my-submissions/${id}`, z.undefined(), "DELETE", undefined, AbortSignal.timeout(10_000)),
-  uploadImage: (slug: string, file: File, signal: AbortSignal) =>
-    sendRequest(`${base(slug)}/submission-images`, imageSchema, "POST",
-      file.slice(0, file.size, "application/octet-stream"), signal, {
-        "X-Post-Image-Name": encodeURIComponent(Array.from(file.name).slice(0, 255).join("")),
-      }),
-  discardImage: (slug: string, id: string) =>
-    sendRequest(`${base(slug)}/submission-images/${id}`, z.undefined(), "DELETE", undefined, AbortSignal.timeout(10_000)),
-  vote: (slug: string, submissionId: string) =>
-    sendRequest(`${base(slug)}/votes/${submissionId}`, voteSummarySchema, "PUT", undefined, AbortSignal.timeout(10_000)),
-  unvote: (slug: string, submissionId: string) =>
-    sendRequest(`${base(slug)}/votes/${submissionId}`, voteSummarySchema, "DELETE", undefined, AbortSignal.timeout(10_000)),
+  list: (signal: AbortSignal): Promise<{ now: string; events: EventSummary[] }> => EventsApi.list(signal),
+  detail: (slug: string, signal: AbortSignal): Promise<EventDetail> => EventsApi.detail(slug, signal),
+  gallery: (slug: string, page: number, signal: AbortSignal): Promise<GalleryPage> =>
+    EventsApi.gallery(slug, page, signal),
+  results: (slug: string, signal: AbortSignal): Promise<{ publishedAt: string; results: EventResult[] }> =>
+    EventsApi.results(slug, signal),
+  submit: (slug: string, data: EntryData): Promise<OwnSubmission> => EventsApi.submit(slug, data),
+  update: (slug: string, id: string, data: EntryData): Promise<OwnSubmission> => EventsApi.update(slug, id, data),
+  withdraw: (slug: string, id: string): Promise<void> => EventsApi.withdraw(slug, id),
+  uploadImage: (slug: string, file: File, signal: AbortSignal): Promise<EventImage> =>
+    EventsApi.uploadImage(slug, file, file.name, signal),
+  discardImage: (slug: string, id: string): Promise<void> => EventsApi.discardImage(slug, id),
+  vote: (slug: string, submissionId: string): Promise<VoteSummary> => EventsApi.vote(slug, submissionId),
+  unvote: (slug: string, submissionId: string): Promise<VoteSummary> => EventsApi.unvote(slug, submissionId),
 };
 
 const messages = new Map([

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useHistoryPage } from './useHistoryPage'
 import { Button, ButtonGroup, Callout, Card, Classes, H2, HTMLTable, NonIdealState, Tag } from '@blueprintjs/core'
-import { AdminAccessError, adminRequest, postList, voiceLabel } from './adminApi'
+import { AdminAccessError, loadPosts, voiceLabel } from './adminApi'
+import type { PostList } from './adminApi'
 import { LoadingRows, LoadingStatus } from './LoadingState'
 import PostPreview, { PostVoice } from './PostPreview'
 
@@ -12,14 +13,13 @@ export default function UserPosts({ userId, onOpenPost, onAccessLost }: {
 }) {
   const [page, setPage] = useHistoryPage()
   const [revision, setRevision] = useState(0)
-  const [result, setResult] = useState<ReturnType<typeof postList.parse> | null>(null)
+  const [result, setResult] = useState<PostList | null>(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
-    const params = new URLSearchParams({ authorId: userId, page: String(page) })
-    adminRequest('/api/admin/posts?' + params, controller.signal)
-      .then(value => { if (!controller.signal.aborted) setResult(postList.parse(value)) })
+    loadPosts({ authorId: userId, page }, controller.signal)
+      .then(value => { if (!controller.signal.aborted) setResult(value) })
       .catch(cause => {
         if (controller.signal.aborted) return
         if (cause instanceof AdminAccessError) onAccessLost()

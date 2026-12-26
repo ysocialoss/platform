@@ -78,7 +78,7 @@ internal fun ProfileLinks(profile: Profile, modifier: Modifier = Modifier) {
                 var iconless by remember(domain) { mutableStateOf(false) }
                 if (iconless) Icon(painterResource(LucideR.drawable.lucide_ic_globe), null, Modifier.size(16.dp), tint = text)
                 else AsyncImage(
-                    model = MediaUrl.resolve(BuildConfig.API_URL, "/api/domains/icon/$domain"),
+                    model = MediaUrl.domainIcon(BuildConfig.API_URL, domain),
                     contentDescription = null,
                     onError = { iconless = true },
                     modifier = Modifier.size(16.dp),

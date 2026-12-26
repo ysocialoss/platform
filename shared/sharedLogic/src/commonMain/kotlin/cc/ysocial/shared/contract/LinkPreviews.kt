@@ -28,8 +28,8 @@ data class WebsiteLink(val href: String, val title: String, val iconKey: String?
  */
 @Serializable
 data class WebsitePreview(
-    /** `image` for a link straight to an image, shown as just the image; missing for web pages. */
-    val kind: String? = null,
+    /** `image` for a link straight to an image, shown as just the image; `website` for web pages. */
+    val kind: String = "website",
     val href: String,
     val title: String,
     val description: String? = null,

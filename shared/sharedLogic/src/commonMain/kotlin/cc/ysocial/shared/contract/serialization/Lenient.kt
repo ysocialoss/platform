@@ -61,5 +61,26 @@ abstract class OrNullSerializer<T : Any>(private val element: KSerializer<T>) : 
     override fun serialize(encoder: Encoder, value: T?) = delegate.serialize(encoder, value)
 }
 
+/**
+ * Falls back to [fallback] when a value fails to decode, e.g. an enum constant newer than this client.
+ *
+ * Use through a subclass: `object FooSerializer : OrElseSerializer<Foo>(Foo.serializer(), Foo.Other)`
+ */
+abstract class OrElseSerializer<T : Any>(private val element: KSerializer<T>, private val fallback: T) : KSerializer<T> {
+    override val descriptor: SerialDescriptor = element.descriptor
+
+    override fun deserialize(decoder: Decoder): T {
+        val json = decoder.asJsonDecoder()
+        val item = json.decodeJsonElement()
+        return try {
+            json.json.decodeFromJsonElement(element, item)
+        } catch (_: IllegalArgumentException) {
+            fallback
+        }
+    }
+
+    override fun serialize(encoder: Encoder, value: T) = element.serialize(encoder, value)
+}
+
 private fun Decoder.asJsonDecoder(): JsonDecoder =
     this as? JsonDecoder ?: error("Lenient serializers only support the Json format")
