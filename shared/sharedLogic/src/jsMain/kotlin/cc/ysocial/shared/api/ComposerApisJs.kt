@@ -1,6 +1,7 @@
 package cc.ysocial.shared.api
 
 import cc.ysocial.shared.contract.PostSong
+import cc.ysocial.shared.contract.Topic
 import cc.ysocial.shared.contract.User
 import kotlin.js.JsName
 import kotlin.js.JsStatic

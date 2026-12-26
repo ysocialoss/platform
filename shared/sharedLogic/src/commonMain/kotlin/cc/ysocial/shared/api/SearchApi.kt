@@ -10,6 +10,7 @@ import cc.ysocial.shared.contract.EveStar
 import cc.ysocial.shared.contract.EveStarOrNullSerializer
 import cc.ysocial.shared.contract.Paint
 import cc.ysocial.shared.contract.PaintOrNullSerializer
+import cc.ysocial.shared.contract.Topic
 
 /** Someone found by a search. */
 @Serializable

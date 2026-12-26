@@ -10,10 +10,7 @@ import cc.ysocial.shared.contract.EveStar
 import cc.ysocial.shared.contract.EveStarOrNullSerializer
 import cc.ysocial.shared.contract.Paint
 import cc.ysocial.shared.contract.PaintOrNullSerializer
-
-/** A topic and how many posts use it. [name] is lowercase, without `#`. */
-@Serializable
-data class Topic(val name: String, val count: Int)
+import cc.ysocial.shared.contract.Topic
 
 /** Autocomplete for the composer: `#topics` and `@mentions`. */
 class SuggestionsApi(private val client: HttpClient) {

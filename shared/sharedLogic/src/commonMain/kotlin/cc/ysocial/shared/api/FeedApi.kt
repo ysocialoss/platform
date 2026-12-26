@@ -72,7 +72,8 @@ class FeedApi(private val client: HttpClient) {
         }.decode<FeedPage>()
 
     /**
-     * `GET /api/topics/:name`: [topic] (without `#`).
+     * `GET /api/topics/:name`: how many posts and replies use [topic] (without `#`);
+     * [TopicSummary.posts] is 0 for one nobody has used.
      */
     suspend fun topicSummary(topic: String): TopicSummary =
         client.get("api/topics/${topic.encodeURLPathPart()}").decode<TopicResponse>().topic
