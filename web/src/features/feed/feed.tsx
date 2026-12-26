@@ -51,7 +51,7 @@ export function Feed({
   const sentinel = useRef<HTMLDivElement>(null);
   const composerBox = useRef<HTMLDivElement>(null);
   const anchor = useRef<HTMLDivElement>(null);
-  const { loadMore, loading, error, feedPosts, unread, revealNew, restoreTarget, finishRestore } = feed;
+  const { loadMore, loading, error, feedPosts, revealNew, restoreTarget, finishRestore } = feed;
   useFollowingPositionSaver(anchor, feed.viewerId, surface === "following" && !feed.restoring, feed.seenHead);
   useLayoutEffect(() => {
     if (!restoreTarget) return;
@@ -60,7 +60,7 @@ export function Feed({
     finishRestore();
   }, [restoreTarget, finishRestore]);
   useAtTop(anchor, () => {
-    if (unread) revealNew();
+    if (feed.pendingUnread || feed.unreadPosts.get().size) revealNew();
   });
   const composerHidden = useOutOfView(
     composerBox,
@@ -93,7 +93,7 @@ export function Feed({
       refreshKey={refreshKey}
     >
       <div ref={anchor} />
-      <NewPostsNudge count={unread} more={feed.unreadMore} anchor={anchor} onShow={revealNew} />
+      <NewPostsNudge feed={feed} anchor={anchor} />
       {header}
       {showComposer && !feed.readOnly && (
         <div ref={composerBox} className="min-h-24">

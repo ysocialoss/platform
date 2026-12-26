@@ -135,13 +135,14 @@ internal fun ControlledFeed(
         loadingMore = controller.loadingMore,
         loadMoreError = controller.loadMoreError?.let { feedError(it) },
         onLoadMore = controller::loadMore,
-        unread = controller.unread,
+        unread = { controller.unread },
         unreadMore = controller.unreadMore,
         onReveal = controller::reveal,
         onScrolled = { item, offset ->
             controller.atTop = item == null
             onScrolled(item, offset)
         },
+        onSeen = { controller.onSeen(it.post.id) },
         restore = controller.restore,
         onRestored = controller::restored,
         composer = composer?.let { slot -> { val inline = slot.inline; if (inline != null) inline() else InlineComposer(slot.placeholder, slot.onOpen) } },

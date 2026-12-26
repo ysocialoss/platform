@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useEffectEvent, useState, useSyncExternalStore, type RefObject } from "react";
 import { ArrowUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import { PostComposer } from "./post-composer";
 import { setNewPostTarget } from "./new-post-target";
+import { firstFeedPost } from "./following-position";
 import type { FeedState } from "./use-feed";
 
 const TOP_REVEAL = 8;
@@ -37,6 +38,35 @@ export function useAtTop(anchor: RefObject<Element | null>, onTop: () => void) {
   }, [anchor, onTop]);
 }
 
+function useSeenPosts(
+  anchor: RefObject<Element | null>,
+  onSeen: ((id: string) => void) | null,
+) {
+  const report = useEffectEvent((id: string) => onSeen?.(id));
+  const active = onSeen !== null;
+  useEffect(() => {
+    const scroller = scrollerOf(anchor.current);
+    if (!active || !scroller) return;
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      const { top, bottom } = scroller.getBoundingClientRect();
+      const post = firstFeedPost(scroller, (bounds) => bounds.top >= top);
+      if (post?.dataset.feedPost && post.getBoundingClientRect().top < bottom)
+        report(post.dataset.feedPost);
+    };
+    const schedule = () => {
+      frame ||= requestAnimationFrame(check);
+    };
+    schedule();
+    scroller.addEventListener("scroll", schedule, { passive: true });
+    return () => {
+      scroller.removeEventListener("scroll", schedule);
+      cancelAnimationFrame(frame);
+    };
+  }, [anchor, active]);
+}
+
 export function useOutOfView(
   target: RefObject<Element | null>,
   active: boolean,
@@ -56,16 +86,24 @@ export function useOutOfView(
 }
 
 export function NewPostsNudge({
-  count,
-  more = false,
+  feed,
   anchor,
-  onShow,
 }: {
-  count: number;
-  more?: boolean;
+  feed: FeedState;
   anchor: RefObject<Element | null>;
-  onShow: () => void;
 }) {
+  const { unreadPosts, unreadMore: more, feedPosts } = feed;
+  const ids = useSyncExternalStore(unreadPosts.subscribe, unreadPosts.get);
+  const listed = ids.size
+    ? feedPosts.filter((post) => ids.has(post.id)).length
+    : 0;
+  const count = Math.max(listed, feed.pendingUnread);
+  useSeenPosts(
+    anchor,
+    listed && !feed.restoring
+      ? (id) => unreadPosts.seen(id, feedPosts.map((post) => post.id))
+      : null,
+  );
   return (
     <div
       role="status"
@@ -76,7 +114,7 @@ export function NewPostsNudge({
           type="button"
           size="sm"
           onClick={() => {
-            onShow();
+            feed.revealNew();
             scrollFeedToTop(anchor.current);
           }}
           className="pointer-events-auto h-9 rounded-full px-3.5 text-sm shadow-lg ring-1 ring-foreground/10 animate-in fade-in-0 slide-in-from-top-2 duration-200 motion-reduce:animate-none"
