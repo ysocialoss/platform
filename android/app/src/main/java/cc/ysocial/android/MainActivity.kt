@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import cc.ysocial.android.auth.AcceptTermsScreen
 import cc.ysocial.android.home.HomeLoadingShell
 import cc.ysocial.android.auth.AuthState
@@ -380,14 +381,19 @@ private fun AuthGate(
     val postStack = rememberSaveable(saver = listSaver(save = { it.toList() }, restore = { it.toMutableStateList() })) {
         mutableStateListOf<String>()
     }
-    val openPost: (String) -> Unit = { id -> if (postStack.lastOrNull()?.removePrefix("r:") != id) postStack.add(id) }
-    val openProfile: (String) -> Unit = { handle ->
-        if (!postStack.lastOrNull().equals("u:$handle", ignoreCase = true)) postStack.add("u:$handle")
+    val focus = LocalFocusManager.current
+    val openView: (String) -> Unit = { entry ->
+        focus.clearFocus()
+        postStack.add(entry)
     }
-    val openTopic: (String) -> Unit = { topic -> if (postStack.lastOrNull() != "t:$topic") postStack.add("t:$topic") }
+    val openPost: (String) -> Unit = { id -> if (postStack.lastOrNull()?.removePrefix("r:") != id) openView(id) }
+    val openProfile: (String) -> Unit = { handle ->
+        if (!postStack.lastOrNull().equals("u:$handle", ignoreCase = true)) openView("u:$handle")
+    }
+    val openTopic: (String) -> Unit = { topic -> if (postStack.lastOrNull() != "t:$topic") openView("t:$topic") }
     // Outside a post view, the reply button opens the post's view ready to reply.
     val replyTo: (Post) -> Unit = { post ->
-        if (!interactions.canReply) interactions.promptForAccess(LoginPromptKind.Reply) else postStack.add("r:" + post.id)
+        if (!interactions.canReply) interactions.promptForAccess(LoginPromptKind.Reply) else openView("r:" + post.id)
     }
     // The plus button's composer. What's in it outlives closing it, until it's posted or discarded.
     var newPostOpen by rememberSaveable { mutableStateOf(false) }
@@ -764,6 +770,7 @@ private fun AuthGate(
             }
             // Keyed by position, so each stacked view keeps its own scroll and loaded thread.
             postStack.forEachIndexed { index, entry ->
+                val shown = index >= postStack.lastIndex - 1
                 key(index, entry) {
                     val surface = when {
                         entry.startsWith("t:") -> FeedSurface.Topic
@@ -778,7 +785,7 @@ private fun AuthGate(
                             feed = feed,
                             onBack = { if (postStack.size == index + 1) postStack.removeAt(index) },
                         )
-                    } else if (index == postStack.lastIndex && entry.startsWith("u:")) {
+                    } else if (shown && entry.startsWith("u:")) {
                         UserProfileScreen(
                             handle = entry.removePrefix("u:"),
                             api = profiles,
@@ -787,7 +794,7 @@ private fun AuthGate(
                             cache = profileCache,
                             onMessage = if (dmAllowed) messagePerson else null,
                         )
-                    } else if (index == postStack.lastIndex) {
+                    } else if (shown) {
                         PostScreen(
                             postId = entry.removePrefix("r:"),
                             api = posts,

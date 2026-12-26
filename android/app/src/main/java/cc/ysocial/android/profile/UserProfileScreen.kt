@@ -32,6 +32,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cc.ysocial.android.R
+import cc.ysocial.android.feed.LocalFeedPlace
 import cc.ysocial.android.post.LocalOpenProfile
 import cc.ysocial.android.post.LocalPostInteractions
 import cc.ysocial.android.post.PostAuthor
@@ -176,7 +177,7 @@ fun UserProfileScreen(
     val person = profile?.let { PostAuthor(it.displayName, it.handle, it.avatarUrl, it.id, it.paint, it.eveStar) }
     val canBlock = person != null && relations?.canRelateTo(person) == true
 
-    Surface(modifier = Modifier.predictiveBack(onBack = onBack).fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(modifier = Modifier.predictiveBack(enabled = LocalFeedPlace.current?.active != false, onBack = onBack).fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         CompositionLocalProvider(LocalShownProfile provides (profile?.handle ?: handle)) {
             ProfileScreen(
                 modifier = Modifier.statusBarsPadding().navigationBarsPadding(),

@@ -61,9 +61,10 @@ class PostInteractions(
     var approvalPrompt by mutableStateOf(false)
         private set
 
-    /** Why the last reply failed, shown under the composer. */
-    var replyError by mutableStateOf<ApiError?>(null)
-        private set
+    private val replyErrors = mutableStateMapOf<String, ApiError>()
+
+    /** Why the last reply in [threadId]'s thread failed, shown under its composer. */
+    fun replyError(threadId: String): ApiError? = replyErrors[threadId]
 
     fun state(post: Post): PostState {
         val loaded = post.loadedState
@@ -156,8 +157,8 @@ class PostInteractions(
         if (signedIn()) approvalPrompt = true else signInPrompt = LoginPrompt(kind, name)
     }
 
-    fun clearReplyError() {
-        replyError = null
+    fun clearReplyError(threadId: String) {
+        replyErrors.remove(threadId)
     }
 
     /** Client ids of sends that failed, by what was sent, so retrying it doesn't post it twice. */
@@ -181,14 +182,14 @@ class PostInteractions(
         private set
 
     /**
-     * Sends [outgoing] (from a reply composer) as a reply to [post]. It shows in [outgoingReplies]
+     * Sends [outgoing] (from a reply composer) as a reply to [post] in [threadId]'s thread. It shows in [outgoingReplies]
      * at once, attachments and all, and the reply count goes up; once posted it comes out of
      * [replies]. If it fails, the count goes back, [replyError] says why, and [onFailed] gets it
-     * back (return false when nothing could take it, and it becomes a toast). Sending the same
+     * back (return false when that can't be seen there, and it becomes a toast). Sending the same
      * reply again reuses the client id, so it's only posted once. Returns the pending reply's id,
      * or null when nothing was sent.
      */
-    fun sendReply(post: Post, outgoing: OutgoingPost, onFailed: (OutgoingPost) -> Boolean = { false }): String? {
+    fun sendReply(threadId: String, post: Post, outgoing: OutgoingPost, onFailed: (OutgoingPost) -> Boolean = { false }): String? {
         if (!canReply) {
             promptForAccess(LoginPromptKind.Reply)
             return null
@@ -203,7 +204,7 @@ class PostInteractions(
         if (outgoingReplies.any { it.id == pending.id }) return null
         outgoingReplies = outgoingReplies + pending
         update(post) { it.copy(replies = it.replies + 1) }
-        replyError = null
+        clearReplyError(threadId)
         scope.launch {
             try {
                 val reply = api.publishReply(post.id, outgoing.input.copy(clientId = clientId)).toPost()
@@ -211,7 +212,7 @@ class PostInteractions(
                 _replies.tryEmit(reply)
             } catch (failure: ApiError) {
                 update(post) { it.copy(replies = (it.replies - 1).coerceAtLeast(0)) }
-                replyError = failure
+                replyErrors[threadId] = failure
                 if (!onFailed(outgoing)) onError(failure)
             } finally {
                 outgoingReplies = outgoingReplies.filter { it.id != pending.id }
