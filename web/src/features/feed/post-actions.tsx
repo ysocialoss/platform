@@ -19,6 +19,8 @@ import type { Post } from "@/lib/api";
 import { toast } from "@/components/ui/toast-manager";
 import { openLoginPrompt } from "@/features/auth/login-prompt";
 import type { FeedState } from "./use-feed";
+import { useCelebrations } from "@/lib/celebrations";
+import { throwConfettiFrom } from "@/features/new-year/throw-from";
 import { QuoteDialog } from "./quote-dialog";
 
 const actionClass = (extra?: string | false) =>
@@ -69,6 +71,7 @@ export function PostActions({ post, feed }: { post: Post; feed: FeedState }) {
       },
     });
   }
+  const { newYear } = useCelebrations();
   return (
     <div className="-ml-2 mt-1.5 flex flex-wrap items-center gap-1 text-xs text-muted-foreground sm:gap-3">
       <IconButton
@@ -78,7 +81,11 @@ export function PostActions({ post, feed }: { post: Post; feed: FeedState }) {
         label={post.liked ? "Unlike post" : "Like post"}
         aria-pressed={post.liked}
         disabled={disabled || feed.readOnly}
-        onClick={() => react("like", () => feed.toggleLike(post))}
+        onClick={(event) => {
+          if (newYear?.active && feed.canPost && !post.liked)
+            throwConfettiFrom(event.currentTarget.querySelector("svg") ?? event.currentTarget, "like");
+          react("like", () => feed.toggleLike(post));
+        }}
       >
         <Heart
           key={String(post.liked)}

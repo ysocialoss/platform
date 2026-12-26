@@ -98,7 +98,7 @@ export function SiteLogoLink({
         <TooltipContent side={tooltipSide}>{ANNIVERSARY_MESSAGE}</TooltipContent>
       </Tooltip>
     );
-  if (!active || active.id === "christmas-eve")
+  if (!active || active.id === "christmas-eve" || active.id === "new-year")
     return (
       <Link to="/" aria-label="ysocial home" onClick={onHomeClick} className={className}>
         {children(active)}
