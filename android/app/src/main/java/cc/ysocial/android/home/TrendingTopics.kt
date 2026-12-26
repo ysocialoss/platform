@@ -38,7 +38,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import cc.ysocial.android.R
 import cc.ysocial.android.post.LocalOpenTopic
 import cc.ysocial.shared.api.FeedApi
-import cc.ysocial.shared.api.Topic
+import cc.ysocial.shared.contract.Topic
 import cc.ysocial.shared.network.ApiError
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

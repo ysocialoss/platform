@@ -66,7 +66,7 @@ import cc.ysocial.android.ui.PagedList
 import cc.ysocial.shared.api.SearchApi
 import cc.ysocial.shared.api.SearchOverview
 import cc.ysocial.shared.api.SearchUser
-import cc.ysocial.shared.api.Topic
+import cc.ysocial.shared.contract.Topic
 import cc.ysocial.shared.network.ApiError
 import com.composables.icons.lucide.R as LucideR
 import kotlinx.coroutines.flow.filter

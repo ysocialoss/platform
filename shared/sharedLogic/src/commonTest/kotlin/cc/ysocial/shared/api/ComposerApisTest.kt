@@ -1,5 +1,6 @@
 package cc.ysocial.shared.api
 
+import cc.ysocial.shared.contract.Topic
 import cc.ysocial.shared.network.ApiError
 import cc.ysocial.shared.network.HttpClientFactory
 import cc.ysocial.shared.network.RetryPolicy

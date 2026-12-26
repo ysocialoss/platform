@@ -80,10 +80,10 @@ import cc.ysocial.android.post.Post
 import cc.ysocial.android.post.QuotedPostCard
 import cc.ysocial.android.ui.components.UserAvatar
 import cc.ysocial.shared.api.DraftPoll
-import cc.ysocial.shared.api.Topic
 import cc.ysocial.shared.composer.PostComposer
 import cc.ysocial.shared.contract.PostQuote
 import cc.ysocial.shared.contract.QuotedPost
+import cc.ysocial.shared.contract.Topic
 import cc.ysocial.shared.contract.User
 import coil3.compose.AsyncImage
 import com.composables.icons.lucide.R as LucideR

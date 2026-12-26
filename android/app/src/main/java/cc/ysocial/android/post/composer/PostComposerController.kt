@@ -25,7 +25,6 @@ import cc.ysocial.shared.api.PostDraftInput
 import cc.ysocial.shared.api.PostImagesApi
 import cc.ysocial.shared.api.PostInput
 import cc.ysocial.shared.api.SongSearchItem
-import cc.ysocial.shared.api.Topic
 import cc.ysocial.shared.api.VoiceChatAudience
 import cc.ysocial.shared.api.VoiceDraft
 import cc.ysocial.shared.api.VoicesApi
@@ -42,6 +41,7 @@ import cc.ysocial.shared.contract.PostPoll
 import cc.ysocial.shared.contract.PostSong
 import cc.ysocial.shared.contract.PostVoice
 import cc.ysocial.shared.contract.PostVoiceChat
+import cc.ysocial.shared.contract.Topic
 import cc.ysocial.shared.contract.User
 import cc.ysocial.shared.network.MediaUrl
 import coil3.imageLoader
