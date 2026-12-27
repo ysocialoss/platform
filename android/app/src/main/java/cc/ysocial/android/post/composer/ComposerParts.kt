@@ -1,5 +1,7 @@
 package cc.ysocial.android.post.composer
 
+import androidx.compose.ui.platform.LocalContext
+import cc.ysocial.android.post.pausePostAudio
 import cc.ysocial.android.ui.components.AppTextField
 import cc.ysocial.android.ui.theme.Corners
 import androidx.annotation.DrawableRes
@@ -423,6 +425,7 @@ internal fun ComposerQuotePreview(post: Post, modifier: Modifier = Modifier) {
 @Composable
 internal fun ComposerVoicePreview(draft: VoiceDraft, local: ByteArray?, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var player by remember(local) { mutableStateOf<MediaPlayer?>(null) }
     var playing by remember(local) { mutableStateOf(false) }
     var progress by remember(local) { mutableFloatStateOf(0f) }
@@ -446,6 +449,7 @@ internal fun ComposerVoicePreview(draft: VoiceDraft, local: ByteArray?, modifier
                 enabled = local != null && !failed,
                 onClick = {
                     val current = player
+                    if (!playing) context.pausePostAudio()
                     when {
                         current != null && playing -> {
                             current.pause()

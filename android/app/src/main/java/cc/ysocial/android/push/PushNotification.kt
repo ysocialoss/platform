@@ -1,5 +1,6 @@
 package cc.ysocial.android.push
 
+import cc.ysocial.android.post.pausePostAudio
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -66,6 +67,7 @@ internal data class PushNotification(
     /** Rings for a call in the chat for [ringMs], with buttons to answer and decline. */
     fun showCall(context: Context, conversationId: String, ringMs: Long) {
         if (!allowed(context)) return
+        context.pausePostAudio()
         val manager = NotificationManagerCompat.from(context)
         manager.createNotificationChannel(
             NotificationChannelCompat.Builder(CHANNEL_CALLS, NotificationManagerCompat.IMPORTANCE_HIGH)

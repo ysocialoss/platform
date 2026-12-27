@@ -47,7 +47,7 @@ internal fun PostBody(post: Post, textStyle: TextStyle, modifier: Modifier = Mod
         }
         val gap = Modifier.padding(top = 8.dp)
         val wideGap = Modifier.padding(top = 12.dp)
-        attachments.voice?.let { VoiceAttachment(it, pending = post.pending, modifier = gap) }
+        attachments.voice?.let { VoiceAttachment(it, post.id, post.author.displayName.ifBlank { post.author.handle }, pending = post.pending, modifier = gap) }
         attachments.gif?.let { GifAttachment(it, gap) }
         attachments.song?.let { SongCard(it, gap) }
         if (attachments.images.isNotEmpty()) PostImages(attachments.images, gap)

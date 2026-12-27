@@ -1,5 +1,9 @@
 package cc.ysocial.android
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import cc.ysocial.android.navigation.floatingNavPadding
+import cc.ysocial.android.post.AudioMiniPlayer
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -823,6 +827,19 @@ private fun AuthGate(
                     }
                     }
                 }
+            }
+            LocalPostMedia.current?.audio?.let { audio ->
+                var listener by remember { mutableStateOf(active?.user?.id) }
+                LaunchedEffect(active?.user?.id) {
+                    if (listener != null && listener != active?.user?.id) audio.stop()
+                    listener = active?.user?.id
+                }
+                AudioMiniPlayer(
+                    audio = audio,
+                    openPostId = postStack.lastOrNull()?.removePrefix("r:"),
+                    onOpenPost = openPost,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = floatingNavPadding()),
+                )
             }
             PostMenuHost(postMenu, avatarUrl = account?.avatarUrl)
             RelationsHost(relations)

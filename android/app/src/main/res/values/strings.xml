@@ -429,6 +429,12 @@
     <string name="post_image_close">Close</string>
     <string name="post_audio">Audio</string>
     <string name="post_voice_message">Voice message</string>
+    <string name="voice_message_from">Voice message from %1$s</string>
+    <string name="audio_from">%1$s from %2$s</string>
+    <string name="audio_playback">Audio playback</string>
+    <string name="audio_play">Play</string>
+    <string name="audio_pause">Pause</string>
+    <string name="audio_close_player">Close audio player</string>
     <string name="post_play_named">Play %1$s</string>
     <string name="post_pause_named">Pause %1$s</string>
     <string name="post_voice_unavailable">This audio couldn\'t be played.</string>

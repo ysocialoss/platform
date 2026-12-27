@@ -261,6 +261,7 @@ class YsocialApp : Application(), SingletonImageLoader.Factory {
             onJoin = { postMedia.audio.pause() },
             onCallLeft = calls::left,
         )
+        postMedia.audio.inVoiceChat = { voiceChat.session?.status?.active == true }
         push = PushController(this, accountApis.notifications, scope)
         translations = PostTranslations(
             api = posts,
