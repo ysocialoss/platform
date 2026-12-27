@@ -68,6 +68,7 @@ class DmController(
     /** Off on Do Not Disturb. */
     private val soundAllowed: () -> Boolean,
     private val playSound: () -> Unit,
+    private val onRead: (Set<String>?) -> Unit = {},
 ) {
     /** Messages settings (devices, recovery key, preferences), shown over the tabs. */
     var settingsOpen by mutableStateOf(false)
@@ -181,6 +182,7 @@ class DmController(
             try {
                 unreadCount = api.unread().unread
                 unreadKnown = true
+                if (unreadCount == 0) onRead(null)
             } catch (_: ApiError) {
                 // The next event or check updates it.
             }
@@ -406,6 +408,7 @@ class DmController(
             try {
                 conversations = session.conversations(device)
                 listError = null
+                onRead(conversations.filter { it.unread == 0 }.mapTo(HashSet()) { it.id })
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
