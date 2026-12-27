@@ -40,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -79,8 +80,6 @@ import cc.ysocial.shared.contract.SongLink
 import kotlinx.coroutines.launch
 import coil3.compose.AsyncImage
 import com.composables.icons.lucide.R as LucideR
-import android.os.SystemClock
-import kotlinx.coroutines.awaitCancellation
 import cc.ysocial.android.feed.LocalTrackPost
 import cc.ysocial.shared.api.FeedEventType
 
@@ -89,7 +88,7 @@ import cc.ysocial.shared.api.FeedEventType
  * "position / length".
  */
 @Composable
-internal fun VoiceAttachment(voice: PostVoice, pending: Boolean, modifier: Modifier = Modifier) {
+internal fun VoiceAttachment(voice: PostVoice, postId: String, authorName: String, pending: Boolean, modifier: Modifier = Modifier) {
     val media = LocalPostMedia.current ?: return
     val url = media.resolve(voice.url) ?: return
     val audio = media.audio
@@ -99,16 +98,14 @@ internal fun VoiceAttachment(voice: PostVoice, pending: Boolean, modifier: Modif
     val positionMs = if (current) audio.positionMs else 0L
     val progress = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
     val failed = audio.failed == url
-    val track = LocalTrackPost.current
-    LaunchedEffect(playing) {
-        if (!playing) return@LaunchedEffect
-        val since = SystemClock.elapsedRealtime()
-        try {
-            awaitCancellation()
-        } finally {
-            track(FeedEventType.VoicePlay, SystemClock.elapsedRealtime() - since, null)
-        }
-    }
+    val trackPost = LocalTrackPost.current
+    val audioTrack = AudioTrack(
+        postId = postId,
+        authorName = authorName,
+        fileName = voice.name,
+        audioFile = voice.isAudioFile,
+        onListened = { trackPost(FeedEventType.VoicePlay, it, null) },
+    )
     val label = if (voice.isAudioFile) voice.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.post_audio) else stringResource(R.string.post_voice_message)
     val speech = !voice.isAudioFile
     Column(
@@ -131,13 +128,13 @@ internal fun VoiceAttachment(voice: PostVoice, pending: Boolean, modifier: Modif
                 loading = current && audio.preparing,
                 enabled = !pending,
                 description = stringResource(if (playing) R.string.post_pause_named else R.string.post_play_named, label),
-                onClick = { audio.toggle(url, speech) },
+                onClick = { audio.toggle(url, speech, audioTrack) },
             )
             Spacer(Modifier.width(8.dp))
             VoiceWaveform(
                 levels = voice.waveform,
                 progress = progress,
-                onSeek = { fraction -> if (current) audio.seek(url, fraction) else audio.play(url, speech, fraction) },
+                onSeek = { fraction -> if (current) audio.seek(url, fraction) else audio.play(url, speech, fraction, audioTrack) },
                 modifier = Modifier.weight(1f).height(32.dp),
             )
             Text(
@@ -164,10 +161,11 @@ internal fun VoiceAttachment(voice: PostVoice, pending: Boolean, modifier: Modif
 @Composable
 private fun VoiceWaveform(levels: List<Int>?, progress: Float, onSeek: (Float) -> Unit, modifier: Modifier = Modifier) {
     val track = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+    val seek by rememberUpdatedState(onSeek)
     Canvas(
         modifier
-            .pointerInput(Unit) { detectTapGestures { onSeek(it.x / size.width) } }
-            .pointerInput(Unit) { detectHorizontalDragGestures { change, _ -> onSeek(change.position.x / size.width) } },
+            .pointerInput(Unit) { detectTapGestures { seek(it.x / size.width) } }
+            .pointerInput(Unit) { detectHorizontalDragGestures { change, _ -> seek(change.position.x / size.width) } },
     ) {
         val playedTo = size.width * progress
         if (levels.isNullOrEmpty()) {

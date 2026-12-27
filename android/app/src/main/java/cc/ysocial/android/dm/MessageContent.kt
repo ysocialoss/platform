@@ -1,5 +1,6 @@
 package cc.ysocial.android.dm
 
+import cc.ysocial.android.post.pausePostAudio
 import cc.ysocial.android.post.PollCard
 import cc.ysocial.shared.contract.PollOption
 import cc.ysocial.shared.contract.PostPoll
@@ -161,6 +162,7 @@ private fun FileView(file: MessageFile, own: Boolean, media: MessageMedia) {
 @Composable
 private fun VoiceView(voice: MessageVoice, own: Boolean, thread: ThreadController) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
     var playing by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
@@ -184,6 +186,7 @@ private fun VoiceView(voice: MessageVoice, own: Boolean, thread: ThreadControlle
                 enabled = !loading && voice.id.isNotEmpty(),
                 onClick = {
                     val current = player
+                    if (!playing) context.pausePostAudio()
                     when {
                         current != null && playing -> {
                             current.pause()

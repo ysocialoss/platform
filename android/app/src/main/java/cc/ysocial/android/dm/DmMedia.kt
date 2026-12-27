@@ -1,5 +1,6 @@
 package cc.ysocial.android.dm
 
+import cc.ysocial.android.post.pausePostAudio
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -157,6 +158,7 @@ class VoiceRecorder(private val context: Context, val maxSeconds: Int = MAX_SECO
     val elapsedSeconds: Int get() = if (recorder == null) 0 else ((System.currentTimeMillis() - started) / 1000).toInt()
 
     fun start() {
+        context.pausePostAudio()
         val output = File.createTempFile("voice", ".m4a", context.cacheDir)
         val media = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else @Suppress("DEPRECATION") MediaRecorder()
         try {
