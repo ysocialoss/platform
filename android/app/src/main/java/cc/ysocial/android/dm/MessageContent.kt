@@ -85,17 +85,17 @@ class MessageMedia(
 
 /** The parts of a message besides its text: GIF, poll, voice, file. Link cards go under the text ([MessageEmbedCards]). */
 @Composable
-fun MessageAttachments(message: DmMessage, payload: DmPayload, own: Boolean, media: MessageMedia, selfId: String) {
+fun MessageAttachments(message: DmMessage, payload: DmPayload, own: Boolean, media: MessageMedia, selfId: String, pending: Boolean = false) {
     payload.file?.let { file ->
-        if (file.isImage) PhotoView(file, media) else FileView(file, own, media)
+        if (file.isImage) PhotoView(message.id, file, media) else FileView(file, own, media)
     }
     payload.voice?.let { VoiceView(it, own, media.thread) }
     payload.gif?.let { GifView(it, media.baseUrl) }
-    payload.poll?.let { PollView(it, message, selfId, media.thread) }
+    payload.poll?.let { PollView(it, message, selfId, media.thread, pending) }
 }
 
 @Composable
-private fun PhotoView(file: MessageFile, media: MessageMedia) {
+private fun PhotoView(messageId: String, file: MessageFile, media: MessageMedia) {
     val bytes by produceState(media.thread.cachedFile(file.id), file.id) {
         if (value == null) value = runCatching { media.thread.open(file) }.getOrNull() ?: ByteArray(0)
     }
@@ -112,7 +112,7 @@ private fun PhotoView(file: MessageFile, media: MessageMedia) {
     ) {
         val loaded = bytes
         val blur = rememberBlurhash(file.blurhash)
-        var shown by remember(file.id) { mutableStateOf(false) }
+        var shown by remember(messageId) { mutableStateOf(false) }
         if (blur != null && !shown) {
             Image(blur, null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
         }
@@ -166,7 +166,7 @@ private fun VoiceView(voice: MessageVoice, own: Boolean, thread: ThreadControlle
     var loading by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
-    DisposableEffect(voice.id) { onDispose { player?.release() } }
+    DisposableEffect(Unit) { onDispose { player?.release() } }
     LaunchedEffect(playing) {
         while (playing && isActive) {
             player?.let { if (it.duration > 0) progress = it.currentPosition.toFloat() / it.duration }
@@ -256,7 +256,7 @@ private fun GifView(gif: MessageGif, baseUrl: String) {
 }
 
 @Composable
-private fun PollView(poll: MessagePoll, message: DmMessage, selfId: String, thread: ThreadController) {
+private fun PollView(poll: MessagePoll, message: DmMessage, selfId: String, thread: ThreadController, pending: Boolean) {
     val counts = message.votes.groupingBy { it.option }.eachCount()
     val shown = PostPoll(
         title = poll.title,
@@ -266,7 +266,7 @@ private fun PollView(poll: MessagePoll, message: DmMessage, selfId: String, thre
     PollCard(
         shown,
         Modifier.widthIn(max = 320.dp),
-        onVote = if (message.id.isNotEmpty()) ({ thread.vote(message, it) }) else null,
+        onVote = if (!pending) ({ thread.vote(message, it) }) else null,
     )
 }
 
