@@ -275,6 +275,10 @@
     </plurals>
     <string name="topic_empty">No posts use this topic yet.</string>
     <string name="topic_failed">Couldn\'t load this topic.</string>
+    <plurals name="friends_liked_post">
+        <item quantity="one">%1$s friend liked this post</item>
+        <item quantity="other">%1$s friends liked this post</item>
+    </plurals>
     <string name="replying_to">Replying to @%1$s</string>
     <string name="reply_to_post_instead">Reply to the post instead</string>
     <string name="sign_in_to_reply">Sign in to reply</string>
