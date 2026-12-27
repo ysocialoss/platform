@@ -22,7 +22,11 @@ import kotlinx.coroutines.launch
  * the badge works before the tab is opened. The API doesn't announce new notifications, so
  * [refresh] is called every now and then while the app is in the foreground.
  */
-class NotificationsController(private val api: NotificationsApi, private val scope: CoroutineScope) {
+class NotificationsController(
+    private val api: NotificationsApi,
+    private val scope: CoroutineScope,
+    private val onRead: (Set<String>?) -> Unit = {},
+) {
 
     var items by mutableStateOf<List<SocialNotification>>(emptyList())
         private set
@@ -137,6 +141,7 @@ class NotificationsController(private val api: NotificationsApi, private val sco
         nextCursor = merged.nextCursor
         hideContent = page.hideContent
         show(merged.items)
+        onRead(if (page.unreadCount == 0) null else page.notifications.filter { it.readAt != null }.mapTo(HashSet()) { it.id })
         if (reads == readsBefore && reading.isEmpty()) unreadCount = page.unreadCount else recountSoon()
     }
 
@@ -180,6 +185,7 @@ class NotificationsController(private val api: NotificationsApi, private val sco
             if (userId != viewer) return@launch
             reading -= unread.toSet()
             if (read.isEmpty()) return@launch
+            onRead(read)
             reads++
             // Some may have been marked by "Mark all read" or another device meanwhile.
             val newlyRead = items.count { it.id in read && it.readAt == null }
@@ -208,6 +214,7 @@ class NotificationsController(private val api: NotificationsApi, private val sco
             actionError = failure
             if (failure == null) {
                 reads++
+                onRead(items.mapTo(HashSet()) { it.id })
                 items = items.map { if (it.readAt == null) it.copy(readAt = it.createdAt) else it }
                 unreadCount = 0
                 refresh()

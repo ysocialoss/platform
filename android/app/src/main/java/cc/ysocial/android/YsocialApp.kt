@@ -51,6 +51,8 @@ import cc.ysocial.android.update.AppUpdater
 import kotlinx.coroutines.MainScope
 import cc.ysocial.android.account.AccountApis
 import cc.ysocial.android.push.PushController
+import cc.ysocial.android.push.clearReadActivity
+import cc.ysocial.android.push.clearReadChats
 import cc.ysocial.android.search.RecentSearches
 import cc.ysocial.android.voicechat.VoiceChatController
 import cc.ysocial.shared.api.SearchApi
@@ -280,8 +282,9 @@ class YsocialApp : Application(), SingletonImageLoader.Factory {
             deviceKind = if (resources.configuration.smallestScreenWidthDp >= 600) "tablet" else "phone",
             soundAllowed = { !presence.doNotDisturb },
             playSound = { AppSounds.play(this, R.raw.message) },
+            onRead = ::clearReadChats,
         )
-        notifications = NotificationsController(NotificationsApi(httpClient), scope)
+        notifications = NotificationsController(NotificationsApi(httpClient), scope, onRead = ::clearReadActivity)
         presence = PresenceController(PresenceApi(httpClient), scope)
         celebrations = CelebrationsController(CelebrationsApi(httpClient), scope)
         advent = AdventController(AdventApi(httpClient), celebrations, getSharedPreferences("celebrations", MODE_PRIVATE), scope)
