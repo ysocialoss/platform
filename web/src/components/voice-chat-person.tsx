@@ -94,7 +94,7 @@ export function PersonPanel({ person, chat, host }: { person: VoiceChatPerson; c
   const [confirmKick, setConfirmKick] = useState(false);
   const percent = Math.round(person.volume * 100);
   const targetIsHost = person.id === chat.hostId;
-  const needed = kickVotesNeeded(chat.people.length);
+  const needed = chat.dmId ? null : kickVotesNeeded(chat.people.length);
   const voted = chat.people.some((entry) => entry.local && person.kickVoters.includes(entry.id));
   const votes = person.kickVoters.length;
 
