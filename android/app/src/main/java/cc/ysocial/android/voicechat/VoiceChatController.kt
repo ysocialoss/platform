@@ -152,6 +152,7 @@ class VoiceChatController(
         val room = room ?: return
         val now = session ?: return
         if (now.muted && now.hostMuted) return change { it.copy(error = context.getString(R.string.voice_chat_host_muted)) }
+        micToggleSound(now.muted, now.deafened)?.let { AppSounds.play(context, it, AppSounds.Call) }
         scope.launch {
             // Talking means hearing again, like in any voice app.
             if (now.muted && now.deafened) deafen(false)
@@ -442,6 +443,7 @@ class VoiceChatController(
         val now = session ?: return
         if (now.deafened == next) return
         change { it.copy(deafened = next) }
+        AppSounds.play(context, if (next) R.raw.deafen else R.raw.undeafen, AppSounds.Call)
         heard()
         if (next) {
             micBeforeDeafen = !now.muted
