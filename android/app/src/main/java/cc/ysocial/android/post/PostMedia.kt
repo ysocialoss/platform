@@ -52,6 +52,7 @@ class PostMedia(
     private val linkDetails = LruStateMap<String, LinkDetails>(MAX_CACHED)
     private val linkedPosts = LruStateMap<String, LinkedPost>(MAX_CACHED)
     private val linkedProfiles = LruStateMap<String, LinkedProfile>(MAX_CACHED)
+    private val linkedPostTimes = HashMap<String, Long>()
     private val freshSongs = mutableStateMapOf<Long, PostSong>()
     private val loading = HashSet<String>()
 
@@ -87,8 +88,9 @@ class PostMedia(
     /** A post linked from another post's text; null until loaded, [LinkedPost.Missing] when it can't be shown. */
     fun linkedPost(postId: String): LinkedPost? = linkedPosts[postId]
 
-    suspend fun loadLinkedPost(postId: String) {
-        if (linkedPosts[postId] != null || !loading.add("post:$postId")) return
+    suspend fun loadLinkedPost(postId: String, maxAgeMs: Long = Long.MAX_VALUE) {
+        val fresh = linkedPosts[postId] != null && !isStale(linkedPostTimes[postId], System.currentTimeMillis(), maxAgeMs)
+        if (fresh || !loading.add("post:$postId")) return
         try {
             linkedPosts[postId] = try {
                 LinkedPost.Found(posts.post(postId))
@@ -96,6 +98,7 @@ class PostMedia(
                 if (error.isTransient) return
                 LinkedPost.Missing
             }
+            linkedPostTimes[postId] = System.currentTimeMillis()
         } finally {
             loading.remove("post:$postId")
         }
@@ -197,6 +200,8 @@ private class LruStateMap<K : Any, V : Any>(private val capacity: Int) {
 }
 
 private const val MAX_CACHED = 300
+
+internal fun isStale(loadedAt: Long?, now: Long, maxAgeMs: Long): Boolean = loadedAt == null || now - loadedAt >= maxAgeMs
 
 /** Provided by the app; previews leave it null, and attachments that need it are left out. */
 val LocalPostMedia = staticCompositionLocalOf<PostMedia?> { null }

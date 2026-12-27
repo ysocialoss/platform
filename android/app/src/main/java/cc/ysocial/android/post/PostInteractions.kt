@@ -25,7 +25,7 @@ data class PostState(
     val replies: Int,
 )
 
-private val Post.loadedState get() = PostState(liked, likes, reposted, reposts, replies)
+internal val Post.loadedState get() = PostState(liked, likes, reposted, reposts, replies)
 
 /**
  * Likes, reposts, poll votes and replies, sent to the API. Taps show at once and are corrected to the

@@ -200,7 +200,7 @@ internal fun PollCard(poll: PostPoll, modifier: Modifier = Modifier, onVote: ((I
 
 /** The post a quote embeds: author line, text, and its media small. Tapping it opens that post. */
 @Composable
-internal fun QuotedPostCard(quote: PostQuote, modifier: Modifier = Modifier) {
+internal fun QuotedPostCard(quote: PostQuote, modifier: Modifier = Modifier, footer: (@Composable () -> Unit)? = null) {
     val quoted = quote.post
     if (quoted == null) {
         val outline = MaterialTheme.colorScheme.outlineVariant
@@ -267,6 +267,7 @@ internal fun QuotedPostCard(quote: PostQuote, modifier: Modifier = Modifier) {
         if (quoted.images.isNotEmpty()) PostImages(quoted.images, Modifier.padding(top = 8.dp), compact = true)
         quoted.pollTitle?.let { QuoteNote(LucideR.drawable.lucide_ic_chart_no_axes_column, stringResource(R.string.post_poll_title, it)) }
         if (quoted.isQuote) QuoteNote(LucideR.drawable.lucide_ic_quote, stringResource(R.string.post_quote_has_quote))
+        footer?.invoke()
     }
 }
 
@@ -437,9 +438,14 @@ internal fun WebsiteCard(postId: String, preview: WebsitePreview, modifier: Modi
 
 /** A card for a link to a post: its author, time, text and media, or "View post" when it can't be shown. */
 @Composable
-internal fun PostEmbedCard(href: String, post: ApiPost?, modifier: Modifier = Modifier) {
+internal fun PostEmbedCard(href: String, post: ApiPost?, modifier: Modifier = Modifier, showCounts: Boolean = false) {
     if (post != null) {
-        QuotedPostCard(PostQuote(post.asQuoted()), modifier.padding(top = 8.dp))
+        val footer: (@Composable () -> Unit)? = if (showCounts) {
+            { PostCounts(post.toPost(), Modifier.padding(top = 10.dp)) }
+        } else {
+            null
+        }
+        QuotedPostCard(PostQuote(post.asQuoted()), modifier.padding(top = 8.dp), footer)
         return
     }
     val uriHandler = LocalUriHandler.current

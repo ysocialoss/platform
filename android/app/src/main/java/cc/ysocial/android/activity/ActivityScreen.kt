@@ -130,7 +130,7 @@ fun ActivityScreen(
             onRefresh = { controller.refresh(pulled = true) },
             modifier = Modifier.fillMaxSize(),
         ) {
-            NotificationList(controller, list)
+            NotificationList(controller, list, active)
         }
     }
 }
@@ -155,6 +155,8 @@ private fun MarkVisibleAsRead(controller: NotificationsController, list: LazyLis
     }
 }
 
+private const val PREVIEW_TTL_MS = 60_000L
+
 private enum class Section(@StringRes val title: Int) {
     Priority(R.string.activity_priority),
     Today(R.string.activity_today),
@@ -162,7 +164,7 @@ private enum class Section(@StringRes val title: Int) {
 }
 
 @Composable
-private fun NotificationList(controller: NotificationsController, list: LazyListState) {
+private fun NotificationList(controller: NotificationsController, list: LazyListState, active: Boolean) {
     val today = startOfToday()
     val priority = controller.priority
     val sections = remember(controller.items, priority, today) {
@@ -203,7 +205,7 @@ private fun NotificationList(controller: NotificationsController, list: LazyList
                 )
             }
             items(items, key = { it.id }, contentType = { "notification" }) { item ->
-                NotificationRow(item, hideContent = controller.hideContent, onOpen = { controller.markSeen(listOf(item.id)) })
+                NotificationRow(item, hideContent = controller.hideContent, active = active, onOpen = { controller.markSeen(listOf(item.id)) })
                 ProfileDivider()
             }
         }
@@ -219,7 +221,7 @@ private fun NotificationList(controller: NotificationsController, list: LazyList
 }
 
 @Composable
-private fun NotificationRow(item: SocialNotification, hideContent: Boolean, onOpen: () -> Unit) {
+private fun NotificationRow(item: SocialNotification, hideContent: Boolean, active: Boolean, onOpen: () -> Unit) {
     val openPost = LocalOpenPost.current
     val openProfile = LocalOpenProfile.current
     val postId = item.postId
@@ -259,7 +261,7 @@ private fun NotificationRow(item: SocialNotification, hideContent: Boolean, onOp
                 },
                 style = MaterialTheme.typography.bodyMedium,
             )
-            if (postId != null && !hideContent) PostPreview(postId)
+            if (postId != null && !hideContent) PostPreview(postId, active)
             Text(
                 timeAgo(item.createdAtMillis),
                 style = MaterialTheme.typography.bodySmall,
@@ -272,12 +274,12 @@ private fun NotificationRow(item: SocialNotification, hideContent: Boolean, onOp
 
 /** The post it's about, as the same card a link to it gets. */
 @Composable
-private fun PostPreview(postId: String) {
+private fun PostPreview(postId: String, active: Boolean) {
     val media = LocalPostMedia.current ?: return
-    LaunchedEffect(postId) { media.loadLinkedPost(postId) }
+    LaunchedEffect(postId, active) { if (active) media.loadLinkedPost(postId, PREVIEW_TTL_MS) }
     when (val linked = media.linkedPost(postId)) {
         null -> EmbedSkeleton(website = false)
-        else -> PostEmbedCard(ShareLinks.post(BuildConfig.API_URL, postId), (linked as? LinkedPost.Found)?.post)
+        else -> PostEmbedCard(ShareLinks.post(BuildConfig.API_URL, postId), (linked as? LinkedPost.Found)?.post, showCounts = true)
     }
 }
 
