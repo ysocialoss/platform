@@ -96,6 +96,11 @@
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
 
+        <service
+            android:name=".post.PostAudioService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
         <receiver android:name=".push.CallDecline" android:exported="false" />
 
         <receiver android:name=".update.UpdateInstallReceiver" android:exported="false" />

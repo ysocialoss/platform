@@ -19,6 +19,7 @@ import cc.ysocial.android.auth.SessionController
 import cc.ysocial.android.home.HomeFeedController
 import cc.ysocial.android.auth.AuthState
 import cc.ysocial.android.post.PostAudioPlayer
+import cc.ysocial.android.post.PostAudioService
 import cc.ysocial.android.post.PostAuthor
 import cc.ysocial.android.post.PostInteractions
 import cc.ysocial.android.post.PostMedia
@@ -262,6 +263,7 @@ class YsocialApp : Application(), SingletonImageLoader.Factory {
             onCallLeft = calls::left,
         )
         postMedia.audio.inVoiceChat = { voiceChat.session?.status?.active == true }
+        postMedia.audio.onTrackStarted = { PostAudioService.start(this) }
         push = PushController(this, accountApis.notifications, scope)
         translations = PostTranslations(
             api = posts,
@@ -311,8 +313,7 @@ class YsocialApp : Application(), SingletonImageLoader.Factory {
                 realtime.stop()
                 celebrations.stop()
                 feedTracker.flush()
-                // Nothing shows what's playing once the app is gone, so it doesn't keep playing.
-                postMedia.audio.pause()
+                postMedia.audio.pauseUntracked()
             }
         })
     }
