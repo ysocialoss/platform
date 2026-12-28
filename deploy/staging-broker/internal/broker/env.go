@@ -182,7 +182,7 @@ func password() string {
 	return string(out)
 }
 
-var Personas = []string{"newbie", "waiting", "creator", "popular", "blocker", "blocked", "moderator", "admin", "suspended"}
+var Personas = []string{"newbie", "held", "creator", "popular", "blocker", "blocked", "moderator", "admin", "suspended"}
 
 func PasswordKey(persona string) string {
 	return "SEED_PASSWORD_" + strings.ToUpper(persona)
