@@ -48,7 +48,7 @@ export function TermsPage() {
           <h2>3. Registrierung</h2>
           <p><strong>3.1 Mindestalter.</strong> Du musst mindestens 16 Jahre alt sein. Mit der Registrierung bestätigst du das.</p>
           <p><strong>3.2 Pseudonyme.</strong> Du musst keinen echten Namen angeben. Handle und Anzeigename dürfen frei gewählt werden, solange sie nicht gegen Abschnitt 5 verstoßen.</p>
-          <p><strong>3.3 Freischaltung.</strong> Neue Konten werden manuell von einer Warteliste freigeschaltet. Die Warteliste dient dazu, Missbrauch zu verhindern und das Wachstum von ysocial in der Beta-Phase gesund zu halten. Ein Anspruch auf Freischaltung besteht nicht. Mitglieder können mit einem persönlichen Einladungslink andere einladen; ein Konto, das sich über einen solchen Link registriert, wird sofort freigeschaltet. Jedes Konto kann insgesamt nur eine begrenzte Zahl an Einladungen erstellen. Einladungen laufen nach 30 Tagen ab und können widerrufen werden.</p>
+          <p><strong>3.3 Neue Konten.</strong> Du kannst ysocial direkt nach der Registrierung nutzen. Zum Schutz vor Spam und Missbrauch gelten für neue Konten in den ersten 72 Stunden strengere Grenzen, etwa für die Zahl der Beiträge, Follows und Nachrichten. Neue Registrierungen können wir vorübergehend aussetzen. Mitglieder können mit einem persönlichen Einladungslink beliebig viele andere einladen; Vorteile sind damit nicht verbunden.</p>
           <p><strong>3.4 Sicherheit.</strong> Halte deinen Login geschützt. Pro Person ist ein Konto erlaubt, Zweitkonten für klar erkennbare Zwecke (zum Beispiel ein Projekt) sind in Ordnung.</p>
 
           <h2>4. Deine Inhalte</h2>
@@ -73,11 +73,11 @@ export function TermsPage() {
 
           <h2>6. Moderation</h2>
           <p><strong>6.1</strong> Wir prüfen gemeldete Inhalte und dürfen bei Verstößen gegen Gesetze oder diese Regeln Inhalte entfernen oder verbergen, Profilangaben zurücksetzen und Konten vorübergehend oder dauerhaft sperren. Wir handeln dabei sorgfältig, objektiv und verhältnismäßig und berücksichtigen die Grundrechte aller Beteiligten, insbesondere die Meinungsfreiheit.</p>
-          <p><strong>6.2 Umgehung von Sperren</strong> und sonstiger Missbrauch des Dienstes, etwa Angriffe auf die Technik, sind verboten.</p>
+          <p><strong>6.2 Umgehung von Sperren</strong> und sonstiger Missbrauch des Dienstes, etwa Angriffe auf die Technik, sind verboten. Wer gesperrt ist, kann mit demselben Login kein neues Konto anlegen, auch nicht nach dem Löschen des alten.</p>
           {hashMatching ? (
-            <p><strong>6.3 Automatisierte Prüfungen.</strong> Hochgeladene Bilder werden automatisch auf Nacktheit und mit Prüfsummen auf bekannte Darstellungen sexuellen Kindesmissbrauchs geprüft. Bei einem Treffer wird der Upload blockiert. Entscheidungen über Konten trifft immer ein Mensch, außer bei Treffern auf bekannte Missbrauchsdarstellungen, bei denen das Konto sofort vorläufig gesperrt wird.</p>
+            <p><strong>6.3 Automatisierte Prüfungen.</strong> Hochgeladene Bilder werden automatisch auf Nacktheit und mit Prüfsummen auf bekannte Darstellungen sexuellen Kindesmissbrauchs geprüft. Bei einem Treffer wird der Upload blockiert. Über Sperren entscheidet immer ein Mensch, außer bei Treffern auf bekannte Missbrauchsdarstellungen, bei denen das Konto sofort vorläufig gesperrt wird. Bei ungewöhnlicher Aktivität, etwa sehr vielen Beiträgen oder Nachrichten in kurzer Zeit, kann ein Konto automatisch angehalten werden. Es kann dann weiter lesen, aber nichts veröffentlichen oder senden, bis ein Mensch den Fall geprüft hat. Du kannst dagegen in der App Beschwerde einlegen.</p>
           ) : (
-            <p><strong>6.3 Automatisierte Prüfungen.</strong> Hochgeladene Bilder werden automatisch auf Nacktheit geprüft. Entscheidungen über Konten trifft immer ein Mensch.</p>
+            <p><strong>6.3 Automatisierte Prüfungen.</strong> Hochgeladene Bilder werden automatisch auf Nacktheit geprüft. Über Sperren entscheidet immer ein Mensch. Bei ungewöhnlicher Aktivität, etwa sehr vielen Beiträgen oder Nachrichten in kurzer Zeit, kann ein Konto automatisch angehalten werden. Es kann dann weiter lesen, aber nichts veröffentlichen oder senden, bis ein Mensch den Fall geprüft hat. Du kannst dagegen in der App Beschwerde einlegen.</p>
           )}
           <p><strong>6.4 Begründung.</strong> Wenn wir gegen deine Inhalte oder dein Konto vorgehen, informieren wir dich in der App über die Maßnahme, die Tatsachen, die Rechtsgrundlage oder Regel, ob automatisierte Mittel beteiligt waren und wie du dich wehren kannst (Art. 17 DSA).</p>
           <p><strong>6.5 Meldungen.</strong> Rechtswidrige Inhalte kann jede Person über das <a href="/report">Meldeformular</a> oder die Meldefunktion in der App melden. Wir bestätigen den Eingang und informieren über das Ergebnis. <AiClause>Verstöße gegen die Regeln in Abschnitt 5, etwa KI-generierte Inhalte (5.12), kann ebenfalls jede Person dort melden.</AiClause></p>
@@ -109,7 +109,7 @@ export function TermsPage() {
           <h2>3. Registration</h2>
           <p><strong>3.1 Minimum age.</strong> You must be at least 16 years old. You confirm this when you sign up.</p>
           <p><strong>3.2 Pseudonyms.</strong> You do not have to use your real name. You may choose your handle and display name freely as long as they do not break section 5.</p>
-          <p><strong>3.3 Approval.</strong> New accounts are approved manually from a waitlist. The waitlist exists to prevent abuse and to support healthy growth of ysocial during its beta phase. There is no entitlement to approval. Members can invite others with a personal invite link; an account that signs up through such a link is approved right away. Invites are limited in number, expire after 30 days and may be revoked.</p>
+          <p><strong>3.3 New accounts.</strong> You can use ysocial right after signing up. To protect against spam and abuse, stricter limits apply to new accounts for the first 72 hours, for example on the number of posts, follows and messages. We may pause new signups temporarily. Members can invite any number of people with a personal invite link; there are no rewards for this.</p>
           <p><strong>3.4 Security.</strong> Keep your login safe. One account per person; additional accounts for clearly recognisable purposes (for example a project) are fine.</p>
 
           <h2>4. Your content</h2>
@@ -134,11 +134,11 @@ export function TermsPage() {
 
           <h2>6. Moderation</h2>
           <p><strong>6.1</strong> We review reported content and, where laws or these rules are broken, may remove or hide content, reset profile details and suspend accounts temporarily or permanently. We act diligently, objectively and proportionately and take the fundamental rights of everyone involved into account, in particular freedom of expression.</p>
-          <p><strong>6.2 Ban evasion</strong> and other misuse of the service, such as attacks on its technology, are prohibited.</p>
+          <p><strong>6.2 Ban evasion</strong> and other misuse of the service, such as attacks on its technology, are prohibited. If you are banned, you cannot create a new account with the same login, even after deleting the old one.</p>
           {hashMatching ? (
-            <p><strong>6.3 Automated checks.</strong> Uploaded images are checked automatically for nudity and, using hashes, for known child sexual abuse material. On a match, the upload is blocked. Decisions about accounts are always taken by a person, except for matches with known abuse material, where the account is suspended immediately pending review.</p>
+            <p><strong>6.3 Automated checks.</strong> Uploaded images are checked automatically for nudity and, using hashes, for known child sexual abuse material. On a match, the upload is blocked. Bans are always decided by a person, except for matches with known abuse material, where the account is suspended immediately pending review. Unusual activity, such as a very large number of posts or messages in a short time, can put an account on hold automatically. It can then still read, but not publish or send anything, until a person has reviewed the case. You can appeal this in the app.</p>
           ) : (
-            <p><strong>6.3 Automated checks.</strong> Uploaded images are checked automatically for nudity. Decisions about accounts are always taken by a person.</p>
+            <p><strong>6.3 Automated checks.</strong> Uploaded images are checked automatically for nudity. Bans are always decided by a person. Unusual activity, such as a very large number of posts or messages in a short time, can put an account on hold automatically. It can then still read, but not publish or send anything, until a person has reviewed the case. You can appeal this in the app.</p>
           )}
           <p><strong>6.4 Statement of reasons.</strong> When we act against your content or account, we tell you in the app what we did, the facts, the legal ground or rule, whether automated means were involved and how you can contest it (Art. 17 DSA).</p>
           <p><strong>6.5 Reports.</strong> Anyone can report illegal content through the <a href="/report">report form</a> or the report option in the app. We confirm receipt and inform you of the outcome. <AiClause>Anyone can also report breaches of the rules in section 5 there, such as AI-generated content (5.12).</AiClause></p>
