@@ -136,7 +136,7 @@ function SystemBody({ data }: { data: SystemStatus }) {
           {available(community) ? <>
             <Facts items={[
               ['Users', `${community.users.total.toLocaleString()} (${community.users.signups7d} this week)`],
-              ['Waiting for approval', community.users.pendingApproval], ['Banned', community.users.banned],
+              ['On hold', community.users.onHold], ['Banned', community.users.banned],
               ['Staff', `${community.users.admins} admin · ${community.users.moderators} moderator · ${community.users.ogs} og`],
               ['Posts and replies', `${community.posts.total.toLocaleString()} (${community.posts.topLevel.toLocaleString()} posts, ${community.posts.replies.toLocaleString()} replies)`],
               ['Active sessions', community.activeSessions.toLocaleString()],
@@ -157,7 +157,7 @@ function SystemBody({ data }: { data: SystemStatus }) {
             <Facts items={[
               ['Open reports', <>{moderation.openReports}{moderation.oldestOpenReportAt && <span className={Classes.TEXT_MUTED}> · oldest {formatAge(moderation.oldestOpenReportAt)}</span>}</>],
               ['Reports this week', `${moderation.reports7d} filed · ${moderation.handled7d} handled`],
-              ['Image flags this week', moderation.imageFlags7d], ['Waitlist', moderation.waitlist],
+              ['Image flags this week', moderation.imageFlags7d], ['Accounts on hold', moderation.held],
               ['Staff actions', `${moderation.actions24h} in 24 hours · ${moderation.actions7d} this week`],
             ]} />
             {moderation.openByReason.length > 0 && <div className="admin-tag-row">{moderation.openByReason.map(item =>

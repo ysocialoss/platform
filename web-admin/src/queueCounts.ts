@@ -6,7 +6,7 @@ const queueResponse = z.object({
   role: z.enum(['admin', 'moderator']),
   reports: count,
   appeals: count,
-  waitlist: count,
+  held: count,
   flags: count,
   contact: count,
   safety: count,

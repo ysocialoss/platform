@@ -27,7 +27,7 @@ const queues = z.object({
 })
 const community = z.object({
   users: z.object({
-    total: z.number(), pendingApproval: z.number(), banned: z.number(),
+    total: z.number(), onHold: z.number(), banned: z.number(),
     admins: z.number(), moderators: z.number(), ogs: z.number(), signups7d: z.number(),
   }),
   posts: z.object({ total: z.number(), topLevel: z.number(), replies: z.number(), last7d: z.number() }),
@@ -36,7 +36,7 @@ const community = z.object({
 })
 const moderation = z.object({
   openReports: z.number(), oldestOpenReportAt: z.string().nullable(), reports7d: z.number(), handled7d: z.number(),
-  imageFlags7d: z.number(), actions24h: z.number(), actions7d: z.number(), waitlist: z.number(),
+  imageFlags7d: z.number(), actions24h: z.number(), actions7d: z.number(), held: z.number(),
   openByReason: z.array(z.object({ reason: z.string(), count: z.number() })),
 })
 const feed = z.object({

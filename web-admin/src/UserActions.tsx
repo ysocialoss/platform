@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Alert, Button, Callout, Dialog, DialogBody, DialogFooter, FormGroup, HTMLSelect, InputGroup, Menu, MenuDivider, MenuItem, TextArea } from '@blueprintjs/core'
+import { Alert, Button, Callout, Checkbox, Dialog, DialogBody, DialogFooter, FormGroup, HTMLSelect, InputGroup, Menu, MenuDivider, MenuItem, TextArea } from '@blueprintjs/core'
 import { AdminAccessError, moderateAccount, replaceUserProfileImage, updateUserProfile, updateUserProfiles } from './adminApi'
 import type { AccountAction, BulkProfileAction, ManagedUser, ProfileChange } from './adminApi'
 import { PronounsField } from './PronounsField'
@@ -12,12 +12,11 @@ type ImageAction = 'replaceAvatar' | 'replaceBanner'
 export type UserProfileAction = Action | ImageAction
 type SavedProfile = Pick<ManagedUser, 'id'> & Partial<ManagedUser>
 
-export function UserActions({ user, onAction, onAccountAction, onBadges, onInvites }: {
+export function UserActions({ user, onAction, onAccountAction, onBadges }: {
   user: Pick<ManagedUser, 'handle' | 'bannedAt' | 'canModerateAccount'>
   onAction: (action: UserProfileAction) => void
   onAccountAction: (action: AccountAction) => void
   onBadges?: () => void
-  onInvites?: () => void
 }) {
   return <Menu aria-label={`Actions for ${user.handle}`}>
     <MenuItem text="Clear Bio" icon="eraser" onClick={() => onAction('clearBio')} />
@@ -31,7 +30,6 @@ export function UserActions({ user, onAction, onAccountAction, onBadges, onInvit
     <MenuItem text="Change Bio" icon="edit" onClick={() => onAction('changeBio')} />
     <MenuItem text="Change Pronouns" icon="edit" onClick={() => onAction('changePronouns')} />
     {onBadges && <MenuItem text="Manage Badges" icon="badge" onClick={onBadges} />}
-    {onInvites && <MenuItem text="Manage Invites" icon="envelope" onClick={onInvites} />}
     {user.canModerateAccount && <>
       <MenuDivider />
       {user.bannedAt
@@ -44,8 +42,8 @@ export function UserActions({ user, onAction, onAccountAction, onBadges, onInvit
 
 const accountActions = {
   ban: { label: 'Ban User', description: 'Makes the account read-only and hides its posts. The user sees the reason, time, and moderator. The reason also appears on their public profile.' },
-  unban: { label: 'Unban User', description: 'Restores their posts and account access. They still need approval if their account was on the waitlist.' },
-  remove: { label: 'Remove User', description: 'Permanently deletes the profile, its posts, and all replies below those posts, including replies from other users. The same CNS account can sign up again and will need approval.' },
+  unban: { label: 'Unban User', description: 'Restores their posts and account access.' },
+  remove: { label: 'Remove User', description: 'Permanently deletes the profile, its posts, and all replies below those posts, including replies from other users. The same CNS account can sign up again. Ban the account first to prevent that.' },
 }
 const banReasons = ['Spam', 'Harassment or abuse', 'Impersonation', 'Hateful conduct']
 
@@ -61,13 +59,14 @@ export function AccountActionDialog({ user, action, onClose, onSaved, onAccessLo
   const [preset, setPreset] = useState('')
   const [customReason, setCustomReason] = useState('')
   const [ground, setGround] = useState<Ground>(emptyGround)
+  const [removeContent, setRemoveContent] = useState(false)
   const reason = preset === 'custom' ? customReason.trim() : preset
   const { label, description } = accountActions[action]
   async function submit() {
     setSaving(true)
     setError('')
     try {
-      await moderateAccount(user.id, action === 'ban' ? { action, reason, ground: { ...ground, facts: ground.facts.trim() } } : { action })
+      await moderateAccount(user.id, action === 'ban' ? { action, reason, ground: { ...ground, facts: ground.facts.trim() }, removeContent } : { action })
       onSaved()
     } catch (cause) {
       if (cause instanceof AdminAccessError) onAccessLost()
@@ -90,6 +89,11 @@ export function AccountActionDialog({ user, action, onClose, onSaved, onAccessLo
             onChange={event => setCustomReason(event.currentTarget.value)} />
         </FormGroup>}
         <GroundFields value={ground} onChange={setGround} />
+        <Checkbox checked={removeContent} disabled={saving} label="Also remove everything they sent"
+          onChange={event => setRemoveContent(event.currentTarget.checked)} />
+        {removeContent && <Callout intent="warning">
+          Permanently deletes their posts, replies, reposts, images, voice messages and direct messages. Replies from other people stay. Unbanning the account does not bring anything back.
+        </Callout>}
         {error && <Callout intent="danger" role="alert">{error}</Callout>}
       </DialogBody>
       <DialogFooter actions={<>

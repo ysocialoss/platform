@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { parseQueues, sameQueues } from "../src/queueCounts.ts";
 
-const response = { role: "admin", reports: 3, appeals: 0, waitlist: 12, flags: 1, contact: 4, safety: 2 };
+const response = { role: "admin", reports: 3, appeals: 0, held: 12, flags: 1, contact: 4, safety: 2 };
 
 test("a queue response becomes role and counts", () => {
   assert.deepEqual(parseQueues(response), {
     role: "admin",
-    counts: { reports: 3, appeals: 0, waitlist: 12, flags: 1, contact: 4, safety: 2 },
+    counts: { reports: 3, appeals: 0, held: 12, flags: 1, contact: 4, safety: 2 },
   });
 });
 

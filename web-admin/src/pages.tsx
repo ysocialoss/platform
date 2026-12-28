@@ -2,7 +2,7 @@ import { lazy, type ComponentType } from 'react'
 
 const loaders = {
   users: () => import('./Users'),
-  waitlist: () => import('./Waitlist'),
+  accounts: () => import('./Accounts'),
   reports: () => import('./Reports'),
   appeals: () => import('./Appeals'),
   safety: () => import('./Safety'),
@@ -41,7 +41,7 @@ function page<P extends object>(name: PageName, loader: () => Promise<{ default:
 
 export const Pages = {
   Users: page('users', loaders.users),
-  Waitlist: page('waitlist', loaders.waitlist),
+  Accounts: page('accounts', loaders.accounts),
   Reports: page('reports', loaders.reports),
   Appeals: page('appeals', loaders.appeals),
   Safety: page('safety', loaders.safety),
@@ -59,7 +59,7 @@ export const Pages = {
 
 const sectionPages: Record<string, PageName[]> = {
   users: ['users', 'moderation'],
-  waitlist: ['waitlist'],
+  accounts: ['accounts'],
   reports: ['reports'],
   appeals: ['appeals'],
   safety: ['safety'],
@@ -84,7 +84,7 @@ export function ensureSection(id: string): Promise<void> | undefined {
   return Promise.all(names.map(load)).then(() => undefined)
 }
 
-const firstWave: PageName[] = ['reports', 'users', 'waitlist']
+const firstWave: PageName[] = ['reports', 'users', 'accounts']
 const laterWave: PageName[] = [
   'moderation', 'contentReview', 'appeals', 'flags', 'activity', 'system', 'features', 'safety', 'contact', 'changelog',
   'voiceChats', 'payments',
