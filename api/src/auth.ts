@@ -3,7 +3,7 @@ import { publishAccountChange } from "./live-events.ts";
 import { createHash } from "node:crypto";
 import { Router } from "express";
 import { and, eq, gt, lt, sql } from "drizzle-orm";
-import { termsVersion } from "./legal.ts";
+import { termsVersion } from "./terms.ts";
 import { z } from "zod";
 import { pronounsSchema } from "./pronouns.ts";
 import { displayNameOr } from "./display-name.ts";

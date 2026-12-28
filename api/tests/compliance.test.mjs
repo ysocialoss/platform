@@ -40,7 +40,7 @@ test("legal, data rights, moderation transparency and safety", async (t) => {
     database = await import("../src/db/index.ts");
     const { app } = await import("../src/app.ts");
     const { hash } = await import("../src/auth/secrets.ts");
-    const { termsVersion } = await import("../src/legal.ts");
+    const { termsVersion } = await import("../src/terms.ts");
     const { runRetention } = await import("../src/retention.ts");
     const { setHashMatcher } = await import("../src/safety/hash-match.ts");
     await migrate(database.db, { migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)) });

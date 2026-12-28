@@ -1,5 +1,5 @@
 import type pg from "pg";
-import { termsVersion } from "../legal.ts";
+import { termsVersion } from "../terms.ts";
 import { personas, stagingIssuer } from "./personas.ts";
 
 export const profiles = {

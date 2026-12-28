@@ -8,7 +8,7 @@ import { AuthError } from "./auth/provider.ts";
 import { requireOrigin, requireSessionUser } from "./auth/request.ts";
 import { db } from "./db/index.ts";
 import { moderationActivity, moderationAppeals, moderationDecisions, moderationActions, posts, reports, users } from "./db/schema.ts";
-import { termsClauseIds } from "./legal.ts";
+import { termsClauseIds } from "./terms.ts";
 import { publishAccountChange, publishLiveChange } from "./live-events.ts";
 import { publishUserPostVisibility } from "./user-removal.ts";
 
