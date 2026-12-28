@@ -87,6 +87,7 @@ test("screens and publishes image drafts, then moderates or cascades their remov
       onDelete: () => { if (failDeletes) throw new Error("Simulated R2 deletion failure"); },
     });
     await migrate(db, { migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)) });
+    await pool.query("ALTER TABLE users ALTER COLUMN new_until DROP DEFAULT");
     async function createUser(handle, role = "user") {
       const token = randomUUID();
       const { rows: [user] } = await pool.query(

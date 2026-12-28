@@ -5,7 +5,7 @@ import express, { Router, type Request } from "express";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { AuthError } from "./auth/provider.ts";
-import { requireApprovedUser, requireUser } from "./auth/request.ts";
+import { requireActiveUser, requireUser } from "./auth/request.ts";
 import { db } from "./db/index.ts";
 import { type DmSystemEvent, dmAttachments, dmCallParticipants, dmCalls, dmConversations, dmDevices, dmMembers, dmMessages, dmPollVotes, dmReactions, dmReceipts, mediaDeletions, notifications, users } from "./db/schema.ts";
 import { activeMemberIds, activeMembers, insertSystemMessage, latestSequence, memberOf } from "./dm-members.ts";
@@ -72,7 +72,7 @@ type Account = Awaited<ReturnType<typeof lockAccounts>>[number];
 type Loaded = Awaited<ReturnType<typeof readConversation>>;
 
 function requireAvailableAccounts(accounts: Account[], viewerId?: string) {
-  if (accounts.length !== 2 || accounts.some(({ approvedAt, bannedAt }) => !approvedAt || bannedAt))
+  if (accounts.length !== 2 || accounts.some(({ id, heldAt, bannedAt }) => bannedAt || (heldAt && id === viewerId)))
     throw new AuthError(403, "dm_conversation_unavailable");
   const opted = accounts.find(({ optedOut }) => optedOut);
   if (opted) throw new AuthError(403, opted.id === viewerId ? "dm_opted_out" : "dm_recipient_opted_out");
@@ -85,9 +85,9 @@ function availableRecipients(conversation: Loaded, accounts: Account[], viewerId
     return accounts.map(({ id }) => id);
   }
   const viewer = accounts.find(({ id }) => id === viewerId);
-  if (!viewer?.approvedAt || viewer.bannedAt) throw new AuthError(403, "dm_conversation_unavailable");
+  if (!viewer || viewer.heldAt || viewer.bannedAt) throw new AuthError(403, "dm_conversation_unavailable");
   if (viewer.optedOut) throw new AuthError(403, "dm_opted_out");
-  return accounts.filter(({ approvedAt, bannedAt, optedOut }) => approvedAt && !bannedAt && !optedOut).map(({ id }) => id);
+  return accounts.filter(({ bannedAt, optedOut }) => !bannedAt && !optedOut).map(({ id }) => id);
 }
 
 // Groups track invites per member; direct chats keep them on the conversation.
@@ -128,7 +128,7 @@ async function requireDeviceAccess(req: Request, userId: string, deviceId: strin
 
 // Lock the same account rows in UUID order for roster writes and message sends.
 async function lockAccounts(tx: Transaction, ids: string[]) {
-  return tx.select({ id: users.id, bannedAt: users.bannedAt, approvedAt: users.approvedAt, generation: users.dmGeneration, optedOut: users.dmOptedOut })
+  return tx.select({ id: users.id, bannedAt: users.bannedAt, heldAt: users.heldAt, generation: users.dmGeneration, optedOut: users.dmOptedOut })
     .from(users).where(inArray(users.id, ids)).orderBy(users.id).for("update");
 }
 
@@ -137,7 +137,7 @@ function readDevice(userId: string, id: string, database: Transaction | typeof d
 }
 
 async function readContext(req: Request) {
-  const viewer = await requireApprovedUser(req);
+  const viewer = await requireActiveUser(req);
   const id = parseInput(identifier, req.params.id);
   const deviceId = parseInput(identifier, req.query.device);
   const device = await requireDeviceAccess(req, viewer.id, deviceId);
@@ -166,7 +166,7 @@ router.use((_req, res, next) => {
 });
 
 router.get("/preferences", async (req, res) => {
-  const viewer = await requireApprovedUser(req);
+  const viewer = await requireActiveUser(req);
   const [row] = await db.select({ optedOut: users.dmOptedOut, readReceipts: users.dmReadReceipts }).from(users).where(eq(users.id, viewer.id));
   res.json({ enabled: !row?.optedOut, readReceipts: row?.readReceipts ?? true });
 });
@@ -192,7 +192,7 @@ router.put("/preferences", async (req, res) => {
 });
 
 router.get("/devices", async (req, res) => {
-  const viewer = await requireApprovedUser(req);
+  const viewer = await requireActiveUser(req);
   const devices = await db.select({ ...publicDevice, label: dmDevices.label, kind: dmDevices.kind, recovery: dmDevices.recovery, createdAt: dmDevices.createdAt })
     .from(dmDevices).where(and(ownDevices(viewer.id), currentDevices, or(certified, and(pending, gt(dmDevices.createdAt, expiryCutoff())))))
     .orderBy(asc(dmDevices.createdAt));
@@ -207,7 +207,7 @@ router.post("/devices", async (req, res) => {
 
   await db.transaction(async (tx) => {
     const [account] = await lockAccounts(tx, [viewer.id]);
-    if (!account?.approvedAt || account.bannedAt) throw new AuthError(403, "dm_conversation_unavailable");
+    if (!account || account.heldAt || account.bannedAt) throw new AuthError(403, "dm_conversation_unavailable");
     const roster = and(ownDevices(viewer.id), eq(dmDevices.generation, account.generation));
     await tx.delete(dmDevices).where(and(roster, pending, lt(dmDevices.createdAt, expiryCutoff())));
     const devices = await tx.select().from(dmDevices).where(roster);
@@ -260,7 +260,7 @@ router.post("/devices/reset", async (req, res) => {
 
   await db.transaction(async (tx) => {
     const [account] = await lockAccounts(tx, [viewer.id]);
-    if (!account?.approvedAt || account.bannedAt) throw new AuthError(403, "dm_conversation_unavailable");
+    if (!account || account.heldAt || account.bannedAt) throw new AuthError(403, "dm_conversation_unavailable");
     const roster = and(ownDevices(viewer.id), eq(dmDevices.generation, account.generation));
     const root = await tx.query.dmDevices.findFirst({ where: and(roster, eq(dmDevices.root, true)) });
     if (root?.id === input.id && root.signingKey === input.signingKey && root.encryptionKey === input.encryptionKey) return;
@@ -306,7 +306,7 @@ const backfillQuery = z.strictObject({
 });
 
 router.get("/devices/:targetId/backfill", async (req, res) => {
-  const viewer = await requireApprovedUser(req);
+  const viewer = await requireActiveUser(req);
   const targetId = parseInput(identifier, req.params.targetId);
   const { device: actorId, after } = parseInput(backfillQuery, req.query);
   const actor = await requireDeviceAccess(req, viewer.id, actorId);
@@ -375,7 +375,7 @@ async function readHistoryTarget(viewerId: string, id: string, targetId: string)
 }
 
 router.get("/conversations/:id/devices/:targetId/backfill", async (req, res) => {
-  const viewer = await requireApprovedUser(req);
+  const viewer = await requireActiveUser(req);
   const id = parseInput(identifier, req.params.id);
   const targetId = parseInput(identifier, req.params.targetId);
   const { device: actorId, after } = parseInput(backfillQuery, req.query);
@@ -458,7 +458,7 @@ router.post("/devices/:id/:action", async (req, res) => {
 });
 
 router.get("/conversations", async (req, res) => {
-  const viewer = await requireApprovedUser(req);
+  const viewer = await requireActiveUser(req);
   await requireDeviceAccess(req, viewer.id, parseInput(identifier, req.query.device));
   const unreadByConversation = db.select({
     id: notifications.conversationId,
@@ -509,14 +509,14 @@ router.get("/conversations", async (req, res) => {
 });
 
 router.get("/muted", async (req, res) => {
-  const viewer = await requireApprovedUser(req);
+  const viewer = await requireActiveUser(req);
   const rows = await db.select({ id: dmMembers.conversationId }).from(dmMembers)
     .where(and(eq(dmMembers.userId, viewer.id), isNull(dmMembers.leftAt), isNotNull(dmMembers.mutedAt)));
   res.json({ ids: rows.map(({ id }) => id) });
 });
 
 router.get("/conversations/:id/unread-messages", async (req, res) => {
-  const viewer = await requireApprovedUser(req);
+  const viewer = await requireActiveUser(req);
   const id = parseInput(identifier, req.params.id);
   await readConversation(viewer.id, id);
   await db.transaction(async (tx) => {
@@ -543,7 +543,7 @@ router.put("/conversations/:id/mute", async (req, res) => {
 });
 
 router.get("/unread", async (req, res) => {
-  const viewer = await requireApprovedUser(req);
+  const viewer = await requireActiveUser(req);
   const [row] = await db.select({
     unread: sql<number>`count(*) filter (where ${dmConversations.inviteStatus} <> 'declined'
       and not (${notifications.kind}::text = any(${users.mutedNotificationKinds})))::int`,
@@ -562,11 +562,11 @@ router.get("/unread", async (req, res) => {
 // Looks up invitees by handle and rejects anyone the viewer can't start a chat with.
 async function readInvitees(viewerId: string, handles: string[]) {
   const unique = [...new Set(handles)];
-  const rows = await db.select({ id: users.id, handle: users.handle, approvedAt: users.approvedAt, bannedAt: users.bannedAt })
+  const rows = await db.select({ id: users.id, handle: users.handle, bannedAt: users.bannedAt })
     .from(users).where(inArray(users.handle, unique));
   // Keep the order people were picked in, so "created with Bob and Carol" reads the way it was chosen.
   const found = unique.flatMap((handle) => rows.filter((row) => row.handle === handle));
-  if (found.length !== unique.length || found.some(({ approvedAt, bannedAt }) => !approvedAt || bannedAt))
+  if (found.length !== unique.length || found.some(({ bannedAt }) => bannedAt))
     throw new AuthError(404, "dm_user_not_found");
   if (found.some(({ id }) => id === viewerId)) throw new AuthError(400, "dm_self");
   for (const { id } of found) {
@@ -579,7 +579,7 @@ async function readInvitees(viewerId: string, handles: string[]) {
 function requireInviteesAvailable(accounts: Account[], inviteeIds: string[]) {
   for (const id of inviteeIds) {
     const account = accounts.find((row) => row.id === id);
-    if (!account?.approvedAt || account.bannedAt) throw new AuthError(404, "dm_user_not_found");
+    if (!account || account.bannedAt) throw new AuthError(404, "dm_user_not_found");
     if (account.optedOut) throw new AuthError(403, "dm_recipient_opted_out");
   }
 }
@@ -596,7 +596,7 @@ async function publishRoster(tx: Transaction, conversationId: string, userIds: I
 
 router.post("/conversations", async (req, res) => {
   const viewer = await requireUser(req);
-  await limitUser("dm_conversation", viewer.id);
+  await limitUser("dm_conversation", viewer);
   if (req.body && typeof req.body === "object" && "handles" in req.body) {
     const { handles, name, deviceId } = parseInput(z.strictObject({
       handles: z.array(handleInput).min(1).max(groupLimit - 1),
@@ -608,7 +608,7 @@ router.post("/conversations", async (req, res) => {
     const id = await db.transaction(async (tx) => {
       const accounts = await lockAccounts(tx, [viewer.id, ...inviteeIds]);
       const self = accounts.find((row) => row.id === viewer.id);
-      if (!self?.approvedAt || self.bannedAt) throw new AuthError(403, "dm_conversation_unavailable");
+      if (!self || self.heldAt || self.bannedAt) throw new AuthError(403, "dm_conversation_unavailable");
       if (self.optedOut) throw new AuthError(403, "dm_opted_out");
       requireInviteesAvailable(accounts, inviteeIds);
       requireActive(await readDevice(viewer.id, deviceId, tx));
@@ -632,7 +632,7 @@ router.post("/conversations", async (req, res) => {
   const { handle, deviceId } = parseInput(z.strictObject({ handle: handleInput, deviceId: identifier }), req.body);
   await requireDeviceAccess(req, viewer.id, deviceId, handle);
   const peer = await db.query.users.findFirst({ where: eq(users.handle, handle) });
-  if (!peer || !peer.approvedAt || peer.bannedAt) throw new AuthError(404, "dm_user_not_found");
+  if (!peer || peer.bannedAt) throw new AuthError(404, "dm_user_not_found");
   const blocks = await blockState(db, viewer.id, peer.id);
   if (blocks.blocking || blocks.blockedBy) throw new AuthError(403, "dm_blocked");
   if (peer.id === viewer.id) throw new AuthError(400, "dm_self");
@@ -674,7 +674,7 @@ router.get("/conversations/:id", async (req, res) => {
   const former = await db.select(userSelection).from(dmMembers).innerJoin(users, eq(users.id, dmMembers.userId))
     .where(and(eq(dmMembers.conversationId, conversation.id), isNotNull(dmMembers.leftAt)));
   const [accounts, devices, [sent]] = await Promise.all([
-    db.select({ ...userSelection, optedOut: users.dmOptedOut, approvedAt: users.approvedAt, bannedAt: users.bannedAt })
+    db.select({ ...userSelection, optedOut: users.dmOptedOut, bannedAt: users.bannedAt })
       .from(users).where(inArray(users.id, ids)),
     db.select(publicDevice).from(dmDevices).where(and(inArray(dmDevices.userId, [...ids, ...former.map(({ id }) => id)]), certified)),
     conversation.kind === "direct" && conversation.inviteStatus === "pending"
@@ -686,9 +686,9 @@ router.get("/conversations/:id", async (req, res) => {
   const members = conversation.members.flatMap(({ userId, role, status, joinedSequence }) => {
     const account = accounts.find(({ id }) => id === userId);
     if (!account) return [];
-    const { optedOut, approvedAt, bannedAt, ...user } = account;
+    const { optedOut, bannedAt, ...user } = account;
     // Whether sends must include this member's devices; groups skip members who can't receive.
-    const receives = conversation.kind === "direct" || (!!approvedAt && !bannedAt && !optedOut);
+    const receives = conversation.kind === "direct" || (!bannedAt && !optedOut);
     return [{ ...user, role, status, joinedSequence: String(joinedSequence), receives }];
   });
   res.json({
@@ -729,7 +729,7 @@ async function leaveGroup(tx: Transaction, conversation: Loaded, userId: string,
 
 router.post("/conversations/:id/invite", async (req, res) => {
   const viewer = await requireUser(req);
-  await limitUser("dm_conversation", viewer.id);
+  await limitUser("dm_conversation", viewer);
   const id = parseInput(identifier, req.params.id);
   const { deviceId, response } = parseInput(z.strictObject({
     deviceId: identifier, response: z.enum(["accepted", "declined"]),
@@ -1008,7 +1008,7 @@ async function withReactions<T extends Selected>(messages: T[], viewerId: string
 const messageParams = z.strictObject({ id: identifier, messageId: identifier });
 
 router.get("/notification-previews/:id", async (req, res) => {
-  const viewer = await requireApprovedUser(req);
+  const viewer = await requireActiveUser(req);
   const id = parseInput(identifier, req.params.id);
   const device = await requireDeviceAccess(req, viewer.id, parseInput(identifier, req.query.device));
   const selection = messageSelection(device.id);
@@ -1167,7 +1167,7 @@ async function requireCanPost(tx: Transaction, conversation: Loaded, viewerId: s
 
 router.post("/conversations/:id/messages", async (req, res) => {
   const viewer = await requireUser(req);
-  await limitUser("dm_message", viewer.id);
+  await limitUser("dm_message", viewer);
   const id = parseInput(identifier, req.params.id);
   const input = parseInput(messageInput, req.body);
   await readConversation(viewer.id, id);
@@ -1228,7 +1228,7 @@ router.post("/conversations/:id/messages", async (req, res) => {
 
 router.put("/conversations/:id/messages/:messageId", async (req, res) => {
   const viewer = await requireUser(req);
-  await limitUser("dm_message", viewer.id);
+  await limitUser("dm_message", viewer);
   const { id, messageId } = parseInput(messageParams, req.params);
   const input = parseInput(messageInput, req.body);
   if (input.id !== messageId) throw new AuthError(400, "invalid_dm_request");
@@ -1255,7 +1255,7 @@ router.put("/conversations/:id/messages/:messageId", async (req, res) => {
 
 router.delete("/conversations/:id/messages/:messageId", async (req, res) => {
   const viewer = await requireUser(req);
-  await limitUser("dm_message", viewer.id);
+  await limitUser("dm_message", viewer);
   const { id, messageId } = parseInput(messageParams, req.params);
   const conversation = await readConversation(viewer.id, id);
   const ids = conversation.ids;
@@ -1280,7 +1280,7 @@ async function readInteraction(tx: Transaction, conversation: Loaded, viewerId: 
 
 router.put("/conversations/:id/messages/:messageId/reaction", async (req, res) => {
   const viewer = await requireUser(req);
-  await limitUser("reaction", viewer.id);
+  await limitUser("reaction", viewer);
   const { id, messageId } = parseInput(messageParams, req.params);
   const { emoji } = parseInput(z.strictObject({ emoji: z.string().max(64).nullable() }), req.body);
   if (emoji !== null && !validReaction(emoji)) throw new AuthError(400, "invalid_dm_reaction");
@@ -1300,7 +1300,7 @@ router.put("/conversations/:id/messages/:messageId/reaction", async (req, res) =
 
 router.put("/conversations/:id/messages/:messageId/vote", async (req, res) => {
   const viewer = await requireUser(req);
-  await limitUser("reaction", viewer.id);
+  await limitUser("reaction", viewer);
   const { id, messageId } = parseInput(messageParams, req.params);
   const { option } = parseInput(z.strictObject({ option: z.number().int().min(0).max(9).nullable() }), req.body);
   const conversation = await readConversation(viewer.id, id);
@@ -1326,13 +1326,13 @@ const previewAssetHeaders = {
 };
 
 router.get("/link-preview", async (req, res) => {
-  await requireApprovedUser(req);
+  await requireActiveUser(req);
   const { url } = parseInput(previewQuery, req.query);
   res.json(await previewsForPost(url));
 });
 
 router.get("/link-preview-image", async (req, res) => {
-  await requireApprovedUser(req);
+  await requireActiveUser(req);
   const { url, key } = parseInput(previewQuery.extend({ key: assetKey }), req.query);
   const image = await previewImageForPost(url, key);
   if (!image) {
@@ -1343,7 +1343,7 @@ router.get("/link-preview-image", async (req, res) => {
 });
 
 router.get("/link-preview-icon", async (req, res) => {
-  await requireApprovedUser(req);
+  await requireActiveUser(req);
   const { url, key } = parseInput(previewQuery.extend({ key: assetKey }), req.query);
   const icon = await previewIconForPost(url, key);
   if (!icon) {
@@ -1362,7 +1362,7 @@ const linkable = () => new Date(Date.now() - 50 * 60_000);
 
 router.post("/conversations/:id/attachments", express.raw({ type: "application/octet-stream", limit: attachmentLimit }), async (req, res) => {
   const viewer = await requireUser(req);
-  await limitUser("upload", viewer.id);
+  await limitUser("upload", viewer);
   const id = parseInput(identifier, req.params.id);
   const attachmentId = parseInput(identifier, req.get("x-dm-attachment-id"));
   await requireDeviceAccess(req, viewer.id, parseInput(identifier, req.query.device), attachmentId);
@@ -1403,7 +1403,7 @@ router.post("/conversations/:id/attachments", express.raw({ type: "application/o
 });
 
 router.get("/conversations/:id/attachments/:attachmentId", async (req, res) => {
-  const viewer = await requireApprovedUser(req);
+  const viewer = await requireActiveUser(req);
   const { id, attachmentId } = parseInput(z.strictObject({ id: identifier, attachmentId: identifier }), req.params);
   await readConversation(viewer.id, id);
   const [file] = await db.select({ objectKey: dmAttachments.objectKey }).from(dmAttachments)

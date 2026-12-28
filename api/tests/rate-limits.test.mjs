@@ -68,14 +68,14 @@ test("rate limits count in Postgres, reset per window, fail open and answer 429 
     });
 
     await t.test("per-user limits reject writes with rate_limited", async () => {
-      const { rows: [user] } = await query("INSERT INTO users (handle, display_name, approved_at) VALUES ('rl_poster', 'rl_poster', now()) RETURNING id");
+      const { rows: [user] } = await query("INSERT INTO users (handle, display_name, new_until) VALUES ('rl_poster', 'rl_poster', NULL) RETURNING id");
       const { rows: [identity] } = await query(
         "INSERT INTO auth_identities (issuer, subject, user_id) VALUES ('https://test.invalid', 'rl_poster', $1) RETURNING id", [user.id]);
       const token = randomUUID();
       await query(
         "INSERT INTO auth_sessions (token_hash, identity_id, encrypted_tokens, refresh_after, expires_at) VALUES ($1, $2, 'unused', now() + interval '1 day', now() + interval '2 days')",
         [hash(token), identity.id]);
-      for (let count = 0; count < limits.policies.post_create.limit; count += 1) await limits.limitUser("post_create", user.id);
+      for (let count = 0; count < limits.policies.post_create.limit; count += 1) await limits.limitUser("post_create", { id: user.id, role: "user", newUntil: null });
       const response = await fetch(`${base}/api/posts`, {
         method: "POST",
         headers: { Cookie: `session=${token}`, Origin: "http://localhost:3000", "Content-Type": "application/json" },
@@ -96,7 +96,7 @@ test("rate limits count in Postgres, reset per window, fail open and answer 429 
       await query(
         "INSERT INTO auth_sessions (token_hash, identity_id, encrypted_tokens, refresh_after, expires_at) VALUES ($1, $2, 'unused', now() + interval '1 day', now() + interval '2 days')",
         [hash(token), identity.id]);
-      for (let count = 0; count < limits.policies.song_search.limit; count += 1) await limits.limitUser("song_search", user.id);
+      for (let count = 0; count < limits.policies.song_search.limit; count += 1) await limits.limitUser("song_search", { id: user.id, role: "user", newUntil: null });
       const response = await fetch(`${base}/api/songs/search?q=daft`, { headers: { Cookie: `session=${token}` } });
       assert.equal(response.status, 429);
       assert.equal((await response.json()).error, "song_search_limit");

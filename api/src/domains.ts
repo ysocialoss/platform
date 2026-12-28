@@ -5,7 +5,7 @@ import { Router } from "express";
 import { and, count, eq, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 import { AuthError } from "./auth/provider.ts";
-import { requireApprovedUser, requireUser } from "./auth/request.ts";
+import { requireActiveUser, requireUser } from "./auth/request.ts";
 import { random } from "./auth/secrets.ts";
 import { env } from "./config.ts";
 import { db } from "./db/index.ts";
@@ -93,15 +93,16 @@ router.get("/icon/:domain", async (req, res) => {
 });
 
 router.get("/", async (req, res) => {
-  const { id } = await requireApprovedUser(req);
+  const { id } = await requireActiveUser(req);
   const rows = await db.select(selection).from(userDomains)
     .where(eq(userDomains.userId, id)).orderBy(userDomains.createdAt, userDomains.domain);
   res.json({ domains: rows.map(present), max: maxDomains });
 });
 
 router.post("/", async (req, res) => {
-  const { id } = await requireUser(req);
-  await limitUser("connect", id);
+  const viewer = await requireUser(req);
+  const id = viewer.id;
+  await limitUser("connect", viewer);
   const input = z.strictObject({ domain: z.string().min(1).max(300) }).safeParse(req.body);
   const domain = input.success ? normalizeDomain(input.data.domain) : null;
   if (!domain) throw new AuthError(400, "invalid_domain");
@@ -160,8 +161,9 @@ export async function lookupTxt(name: string) {
 }
 
 router.post("/:id/verify", async (req, res) => {
-  const { id: userId } = await requireUser(req);
-  await limitUser("connect", userId);
+  const viewer = await requireUser(req);
+  const userId = viewer.id;
+  await limitUser("connect", viewer);
   const row = await ownDomain(userId, req.params.id);
   if (row.verifiedAt) {
     res.json({ domain: present(row) });

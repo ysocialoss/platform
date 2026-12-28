@@ -12,6 +12,7 @@ type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 const clearedIdentity = () => ({
   deletedAt: new Date(),
+  pendingInviteCode: null,
   username: "",
   displayName: "",
   picture: null,
@@ -61,7 +62,7 @@ export async function removeUser(tx: Transaction, user: {
   id: string;
   avatarKey: string | null;
   bannerKey: string | null;
-}) {
+}, { keepStanding = true }: { keepStanding?: boolean } = {}) {
   const { rows } = await tx.execute<{ id: string }>(sql`
     with recursive removed(id, parent_id, quoted_post_id) as (
       select id, parent_id, quoted_post_id from posts where author_id = ${user.id}
@@ -91,7 +92,9 @@ export async function removeUser(tx: Transaction, user: {
   await tx.update(reports).set({ reporterHandle: "" }).where(eq(reports.reporterId, user.id));
   await tx.insert(deletedAccounts).values({ userId: user.id }).onConflictDoNothing();
   // A fresh CNS callback can reactivate the identity. Older sessions stay invalid.
-  await tx.update(authIdentities).set({ ...clearedIdentity(), userId: null })
+  const [state] = await tx.select({ bannedAt: users.bannedAt, heldAt: users.heldAt }).from(users).where(eq(users.id, user.id));
+  const standing = !keepStanding ? null : state?.bannedAt ? "banned" as const : state?.heldAt ? "held" as const : null;
+  await tx.update(authIdentities).set({ ...clearedIdentity(), userId: null, standing, standingAt: standing ? new Date() : null })
     .where(eq(authIdentities.userId, user.id));
   const { rows: hosted } = await tx.execute<{ post_id: string }>(sql`
     select post_id from voice_chats where host_id = ${user.id} and ended_at is null

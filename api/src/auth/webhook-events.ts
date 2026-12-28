@@ -106,9 +106,10 @@ async function userDeleted(tx: Transaction, issuer: string, input: z.infer<typeo
     : [];
   if (!target) {
     await removeIdentity(tx, identity.id);
+    await tx.update(authIdentities).set({ standing: null, standingAt: null }).where(eq(authIdentities.id, identity.id));
     return;
   }
-  await removeUser(tx, target);
+  await removeUser(tx, target, { keepStanding: false });
   await publishAccountChange(tx, target.id);
 }
 

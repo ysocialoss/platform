@@ -9,7 +9,7 @@ import {
   pushSubscriptions,
   users,
 } from "./db/schema.ts";
-import { readViewerId, requireApprovedUser, requireUser, sessionToken } from "./auth/request.ts";
+import { readViewerId, requireActiveUser, requireUser, sessionToken } from "./auth/request.ts";
 import { hash } from "./auth/secrets.ts";
 import { AuthError } from "./auth/provider.ts";
 import { env } from "./config.ts";
@@ -29,7 +29,7 @@ const cursorSchema = z.object({ createdAt: z.iso.datetime(), id: z.uuid() });
 const preferenceSchema = z.enum(notificationKind.enumValues);
 
 router.get("/preferences", async (req, res) => {
-  const user = await requireApprovedUser(req);
+  const user = await requireActiveUser(req);
   const [preferences] = await db.select({ mutedKinds: users.mutedNotificationKinds })
     .from(users).where(eq(users.id, user.id));
   res.json(preferences);

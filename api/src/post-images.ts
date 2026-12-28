@@ -124,17 +124,18 @@ export async function processPostImage<T>(
 }
 
 router.post("/", async (req, res, next) => {
-  res.locals.uploaderId = (await requireUser(req)).id;
-  await limitUser("upload", res.locals.uploaderId);
+  const viewer = await requireUser(req);
+  await limitUser("upload", viewer);
+  res.locals.uploaderId = viewer.id;
   next();
 }, postImageUploadBody, async (req, res) => {
   const uploaderId: string = res.locals.uploaderId;
   const saved = await processPostImage(
     { body: req.body, uploaderId, filename: req.get("x-post-image-name"), ip: req.ip },
     (processed) => savePostImage(processed, async (tx, image) => {
-      const [uploader] = await tx.select({ approvedAt: users.approvedAt, bannedAt: users.bannedAt })
+      const [uploader] = await tx.select({ heldAt: users.heldAt, bannedAt: users.bannedAt })
         .from(users).where(eq(users.id, uploaderId)).for("update");
-      if (!uploader?.approvedAt || uploader.bannedAt) throw new AuthError(403, "post_image_upload_forbidden");
+      if (!uploader || uploader.heldAt || uploader.bannedAt) throw new AuthError(403, "post_image_upload_forbidden");
       const now = new Date();
       const [pending] = await tx.select({ value: count() }).from(postImages)
         .where(and(eq(postImages.uploaderId, uploaderId), draft, gt(postImages.expiresAt, now)));

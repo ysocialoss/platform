@@ -1,6 +1,5 @@
 import { cookie, requireExactOrigin, requireOrigin, requireProfileOwner, requireSessionUser, sessionToken } from "./auth/request.ts";
-import { publishAccountChange, publishWaitlistChange } from "./live-events.ts";
-import { serveLiveStream } from "./live.ts";
+import { publishAccountChange } from "./live-events.ts";
 import { createHash } from "node:crypto";
 import { Router } from "express";
 import { and, eq, gt, lt, sql } from "drizzle-orm";
@@ -20,9 +19,12 @@ import { env } from "./config.ts";
 import { AuthError, exchange, providerPost } from "./auth/provider.ts";
 import { decrypt, decryptJson, encrypt, hash, random } from "./auth/secrets.ts";
 import { readSession } from "./auth/session.ts";
-import { inviteCodePattern, redeemInvite } from "./invites.ts";
+import { inviteCodePattern, recordReferral } from "./invites.ts";
 import { translationEnabled } from "./translate.ts";
-import { revokeProviderSessions } from "./user-removal.ts";
+import { removeIdentity, revokeProviderSessions } from "./user-removal.ts";
+import { checkReferralBurst } from "./account-alerts.ts";
+import { holdAccount } from "./account-holds.ts";
+import { readSetting, signupsOpenSetting } from "./app-settings.ts";
 import { stagingScope } from "./staging/personas.ts";
 
 const router = Router();
@@ -243,7 +245,12 @@ router.get("/me", async (req, res) => {
   res.json({
     authenticated: true,
     needsOnboarding: !session.user,
-    pendingApproval: session.user?.approvedAt === null,
+    signup: session.user ? undefined
+      : session.identity.standing === "banned" ? "blocked"
+      : await readSetting(db, signupsOpenSetting) ? "open" : "paused",
+    onHold: Boolean(session.user?.heldAt),
+    // Android up to 0.2.1 knows a hold by this name.
+    pendingApproval: Boolean(session.user?.heldAt),
     ban: session.user?.bannedAt ? {
       at: session.user.bannedAt,
       reason: session.user.banReason,
@@ -304,10 +311,6 @@ for (const [path, preference] of [
     res.sendStatus(204);
   });
 }
-router.get("/approval/live", async (req, res) => {
-  const user = await requireSessionUser(req);
-  serveLiveStream(req, res, { approvalFor: user.id });
-});
 router.post("/profile", async (req, res) => {
   requireOrigin(req);
   const input = z
@@ -331,6 +334,7 @@ router.post("/profile", async (req, res) => {
   const session = await readSession(sessionToken(req));
   if (session.kind === "anonymous")
     throw new AuthError(401, "sign_in_required");
+  let inviterId: string | null = null;
   const user = await db.transaction(async (tx) => {
     // Lock the session before the identity, as in refresh/logout.
     const [active] = await tx
@@ -352,6 +356,8 @@ router.post("/profile", async (req, res) => {
     if (!identity || identity.deletedAt || identity.sessionVersion !== active.sessionVersion)
       throw new AuthError(401, "sign_in_required");
     if (identity.userId) throw new AuthError(409, "already_onboarded");
+    if (identity.standing === "banned") throw new AuthError(403, "signup_blocked");
+    if (!await readSetting(tx, signupsOpenSetting)) throw new AuthError(403, "signups_paused");
     const [created] = await tx
       .insert(users)
       .values({
@@ -365,17 +371,15 @@ router.post("/profile", async (req, res) => {
       .returning();
     await tx
       .update(authIdentities)
-      .set({ userId: created.id, pendingInviteCode: null })
+      .set({ userId: created.id, pendingInviteCode: null, standing: null, standingAt: null })
       .where(eq(authIdentities.id, identity.id));
-    const invited = identity.pendingInviteCode
-      ? await redeemInvite(tx, identity.pendingInviteCode, created.id)
-      : false;
-    if (invited) {
-      await tx.update(users).set({ approvedAt: new Date() }).where(eq(users.id, created.id));
-    }
-    await publishWaitlistChange(tx, invited ? created.id : "");
+    if (identity.pendingInviteCode)
+      inviterId = await recordReferral(tx, identity.pendingInviteCode, created.id);
+    if (identity.standing === "held")
+      await holdAccount(tx, created.id, "The previous account was deleted while it was on hold.");
     return { ...created, avatarUrl: identity.picture };
   });
+  if (inviterId) await checkReferralBurst(inviterId);
   res.status(201).json({
     user: {
       id: user.id,
@@ -415,7 +419,7 @@ router.delete("/me", async (req, res) => {
       .for("update");
     if (!active) throw new AuthError(401, "sign_in_required");
     const [identity] = await tx
-      .select({ userId: authIdentities.userId })
+      .select({ userId: authIdentities.userId, standing: authIdentities.standing })
       .from(authIdentities)
       .where(eq(authIdentities.id, active.identityId))
       .for("update");
@@ -424,7 +428,8 @@ router.delete("/me", async (req, res) => {
     const sessions = await tx.delete(authSessions)
       .where(eq(authSessions.identityId, active.identityId))
       .returning({ encryptedTokens: authSessions.encryptedTokens });
-    await tx.delete(authIdentities).where(eq(authIdentities.id, active.identityId));
+    if (identity.standing) await removeIdentity(tx, active.identityId);
+    else await tx.delete(authIdentities).where(eq(authIdentities.id, active.identityId));
     return sessions.map(({ encryptedTokens }) => encryptedTokens);
   });
   res.clearCookie("session", cookieOptions(env.APP_ORIGIN));

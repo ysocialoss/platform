@@ -4,7 +4,7 @@ import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { AuthError } from "./auth/provider.ts";
-import { requireApprovedUser } from "./auth/request.ts";
+import { requireActiveUser } from "./auth/request.ts";
 import { db } from "./db/index.ts";
 import { songs, type SongLinks } from "./db/schema.ts";
 import { limitUser } from "./rate-limits.ts";
@@ -147,19 +147,19 @@ const maxMediaBytes = 4 * 1024 * 1024;
 const router = Router();
 
 router.get("/search", async (req, res) => {
-  const user = await requireApprovedUser(req);
+  const user = await requireActiveUser(req);
   const input = z.strictObject({
     q: z.string().trim().max(100).default(""),
     index: z.string().regex(/^\d{1,4}$/).transform(Number).default(0),
   }).safeParse(req.query);
   if (!input.success) throw new AuthError(400, "invalid_search");
-  await limitUser("song_search", user.id);
+  await limitUser("song_search", user);
   res.set("Cache-Control", "no-store");
   res.json(await cachedSearch(input.data.q, input.data.index));
 });
 
 router.post("/:id/select", async (req, res) => {
-  await requireApprovedUser(req);
+  await requireActiveUser(req);
   const id = songId.safeParse(req.params.id);
   if (!id.success) throw new AuthError(404, "song_not_found");
   res.set("Cache-Control", "no-store");

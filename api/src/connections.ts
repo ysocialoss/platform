@@ -3,7 +3,7 @@ import { Router } from "express";
 import { and, eq, gt } from "drizzle-orm";
 import { z } from "zod";
 import { AuthError } from "./auth/provider.ts";
-import { requireApprovedUser, requireUser, sessionToken } from "./auth/request.ts";
+import { requireActiveUser, requireUser, sessionToken } from "./auth/request.ts";
 import { hash, random } from "./auth/secrets.ts";
 import { env } from "./config.ts";
 import { db } from "./db/index.ts";
@@ -54,7 +54,7 @@ router.get("/twitch/live", async (req, res) => {
 });
 
 router.get("/", async (req, res) => {
-  const { id } = await requireApprovedUser(req);
+  const { id } = await requireActiveUser(req);
   const linked = await db.select(connectionSelection).from(connections).where(eq(connections.userId, id));
   res.json({
     providers: providerIds.map((provider) => ({
@@ -67,8 +67,9 @@ router.get("/", async (req, res) => {
 
 router.post("/:provider/connect", async (req, res) => {
   const provider = parseProvider(req.params.provider);
-  const { id } = await requireUser(req);
-  await limitUser("connect", id);
+  const viewer = await requireUser(req);
+  const id = viewer.id;
+  await limitUser("connect", viewer);
   if (isLinkProvider(provider)) throw new AuthError(400, "invalid_connection");
   if (!providerConfigured(provider)) throw new AuthError(503, "connection_not_configured");
   const input = connectInput.safeParse(req.body);
@@ -95,8 +96,9 @@ router.post("/:provider/connect", async (req, res) => {
 const linkInput = z.strictObject({ url: z.string().trim().min(1).max(300) });
 router.post("/:provider/link", async (req, res) => {
   const provider = parseProvider(req.params.provider);
-  const { id } = await requireUser(req);
-  await limitUser("connect", id);
+  const viewer = await requireUser(req);
+  const id = viewer.id;
+  await limitUser("connect", viewer);
   if (!isLinkProvider(provider)) throw new AuthError(400, "invalid_connection");
   const input = linkInput.safeParse(req.body);
   const identity = input.success ? parseProfileLink(provider, input.data.url) : null;
@@ -124,7 +126,7 @@ router.get("/:provider/callback", async (req, res) => {
     res.redirect(`${env.APP_ORIGIN}${returnPath}?connection=${provider}&result=${encodeURIComponent(result)}`);
   try {
     if (!providerConfigured(provider)) throw new AuthError(503, "connection_not_configured");
-    const { id, handle } = await requireApprovedUser(req);
+    const { id, handle } = await requireActiveUser(req);
     const state = z.string().regex(/^(?:profile\.)?[\w-]{43}$/).safeParse(req.query.state);
     if (!state.success) throw new AuthError(400, "connection_invalid_state");
     const matchingAttempt = () => and(
@@ -155,11 +157,11 @@ router.get("/:provider/callback", async (req, res) => {
     } else {
       throw new AuthError(400, "connection_failed");
     }
-    if ((await requireApprovedUser(req)).id !== id) throw new AuthError(400, "connection_invalid_state");
+    if ((await requireActiveUser(req)).id !== id) throw new AuthError(400, "connection_invalid_state");
     const linked = await db.transaction(async (tx) => {
-      const [owner] = await tx.select({ approvedAt: users.approvedAt, bannedAt: users.bannedAt })
+      const [owner] = await tx.select({ heldAt: users.heldAt, bannedAt: users.bannedAt })
         .from(users).where(eq(users.id, id)).for("update");
-      if (!owner?.approvedAt || owner.bannedAt) throw new AuthError(403, "connection_invalid_state");
+      if (!owner || owner.heldAt || owner.bannedAt) throw new AuthError(403, "connection_invalid_state");
       const [consumed] = await tx.delete(connectionLinkAttempts).where(matchingAttempt())
         .returning({ userId: connectionLinkAttempts.userId });
       if (!consumed) throw new AuthError(400, "connection_invalid_state");

@@ -4,7 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "./db/index.ts";
 import { feedEvents, users } from "./db/schema.ts";
-import { requireApprovedUser, requireProfileOwner, requireUser } from "./auth/request.ts";
+import { requireActiveUser, requireProfileOwner, requireUser } from "./auth/request.ts";
 import { AuthError } from "./auth/provider.ts";
 import { followingFeed } from "./feed-entries.ts";
 import { readCursor } from "./posts.ts";
@@ -23,7 +23,7 @@ router.post("/events", async (req, res) => {
 });
 
 router.get("/following", async (req, res) => {
-  const user = await requireApprovedUser(req);
+  const user = await requireActiveUser(req);
   const cursor = readCursor(req.query.cursor);
   const anchor = z.uuid().safeParse(req.query.anchor);
   const feed = await followingFeed(
@@ -36,7 +36,7 @@ router.get("/following", async (req, res) => {
 });
 
 router.get("/preferences", async (req, res) => {
-  const user = await requireApprovedUser(req);
+  const user = await requireActiveUser(req);
   res.json({ personalize: user.feedPersonalize, chosen: user.feedChoiceAt !== null });
 });
 

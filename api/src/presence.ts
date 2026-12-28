@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db } from "./db/index.ts";
 import { users } from "./db/schema.ts";
 import { AuthError } from "./auth/provider.ts";
-import { requireApprovedUser, requireUser } from "./auth/request.ts";
+import { requireActiveUser, requireUser } from "./auth/request.ts";
 import { publishDmChange } from "./dm-events.ts";
 
 const router = Router();
@@ -14,7 +14,7 @@ router.use((_req, res, next) => {
 });
 
 router.get("/", async (req, res) => {
-  const user = await requireApprovedUser(req);
+  const user = await requireActiveUser(req);
   const [row] = await db.select({ status: users.presenceStatus }).from(users).where(eq(users.id, user.id));
   res.json({ status: row?.status ?? "online" });
 });
@@ -34,7 +34,7 @@ router.post("/seen", async (req, res) => {
 });
 
 router.get("/users", async (req, res) => {
-  const viewer = await requireApprovedUser(req);
+  const viewer = await requireActiveUser(req);
   const ids = z.array(z.uuid()).max(MAX_LOOKUPS).safeParse(String(req.query.ids ?? "").split(",").filter(Boolean));
   if (!ids.success) throw new AuthError(400, "invalid_presence");
   if (!ids.data.length) return void res.json({ statuses: {}, mobile: [] });
@@ -61,7 +61,7 @@ router.get("/users", async (req, res) => {
         select coalesce(u.presence_seen_at >= ${window}, false) as web_seen,
           coalesce(u.presence_mobile_seen_at >= ${window}, false) as mobile_seen
       ) seen
-      where u.id in (${sql.join(ids.data.map((id) => sql`${id}::uuid`), sql`, `)}) and u.approved_at is not null and u.banned_at is null
+      where u.id in (${sql.join(ids.data.map((id) => sql`${id}::uuid`), sql`, `)}) and u.banned_at is null
         and (
           u.id = ${viewer.id}::uuid
           or (

@@ -15,7 +15,7 @@ import {
 import { z } from "zod";
 import { db } from "./db/index.ts";
 import { authIdentities, connections, githubConnections, posts, profilePins, userDomains, users, userFollows, userHandles } from "./db/schema.ts";
-import { publishAccountChange, publishWaitlistChange } from "./live-events.ts";
+import { publishAccountChange } from "./live-events.ts";
 import { removeUser, revokeProviderSessions } from "./user-removal.ts";
 import { profileReposts } from "./feed-entries.ts";
 import { AuthError } from "./auth/provider.ts";
@@ -71,7 +71,7 @@ router.get("/suggestions", async (req, res) => {
 });
 router.patch("/me", async (req, res) => {
   const viewer = await requireProfileOwner(req);
-  await limitUser("profile_update", viewer.id);
+  await limitUser("profile_update", viewer);
   const input = z
     .strictObject({
       handle: handleSchema,
@@ -109,7 +109,6 @@ router.delete("/me", async (req, res) => {
         id: users.id,
         handle: users.handle,
         role: users.role,
-        approvedAt: users.approvedAt,
         avatarKey: users.avatarKey,
         bannerKey: users.bannerKey,
       })
@@ -120,7 +119,6 @@ router.delete("/me", async (req, res) => {
     if (target.handle !== input.data.handle) throw new AuthError(400, "invalid_confirmation");
     if (target.role === "admin") throw new AuthError(409, "protected_account");
     const result = await removeUser(tx, target);
-    if (!target.approvedAt) await publishWaitlistChange(tx);
     await publishAccountChange(tx, target.id);
     return result;
   });
@@ -451,7 +449,7 @@ router.get("/:handle", async (req, res) => {
 });
 async function setFollow(req: Request, follow: boolean) {
   const viewer = await requireUser(req);
-  await limitUser("follow", viewer.id);
+  await limitUser("follow", viewer);
   const handle = handleSchema.safeParse(req.params.handle);
   if (!handle.success) throw new AuthError(404, "profile_not_found");
   return db.transaction(async (tx) => {

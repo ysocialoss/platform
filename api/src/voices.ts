@@ -61,7 +61,7 @@ router.post("/audio", (req, res) => receive(req, res, { kind: "audio", name: aud
 
 async function receive(req: express.Request, res: Response, source: VoiceJobSource) {
   const user = await requireUser(req);
-  await limitUser("upload", user.id);
+  await limitUser("upload", user);
   requireAvatarStorage();
   const uploaded = source.kind === "audio";
   if (!req.is(uploaded ? uploadTypes : recordingTypes))
@@ -158,7 +158,7 @@ router.get("/:file", async (req, res) => {
   if (post.bannedAt || post.hiddenAt) {
     const session = await readSession(sessionToken(req, { bearer: false }));
     const viewer = session.kind === "authenticated" ? session.user : null;
-    if (!viewer?.approvedAt || viewer.bannedAt || (viewer.role !== "admin" && viewer.role !== "moderator"))
+    if (!viewer || viewer.heldAt || viewer.bannedAt || (viewer.role !== "admin" && viewer.role !== "moderator"))
       throw new AuthError(404, "voice_not_found");
   }
   const type = file.data.endsWith(".ogg") ? "audio/ogg" : "audio/mp4";

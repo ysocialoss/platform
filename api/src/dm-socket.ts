@@ -54,7 +54,7 @@ export function attachDmSocket(server: Server) {
     try {
       const session = await readSession(token);
       const user = session.kind === "authenticated" ? session.user : null;
-      if (!user?.approvedAt || user.bannedAt) return reject(socket, "403 Forbidden");
+      if (!user || user.heldAt || user.bannedAt) return reject(socket, "403 Forbidden");
       if (socket.destroyed) return;
       const account = accounts.get(user.id) ?? new Set<WebSocket>();
       if (!listening || connections.size >= env.LIVE_MAX_STREAMS || account.size >= MAX_ACCOUNT_CONNECTIONS)

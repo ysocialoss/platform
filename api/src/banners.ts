@@ -21,7 +21,7 @@ router.use((_req, res, next) => {
 });
 router.post("/gifs/search", async (req, res) => {
   const viewer = await requireProfileOwner(req);
-  await limitUser("search", viewer.id);
+  await limitUser("search", viewer);
   const input = z
     .object({
       query: z.string().trim().max(100).default(""),
@@ -51,7 +51,7 @@ router.post("/gifs", async (req, res) => {
 });
 router.put("/me", async (req, res) => {
   const viewer = await requireProfileOwner(req);
-  await limitUser("upload", viewer.id);
+  await limitUser("upload", viewer);
   const media = await stageBannerUpload(req, res, viewer.id);
   await replaceProfileMedia(viewer.id, media);
   res.json({ bannerUrl: `/api/${media.key}` });

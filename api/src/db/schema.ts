@@ -68,7 +68,11 @@ export const users = pgTable(
     id: uuid().defaultRandom().primaryKey(),
     role: userRole().notNull().default("user"),
     badges: jsonb().$type<StoredBadge[]>().notNull().default([]),
-    approvedAt: timestamp("approved_at", { withTimezone: true, precision: 3 }),
+    // Read by the previous release while it is still running. Dropped in a later migration.
+    approvedAt: timestamp("approved_at", { withTimezone: true, precision: 3 }).defaultNow(),
+    newUntil: timestamp("new_until", { withTimezone: true, precision: 3 }).default(sql`now() + interval '72 hours'`),
+    heldAt: timestamp("held_at", { withTimezone: true, precision: 3 }),
+    holdReason: text("hold_reason"),
     inviteAllowance: integer("invite_allowance"),
     bannedAt: timestamp("banned_at", { withTimezone: true, precision: 3 }),
     banReason: text("ban_reason"),
@@ -114,7 +118,8 @@ export const users = pgTable(
       .defaultNow(),
   },
   (table) => [
-    index("users_waitlist_idx").on(table.createdAt, table.id).where(sql`${table.approvedAt} is null`),
+    index("users_held_idx").on(table.heldAt, table.id).where(sql`${table.heldAt} is not null`),
+    index("users_new_idx").on(table.newUntil).where(sql`${table.newUntil} is not null`),
     check("users_handle_check", sql`${table.handle} ~ '^[a-z0-9_]{3,32}$'`),
     check("users_invite_allowance_check", sql`${table.inviteAllowance} IS NULL OR ${table.inviteAllowance} >= 0`),
     check(
@@ -291,6 +296,35 @@ export const invites = pgTable("invites", {
   index("invites_inviter_idx").on(table.inviterId),
 ]);
 
+export const referralLinks = pgTable("referral_links", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  code: text().notNull().unique("referral_links_code_unique"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const referrals = pgTable("referrals", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  inviterId: uuid("inviter_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index("referrals_inviter_idx").on(table.inviterId, table.joinedAt.desc()),
+]);
+
+export const accountAlertKinds = ["rate_limit", "daily_block", "repeated_text", "referral_burst"] as const;
+
+export const accountAlerts = pgTable("account_alerts", {
+  id: uuid().defaultRandom().primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  kind: text().$type<(typeof accountAlertKinds)[number]>().notNull(),
+  detail: text().notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  resolvedAt: timestamp("resolved_at", { withTimezone: true, precision: 3 }),
+}, (table) => [
+  index("account_alerts_user_idx").on(table.userId, table.createdAt.desc()),
+  index("account_alerts_open_idx").on(table.createdAt.desc()).where(sql`${table.resolvedAt} is null`),
+  check("account_alerts_kind_check", sql`${table.kind} in (${sql.raw(accountAlertKinds.map((value) => `'${value}'`).join(", "))})`),
+]);
+
 export const oauthTransactions = pgTable("oauth_transactions", {
   state: text().primaryKey(),
   browserHash: text("browser_hash").notNull(),
@@ -397,6 +431,9 @@ export const authIdentities = pgTable(
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     sessionVersion: integer("session_version").notNull().default(0),
     pendingInviteCode: text("pending_invite_code"),
+    // Outlives a deleted profile, so deleting a banned account does not lift the ban.
+    standing: text().$type<"banned" | "held">(),
+    standingAt: timestamp("standing_at", { withTimezone: true }),
     lastSignInAt: timestamp("last_sign_in_at", { withTimezone: true }).notNull().defaultNow(),
     cnsStatus: text("cns_status").notNull().default("active"),
     cnsRestrictions: text("cns_restrictions").array().notNull().default(sql`'{}'::text[]`),
@@ -408,6 +445,7 @@ export const authIdentities = pgTable(
   },
   (table) => [
     unique("auth_identity_subject_unique").on(table.issuer, table.subject),
+    check("auth_identities_standing_check", sql`${table.standing} is null or ${table.standing} in ('banned', 'held')`),
   ],
 );
 
@@ -1337,7 +1375,7 @@ export const deletedAccounts = pgTable("deleted_accounts", {
 });
 
 export const moderationActions = [
-  "remove_post", "hide_post", "remove_media", "edit_post", "clear_profile", "edit_profile", "ban", "remove_account", "remove_message",
+  "remove_post", "hide_post", "remove_media", "edit_post", "clear_profile", "edit_profile", "ban", "remove_account", "remove_message", "hold_account",
 ] as const;
 
 export const moderationDecisions = pgTable("moderation_decisions", {

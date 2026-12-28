@@ -26,6 +26,7 @@ test("reposts, friends-only reposts and quotes", async () => {
     await migrate(database.db, {
       migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)),
     });
+    await database.pool.query("ALTER TABLE users ALTER COLUMN new_until DROP DEFAULT");
     const { env } = await import("../src/config.ts");
     const { hash } = await import("../src/auth/secrets.ts");
     async function account(handle) {

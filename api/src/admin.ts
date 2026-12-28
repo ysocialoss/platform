@@ -12,11 +12,10 @@ import adminQueues from "./admin-queues.ts";
 import adminVoiceChats from "./admin-voice-chats.ts";
 import adminReports, { openReportCount } from "./admin-reports.ts";
 import { db } from "./db/index.ts";
-import { authIdentities, githubConnections, invites, moderationActivity, pollVotes, postImageFlags, postImages, posts, userRole, users } from "./db/schema.ts";
+import { authIdentities, githubConnections, moderationActivity, pollVotes, postImageFlags, postImages, posts, referrals, userRole, users } from "./db/schema.ts";
 import { githubProfileSelection, publicProfileSelection, userSelection } from "./user-data.ts";
 import { clearProfileMedia, flushMediaDeletions, queueDeletion, replaceProfileMedia } from "./storage/media-lifecycle.ts";
-import { affectedPostIds, publishAccountChange, publishLiveChange, publishWaitlistChange } from "./live-events.ts";
-import { serveLiveStream } from "./live.ts";
+import { affectedPostIds, publishAccountChange, publishLiveChange } from "./live-events.ts";
 import { removePost } from "./post-removal.ts";
 import { editPost, postContentSchema } from "./post-edit.ts";
 import { publishUserPostVisibility, removeUser } from "./user-removal.ts";
@@ -30,7 +29,10 @@ import { hasTooManyBlankLines } from "./blank-lines.ts";
 import { imageFlagCutoff, maxPostImages, postImageUploadBody, processPostImage, savePostImage, sendPostImage, storedImage } from "./post-images.ts";
 import { stageAvatarUpload, stageBannerUpload } from "./storage/profile-upload.ts";
 import { randomUUID } from "node:crypto";
-import { effectiveInviteAllowance, inviteUsage, standardInviteAllowance } from "./invites.ts";
+import { referralCount } from "./invites.ts";
+import { removeSentContent } from "./content-removal.ts";
+import { resolveAlerts } from "./account-holds.ts";
+import adminAccounts from "./admin-accounts.ts";
 
 const router = Router();
 router.use((_req, res, next) => {
@@ -39,6 +41,7 @@ router.use((_req, res, next) => {
 });
 
 router.use("/queues", adminQueues);
+router.use("/accounts", adminAccounts);
 router.use("/reports", adminReports);
 router.use("/appeals", adminAppeals);
 router.use("/safety", adminSafety);
@@ -73,6 +76,7 @@ const userFields = {
   role: users.role,
   badges: users.badges,
   bannedAt: users.bannedAt,
+  heldAt: users.heldAt,
   banReason: users.banReason,
 };
 const cnsStatusSelection = sql<{
@@ -170,19 +174,14 @@ router.get("/user/:id", async (req, res) => {
     updatedAt: users.updatedAt,
   }).from(users).leftJoin(githubConnections, eq(githubConnections.userId, users.id)).where(eq(users.id, id));
   if (!user) throw new AuthError(404, "user_not_found");
-  const [[allowanceRow], used, [invitedBy], standard] = await Promise.all([
-    db.select({ override: users.inviteAllowance }).from(users).where(eq(users.id, id)),
-    inviteUsage(db, id),
-    db.select({ id: users.id, handle: users.handle }).from(invites)
-      .innerJoin(users, eq(users.id, invites.inviterId)).where(eq(invites.redeemedBy, id)),
-    standardInviteAllowance(db),
+  const [joined, [invitedBy]] = await Promise.all([
+    referralCount(id),
+    db.select({ id: users.id, handle: users.handle }).from(referrals)
+      .innerJoin(users, eq(users.id, referrals.inviterId)).where(eq(referrals.userId, id)),
   ]);
-  const override = allowanceRow?.override ?? null;
-  const allowance = effectiveInviteAllowance(override, standard);
   res.json({
     ...formatUser(user), kind: "user",
-    invites: { allowance, override, used, remaining: Math.max(0, allowance - used), invitedBy: invitedBy ?? null },
-    canEditInvites: viewer.role === "admin",
+    referrals: { joined, invitedBy: invitedBy ?? null },
     canEditProfile: viewer.role === "admin",
     canEditBadges: viewer.role === "admin",
     canModerateAccount: canModerateAccount(viewer, user),
@@ -260,22 +259,6 @@ router.delete("/flags/:id", async (req, res) => {
   res.sendStatus(204);
 });
 
-router.get("/waitlist", async (req, res) => {
-  const viewer = await requireStaff(req);
-  const input = userListQuery.safeParse(req.query);
-  if (!input.success) throw new AuthError(400, "invalid_waitlist_query");
-  const { q, page } = input.data;
-  const rows = await db.select({ ...userFields, avatarUrl: userSelection.avatarUrl }).from(users)
-    .where(and(isNull(users.approvedAt), isNull(users.bannedAt), userSearch(q.replace(/^@/, "").toLowerCase())))
-    .orderBy(asc(users.createdAt), asc(users.id))
-    .limit(pageSize + 1).offset((page - 1) * pageSize);
-  res.json({ users: rows.slice(0, pageSize).map(formatUser), hasNextPage: rows.length > pageSize, canApprove: viewer.role === "admin" });
-});
-router.get("/waitlist/live", async (req, res) => {
-  await requireStaff(req);
-  serveLiveStream(req, res, "waitlist");
-});
-
 const contentQuery = userListQuery.extend({
   type: z.enum(["all", "post", "reply"]).default("all"),
   author: z.string().trim().toLowerCase().regex(/^(?:@?[a-z0-9_]{3,32})?$/).default(""),
@@ -342,7 +325,7 @@ router.get("/users", async (req, res) => {
 });
 
 const accountAction = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("ban"), reason: z.string().trim().min(1).max(280).refine((value) => !value.includes("\u0000")) }),
+  z.strictObject({ action: z.literal("ban"), reason: z.string().trim().min(1).max(280).refine((value) => !value.includes("\u0000")), removeContent: z.boolean().default(false) }),
   z.strictObject({ action: z.literal("unban") }),
   z.strictObject({ action: z.literal("remove") }),
 ]);
@@ -365,7 +348,7 @@ router.patch("/users/:id/account", async (req, res) => {
         .where(eq(authIdentities.userId, targetId)).for("update");
     }
     const locked = await tx.select({
-      ...userFields, approvedAt: users.approvedAt,
+      ...userFields,
       avatarKey: users.avatarKey, bannerKey: users.bannerKey,
     }).from(users).where(inArray(users.id, [viewer.id, targetId])).orderBy(users.id).for("update");
     const actor = locked.find((user) => user.id === viewer.id);
@@ -380,8 +363,9 @@ router.patch("/users/:id/account", async (req, res) => {
       await removeUser(tx, target);
     } else if (input.data.action === "ban" && !target.bannedAt) {
       await tx.update(users).set({
-        bannedAt: new Date(), banReason: input.data.reason,
+        bannedAt: new Date(), banReason: input.data.reason, heldAt: null, holdReason: null,
       }).where(eq(users.id, target.id));
+      await resolveAlerts(tx, target.id);
       if (ground) await recordDecision(tx, {
         userId: target.id, action: "ban", targetType: "user", targetKey: target.id, excerpt: input.data.reason,
         ground, decidedBy: { id: actor.id, handle: actor.handle },
@@ -398,58 +382,15 @@ router.patch("/users/:id/account", async (req, res) => {
     });
     await publishAccountChange(tx, target.id);
     if (action !== "remove") await publishUserPostVisibility(tx, target.id);
-    if (!target.approvedAt) await publishWaitlistChange(tx);
   });
-  res.sendStatus(204);
-});
-
-router.patch("/users/:id/invites", async (req, res) => {
-  const viewer = await requireAdminWrite(req);
-  const id = z.uuid().safeParse(req.params.id);
-  if (!id.success) throw new AuthError(404, "user_not_found");
-  const input = z.strictObject({ allowance: z.number().int().min(0).max(1000).nullable() }).safeParse(req.body);
-  if (!input.success) throw new AuthError(400, "invalid_invite_allowance");
-  const targetId = id.data.toLowerCase();
-  await db.transaction(async (tx) => {
-    const locked = await tx.select({
-      id: users.id, role: users.role, handle: users.handle, bannedAt: users.bannedAt, allowance: users.inviteAllowance,
-    }).from(users).where(inArray(users.id, [viewer.id, targetId])).orderBy(users.id).for("update");
-    const actor = locked.find((user) => user.id === viewer.id);
-    if (actor?.role !== "admin" || actor.bannedAt) throw new AuthError(403, "admin_required");
-    const target = locked.find((user) => user.id === targetId);
-    if (!target) throw new AuthError(404, "user_not_found");
-    if (target.allowance === input.data.allowance) return;
-    await tx.update(users).set({ inviteAllowance: input.data.allowance }).where(eq(users.id, target.id));
-    await tx.insert(moderationActivity).values({
-      actorId: actor.id, actorHandle: actor.handle, targetId: target.id, targetHandle: target.handle,
-      action: "setInviteAllowance", detail: input.data.allowance === null ? "default" : String(input.data.allowance),
+  if (input.data.action === "ban" && input.data.removeContent) {
+    const removed = await removeSentContent(targetId);
+    const [target] = await db.select({ handle: users.handle }).from(users).where(eq(users.id, targetId));
+    await db.insert(moderationActivity).values({
+      actorId: viewer.id, actorHandle: viewer.handle, targetId, targetHandle: target?.handle ?? "",
+      action: "removeUserContent", detail: `${removed.posts} posts, ${removed.messages} messages, ${removed.reposts} reposts`,
     });
-  });
-  res.sendStatus(204);
-});
-
-router.post("/waitlist/:id/approve", async (req, res) => {
-  const viewer = await requireAdminWrite(req);
-  const id = z.uuid().safeParse(req.params.id);
-  if (!id.success) throw new AuthError(404, "user_not_found");
-  const targetId = id.data.toLowerCase();
-  await db.transaction(async (tx) => {
-    const locked = await tx.select({
-      id: users.id, role: users.role, handle: users.handle, approvedAt: users.approvedAt, bannedAt: users.bannedAt,
-    }).from(users).where(inArray(users.id, [viewer.id, targetId])).orderBy(users.id).for("update");
-    const actor = locked.find((user) => user.id === viewer.id);
-    if (actor?.role !== "admin" || actor.bannedAt) throw new AuthError(403, "admin_required");
-    const target = locked.find((user) => user.id === targetId);
-    if (!target) throw new AuthError(404, "user_not_found");
-    if (target.bannedAt) throw new AuthError(409, "account_banned");
-    if (target.approvedAt) return;
-    const approvedAt = new Date();
-    await tx.update(users).set({ approvedAt }).where(eq(users.id, target.id));
-    await tx.insert(moderationActivity).values({
-      actorId: actor.id, actorHandle: actor.handle, targetId: target.id, targetHandle: target.handle, action: "approveUser",
-    });
-    await publishWaitlistChange(tx, target.id);
-  });
+  }
   res.sendStatus(204);
 });
 
@@ -492,9 +433,9 @@ router.patch("/posts/:id/visibility", async (req, res) => {
   const { hidden } = input.data;
 
   await db.transaction(async (tx) => {
-    const [actor] = await tx.select({ role: users.role, handle: users.handle, bannedAt: users.bannedAt, approvedAt: users.approvedAt })
+    const [actor] = await tx.select({ role: users.role, handle: users.handle, bannedAt: users.bannedAt, heldAt: users.heldAt })
       .from(users).where(eq(users.id, viewer.id)).for("share");
-    if (!actor?.approvedAt || actor.bannedAt || (actor.role !== "admin" && actor.role !== "moderator"))
+    if (!actor || actor.heldAt || actor.bannedAt || (actor.role !== "admin" && actor.role !== "moderator"))
       throw new AuthError(403, "staff_required");
     const [post] = await tx.select({ hiddenAt: posts.hiddenAt, authorId: posts.authorId, content: posts.content })
       .from(posts).where(eq(posts.id, id.data)).for("update");

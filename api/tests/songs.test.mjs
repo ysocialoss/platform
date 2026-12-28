@@ -92,6 +92,7 @@ test("songs are searched, cached on selection, attached to posts and drafts, and
     const { hash } = await import("../src/auth/secrets.ts");
     const { env } = await import("../src/config.ts");
     await migrate(database.db, { migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)) });
+    await database.pool.query("ALTER TABLE users ALTER COLUMN new_until DROP DEFAULT");
     const query = (text, values) => database.pool.query(text, values);
     async function account(handle, role = "user") {
       const { rows: [user] } = await query(

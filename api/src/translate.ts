@@ -3,6 +3,7 @@ import { z } from "zod";
 import { AuthError } from "./auth/provider.ts";
 import { env } from "./config.ts";
 import { limitUser } from "./rate-limits.ts";
+import type { Viewer } from "./account-alerts.ts";
 
 const maxLength = 5000;
 const cacheLimit = 500;
@@ -24,7 +25,7 @@ let running = 0;
 
 export const translationEnabled = () => Boolean(env.TRANSLATE_URL);
 
-export async function translateText(text: string, language: string, userId: string): Promise<Translation> {
+export async function translateText(text: string, language: string, viewer: Viewer): Promise<Translation> {
   if (!env.TRANSLATE_URL) throw new AuthError(503, "translate_unavailable");
   const body = text.slice(0, maxLength);
   const key = `${language}:${createHash("sha256").update(body).digest("hex")}`;
@@ -36,7 +37,7 @@ export async function translateText(text: string, language: string, userId: stri
     return cached.value;
   }
   // Cached translations stay free; only calls to the translation service count.
-  await limitUser("translate", userId);
+  await limitUser("translate", viewer);
   if (running >= concurrency) throw new AuthError(503, "translate_busy");
   running += 1;
   try {

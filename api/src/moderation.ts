@@ -2,6 +2,7 @@ import { limitUser } from "./rate-limits.ts";
 import { Router } from "express";
 import { and, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
+import { releaseAccount } from "./account-holds.ts";
 import { requireStaff, requireStaffWrite } from "./admin-access.ts";
 import { AuthError } from "./auth/provider.ts";
 import { requireOrigin, requireSessionUser } from "./auth/request.ts";
@@ -149,7 +150,7 @@ const appealInput = z.strictObject({ text: text(10, 2000) });
 router.post("/decisions/:id/appeal", async (req, res) => {
   requireOrigin(req);
   const user = await requireSessionUser(req);
-  await limitUser("appeal", user.id);
+  await limitUser("appeal", user);
   const id = z.uuid().safeParse(req.params.id);
   if (!id.success) throw new AuthError(404, "decision_not_found");
   const input = appealInput.safeParse(req.body);
@@ -230,7 +231,7 @@ admin.post("/:id/resolve", async (req, res) => {
     const [subject] = await tx.select({ id: users.id, handle: users.handle, role: users.role }).from(users)
       .where(eq(users.id, decision.userId)).for("update");
     if (input.data.outcome === "reversed") {
-      if ((decision.action === "ban" || decision.action === "clear_profile" || decision.action === "edit_profile") && viewer.role !== "admin")
+      if ((decision.action === "ban" || decision.action === "hold_account" || decision.action === "clear_profile" || decision.action === "edit_profile") && viewer.role !== "admin")
         throw new AuthError(403, "admin_required");
       if (decision.action === "hide_post" && decision.targetKey) {
         const restored = await tx.update(posts).set({ hiddenAt: null }).where(eq(posts.id, decision.targetKey)).returning({ id: posts.id });
@@ -240,6 +241,7 @@ admin.post("/:id/resolve", async (req, res) => {
         await tx.update(users).set({ bannedAt: null, banReason: null }).where(eq(users.id, subject.id));
         await publishUserPostVisibility(tx, subject.id);
       }
+      if (decision.action === "hold_account" && subject) await releaseAccount(tx, subject.id);
       await tx.update(moderationDecisions).set({ reversedAt: sql`now()` }).where(eq(moderationDecisions.id, decision.id));
     }
     await tx.update(moderationAppeals).set({

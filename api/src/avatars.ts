@@ -22,7 +22,7 @@ router.use((_req, res, next) => {
 router.put("/me", async (req, res) => {
   // Authenticate and check the origin before buffering any upload.
   const viewer = await requireProfileOwner(req);
-  await limitUser("upload", viewer.id);
+  await limitUser("upload", viewer);
   const media = await stageAvatarUpload(req, res, viewer.id);
   await replaceProfileMedia(viewer.id, media);
   res.json({ avatarUrl: `/api/${media.key}` });

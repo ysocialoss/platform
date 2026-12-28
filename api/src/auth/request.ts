@@ -63,7 +63,7 @@ export async function readViewerId(req: Request): Promise<string | null> {
   }
 }
 
-// For managing your own profile: also open to accounts awaiting approval, so
+// For managing your own profile: also open to accounts on hold, so
 // they can correct their personal data.
 export async function requireProfileOwner(req: Request) {
   requireOrigin(req);
@@ -74,13 +74,13 @@ export async function requireProfileOwner(req: Request) {
 
 export async function requireUser(req: Request) {
   requireOrigin(req);
-  return requireApprovedUser(req);
+  return requireActiveUser(req);
 }
 
-export async function requireApprovedUser(req: Request, options?: SessionOptions) {
+export async function requireActiveUser(req: Request, options?: SessionOptions) {
   const user = await requireSessionUser(req, options);
   if (user.bannedAt) throw new AuthError(403, "account_banned");
-  if (!user.approvedAt) throw new AuthError(403, "approval_required");
+  if (user.heldAt) throw new AuthError(403, "account_on_hold");
   return user;
 }
 

@@ -35,8 +35,8 @@ test("rockets are built, locked and shown by the server's clock", async (t) => {
     await migrate(database.db, { migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)) });
     const query = (text, values) => database.pool.query(text, values);
 
-    async function account(handle, approved = true) {
-      const { rows: [user] } = await query("INSERT INTO users (handle, role, approved_at) VALUES ($1, 'user', $2) RETURNING id", [handle, approved ? new Date() : null]);
+    async function account(handle, held = false) {
+      const { rows: [user] } = await query("INSERT INTO users (handle, role, held_at) VALUES ($1, 'user', $2) RETURNING id", [handle, held ? new Date() : null]);
       const { rows: [identity] } = await query("INSERT INTO auth_identities (issuer, subject, user_id) VALUES ('https://test.invalid', $1, $2) RETURNING id", [handle, user.id]);
       const token = randomUUID();
       await query("INSERT INTO auth_sessions (token_hash, identity_id, encrypted_tokens, refresh_after, expires_at) VALUES ($1, $2, 'unused', '2099-01-01', '2099-01-02')", [hash(token), identity.id]);
@@ -46,7 +46,7 @@ test("rockets are built, locked and shown by the server's clock", async (t) => {
       query("INSERT INTO new_year_rockets (year, user_id, length, shape, color, trail, explosion) VALUES ($1, $2, 'short', 'bulb', 'gold', 'sparks', $3)", [year, userId, explosion]);
     const follow = (a, b) => query("INSERT INTO user_follows (follower_id, following_id) VALUES ($1, $2)", [a, b]);
 
-    const [alice, bob, blocked, banned, waiting] = [await account("alice"), await account("bob"), await account("blocked"), await account("banned"), await account("waiting", false)];
+    const [alice, bob, blocked, banned, held] = [await account("alice"), await account("bob"), await account("blocked"), await account("banned"), await account("held", true)];
     server = app.listen(0, "127.0.0.1");
     await once(server, "listening");
     const base = `http://127.0.0.1:${server.address().port}`;
@@ -73,11 +73,11 @@ test("rockets are built, locked and shown by the server's clock", async (t) => {
       assert.equal((await call(alice, "GET", "/rocket")).body.invited, true);
     });
 
-    await t.test("only valid designs from approved people are saved", async () => {
+    await t.test("only valid designs from people who are not on hold are saved", async () => {
       assert.equal((await call(alice, "PUT", "/rocket", { ...design, color: "black" })).status, 400);
       assert.equal((await call(alice, "PUT", "/rocket", { ...design, explosion: "cat" })).status, 400);
       assert.equal((await call(alice, "PUT", "/rocket", design, "https://evil.example")).status, 403);
-      assert.equal((await call(waiting, "PUT", "/rocket", design)).status, 403);
+      assert.equal((await call(held, "PUT", "/rocket", design)).status, 403);
       assert.equal((await fetch(`${base}/api/new-year/rocket`)).status, 401);
     });
 
@@ -106,7 +106,7 @@ test("rockets are built, locked and shown by the server's clock", async (t) => {
       at("2027-01-01T00:00:00");
       await query("INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)", [blocked.id, alice.id]);
       await query("UPDATE users SET banned_at = now() WHERE id = $1", [banned.id]);
-      for (const who of [blocked, banned, waiting]) await launch(who.id);
+      for (const who of [blocked, banned]) await launch(who.id);
       const lastYear = await account("lastyear");
       await launch(lastYear.id, "cat", 2025);
       assert.deepEqual((await call(alice, "GET", "/show")).body, { own: { handle: "alice", rocket: design, explosion: "willow" }, others: [] });

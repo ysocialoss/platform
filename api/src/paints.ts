@@ -47,7 +47,7 @@ router.get("/", async (req, res) => {
 // Set own paint
 router.put("/me", async (req, res) => {
   const viewer = await requireProfileOwner(req);
-  await limitUser("profile_update", viewer.id);
+  await limitUser("profile_update", viewer);
   const input = z
     .strictObject({ paintId: z.uuid().nullable() })
     .safeParse(req.body);

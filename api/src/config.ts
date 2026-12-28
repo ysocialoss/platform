@@ -47,7 +47,6 @@ export const env = z
         const url = new URL(uri);
         return !["javascript:", "data:", "file:"].includes(url.protocol) && !url.search && !url.hash;
       }, { message: "APP_REDIRECT_URIS entries must be app URLs without query or fragment" }))),
-    INVITES_PER_USER: z.coerce.number().int().min(0).max(1000).default(5),
     CNS_CLIENT_ID: z.string().min(1).default("ysocial"),
     CNS_DISCOVERY_URL: z
       .url()
