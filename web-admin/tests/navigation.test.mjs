@@ -4,7 +4,7 @@ import {
   activeNavId, attentionItems, attentionTotal, badgeLabel, navGroups, sectionIdForPath, visibleGroups, visibleItems,
 } from "../src/navigation.ts";
 
-const counts = { reports: 3, appeals: 0, waitlist: 12, flags: 1, contact: 4, safety: 2 };
+const counts = { reports: 3, appeals: 0, held: 12, flags: 1, contact: 4, safety: 2 };
 
 test("admins see every item and moderators do not see admin-only ones", () => {
   const all = navGroups.flatMap(group => group.items).map(item => item.id);
@@ -50,8 +50,8 @@ test("badge labels hide zero and cap large counts", () => {
 });
 
 test("attention items skip empty queues, follow priority and respect the role", () => {
-  assert.deepEqual(attentionItems(counts, "admin").map(entry => entry.item.id), ["safety", "reports", "waitlist", "flags", "contact"]);
-  assert.deepEqual(attentionItems(counts, "moderator").map(entry => entry.item.id), ["reports", "waitlist", "flags"]);
+  assert.deepEqual(attentionItems(counts, "admin").map(entry => entry.item.id), ["safety", "reports", "accounts", "flags", "contact"]);
+  assert.deepEqual(attentionItems(counts, "moderator").map(entry => entry.item.id), ["reports", "accounts", "flags"]);
   assert.deepEqual(attentionItems(null, "admin"), []);
   assert.equal(attentionTotal(counts, "admin"), 22);
   assert.equal(attentionTotal(counts, "moderator"), 16);

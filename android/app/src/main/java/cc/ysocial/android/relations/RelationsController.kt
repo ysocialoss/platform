@@ -76,7 +76,7 @@ class RelationsController(
         notice = null
     }
 
-    /** Whether the viewer could follow or block [person]: signed in, approved, and not themself. */
+    /** Whether the viewer could follow or block [person]: signed in, not on hold, and not themself. */
     fun canRelateTo(person: PostAuthor): Boolean =
         viewerId != null && person.id.isNotEmpty() && person.id != viewerId && interactions.canReply
 

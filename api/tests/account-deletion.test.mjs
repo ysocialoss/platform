@@ -30,10 +30,10 @@ test("accounts delete themselves after confirming the handle, and post counts ar
     const { hash } = await import("../src/auth/secrets.ts");
     await migrate(database.db, { migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)) });
 
-    async function account(handle, role = "user", approved = true) {
+    async function account(handle, role = "user", held = false) {
       const { rows: [user] } = await database.pool.query(
-        "INSERT INTO users (handle, role, approved_at) VALUES ($1, $2, CASE WHEN $3 THEN now() END) RETURNING id",
-        [handle, role, approved],
+        "INSERT INTO users (handle, role, held_at) VALUES ($1, $2, CASE WHEN $3 THEN now() END) RETURNING id",
+        [handle, role, held],
       );
       const { rows: [identity] } = await database.pool.query(
         "INSERT INTO auth_identities (issuer, subject, user_id) VALUES ('https://test.invalid', $1, $2) RETURNING id",
@@ -58,45 +58,37 @@ test("accounts delete themselves after confirming the handle, and post counts ar
       body: body ? JSON.stringify(body) : undefined,
     });
 
-    const pending = await account("pending", "user", false);
-    const patched = await call(pending, "PATCH", "/api/profiles/me", { handle: "pending_new", displayName: "Corrected", bio: "Hi" });
+    const held = await account("held", "user", true);
+    const patched = await call(held, "PATCH", "/api/profiles/me", { handle: "held_new", displayName: "Corrected", bio: "Hi" });
     assert.equal(patched.status, 200);
     assert.equal((await patched.json()).displayName, "Corrected");
-    assert.equal((await call(pending, "PUT", "/api/paints/me", { paintId: null })).status, 200);
-    assert.equal((await call(pending, "DELETE", "/api/banners/me")).status, 204);
-    assert.equal((await call(pending, "PUT", "/auth/navigation", { userId: pending.id, items: ["feed"] })).status, 204);
-    const recent = await call(pending, "DELETE", `/api/avatars/recent/${randomUUID()}.avif`);
+    assert.equal((await call(held, "PUT", "/api/paints/me", { paintId: null })).status, 200);
+    assert.equal((await call(held, "DELETE", "/api/banners/me")).status, 204);
+    assert.equal((await call(held, "PUT", "/auth/navigation", { userId: held.id, items: ["feed"] })).status, 204);
+    const recent = await call(held, "DELETE", `/api/avatars/recent/${randomUUID()}.avif`);
     assert.notEqual(recent.status, 403);
-    const uploaded = await call(pending, "PUT", "/api/avatars/me", {});
+    const uploaded = await call(held, "PUT", "/api/avatars/me", {});
     assert.notEqual(uploaded.status, 403);
-    assert.equal((await call(pending, "PATCH", "/api/profiles/me", { bio: "x" }, "https://evil.invalid")).status, 403);
-    const exported = await call(pending, "GET", "/api/me/export");
+    assert.equal((await call(held, "PATCH", "/api/profiles/me", { bio: "x" }, "https://evil.invalid")).status, 403);
+    const exported = await call(held, "GET", "/api/me/export");
     assert.equal(exported.status, 200);
     await exported.arrayBuffer();
-    // Approval still gates everything social.
+    // A hold blocks everything social.
     for (const [method, path, body] of [
       ["POST", "/api/posts", { content: "hello" }],
       ["PUT", "/api/profiles/bob/follow"],
-      ["POST", "/api/invites", {}],
+      ["POST", "/api/invites/reset", {}],
     ]) {
-      const refused = await call(pending, method, path, body);
+      const refused = await call(held, method, path, body);
       assert.equal(refused.status, 403, path);
-      assert.deepEqual(await refused.json(), { error: "approval_required" });
+      assert.deepEqual(await refused.json(), { error: "account_on_hold" });
     }
-    await database.pool.query("UPDATE users SET banned_at = now() WHERE id = $1", [pending.id]);
-    assert.equal((await call(pending, "PATCH", "/api/profiles/me", { bio: "x" })).status, 403);
-    assert.equal((await call(pending, "PUT", "/api/paints/me", { paintId: null })).status, 403);
-    await database.pool.query("UPDATE users SET banned_at = NULL WHERE id = $1", [pending.id]);
-    const listener = new pg.Client({ connectionString: url.href });
-    await listener.connect();
-    let waitlistChanges = 0;
-    listener.on("notification", () => { waitlistChanges += 1; });
-    await listener.query("LISTEN live_waitlist");
-    assert.equal((await call(pending, "DELETE", "/api/profiles/me", { handle: "pending_new" })).status, 204);
-    await listener.query("SELECT 1");
-    await listener.end();
-    assert.equal(waitlistChanges, 1);
-    assert.equal((await database.pool.query("SELECT 1 FROM users WHERE id = $1", [pending.id])).rowCount, 0);
+    await database.pool.query("UPDATE users SET banned_at = now() WHERE id = $1", [held.id]);
+    assert.equal((await call(held, "PATCH", "/api/profiles/me", { bio: "x" })).status, 403);
+    assert.equal((await call(held, "PUT", "/api/paints/me", { paintId: null })).status, 403);
+    await database.pool.query("UPDATE users SET banned_at = NULL WHERE id = $1", [held.id]);
+    assert.equal((await call(held, "DELETE", "/api/profiles/me", { handle: "held_new" })).status, 204);
+    assert.equal((await database.pool.query("SELECT 1 FROM users WHERE id = $1", [held.id])).rowCount, 0);
 
     const { rows: [first] } = await database.pool.query(
       "INSERT INTO posts (author_id, content) VALUES ($1, 'one') RETURNING id", [alice.id]);

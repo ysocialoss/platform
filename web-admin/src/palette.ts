@@ -8,7 +8,7 @@ const keywords: Record<string, string> = {
   reports: 'flagged abuse reported queue',
   appeals: 'ban dispute review',
   safety: 'csam incidents illegal',
-  waitlist: 'approve signups pending registrations',
+  accounts: 'hold release alerts new spam unusual activity',
   flags: 'images nsfw flagged media',
   contact: 'messages inbox support mail',
   moderation: 'posts replies content',
@@ -17,7 +17,7 @@ const keywords: Record<string, string> = {
   changelog: 'release notes updates',
   activity: 'audit log staff history actions',
   system: 'status health services uptime',
-  invites: 'codes',
+  signups: 'pause registrations new accounts',
   events: 'competitions calendar',
 }
 

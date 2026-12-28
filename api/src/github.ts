@@ -3,7 +3,7 @@ import { Router } from "express";
 import { and, eq, gt } from "drizzle-orm";
 import { z } from "zod";
 import { AuthError } from "./auth/provider.ts";
-import { requireApprovedUser, requireUser, sessionToken } from "./auth/request.ts";
+import { requireActiveUser, requireUser, sessionToken } from "./auth/request.ts";
 import { hash, random } from "./auth/secrets.ts";
 import { db } from "./db/index.ts";
 import { githubConnections, githubLinkAttempts, users } from "./db/schema.ts";
@@ -24,15 +24,16 @@ router.use((_req, res, next) => {
 });
 
 router.get("/", async (req, res) => {
-  const { id } = await requireApprovedUser(req);
+  const { id } = await requireActiveUser(req);
   const [github] = await db.select(githubSettingsSelection).from(githubConnections)
     .where(eq(githubConnections.userId, id));
   res.json({ configured: githubConfigured, github: github ?? null });
 });
 
 router.post("/connect", async (req, res) => {
-  const { id } = await requireUser(req);
-  await limitUser("connect", id);
+  const viewer = await requireUser(req);
+  const id = viewer.id;
+  await limitUser("connect", viewer);
   if (!githubConfigured) throw new AuthError(503, "github_not_configured");
   const input = connectInput.safeParse(req.body);
   if (!input.success) throw new AuthError(400, "invalid_github_connection");
@@ -63,7 +64,7 @@ router.get("/callback", async (req, res) => {
   const redirect = (result: string) => res.redirect(`${returnPath}?github=${encodeURIComponent(result)}`);
   try {
     if (!githubConfigured) throw new AuthError(503, "github_not_configured");
-    const { id, handle } = await requireApprovedUser(req);
+    const { id, handle } = await requireActiveUser(req);
     const state = z.string().regex(/^(?:(?:profile|settings)\.)?[\w-]{43}$/).safeParse(req.query.state);
     if (!state.success) throw new AuthError(400, "github_invalid_state");
     const matchingAttempt = () => and(
@@ -88,11 +89,11 @@ router.get("/callback", async (req, res) => {
     const code = z.string().min(1).max(4096).safeParse(req.query.code);
     if (!code.success) throw new AuthError(400, "github_connection_failed");
     const identity = await exchangeGithubCode(code.data, attempt.verifier);
-    if ((await requireApprovedUser(req)).id !== id) throw new AuthError(400, "github_invalid_state");
+    if ((await requireActiveUser(req)).id !== id) throw new AuthError(400, "github_invalid_state");
     const connection = await db.transaction(async (tx) => {
-      const [owner] = await tx.select({ approvedAt: users.approvedAt, bannedAt: users.bannedAt })
+      const [owner] = await tx.select({ heldAt: users.heldAt, bannedAt: users.bannedAt })
         .from(users).where(eq(users.id, id)).for("update");
-      if (!owner?.approvedAt || owner.bannedAt) throw new AuthError(403, "github_invalid_state");
+      if (!owner || owner.heldAt || owner.bannedAt) throw new AuthError(403, "github_invalid_state");
       const [consumed] = await tx.delete(githubLinkAttempts).where(matchingAttempt())
         .returning({ userId: githubLinkAttempts.userId });
       if (!consumed) throw new AuthError(400, "github_invalid_state");
@@ -138,8 +139,9 @@ router.delete("/", async (req, res) => {
 });
 
 router.post("/refresh", async (req, res) => {
-  const { id } = await requireUser(req);
-  await limitUser("connect", id);
+  const viewer = await requireUser(req);
+  const id = viewer.id;
+  await limitUser("connect", viewer);
   const [connection] = await db.select({ id: githubConnections.id }).from(githubConnections)
     .where(eq(githubConnections.userId, id));
   if (!connection) throw new AuthError(404, "github_not_connected");

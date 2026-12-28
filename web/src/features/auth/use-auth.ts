@@ -10,41 +10,20 @@ import { clearRecentSearches } from "@/lib/search";
 import { ApiError, AuthApi } from "@ysocialoss/shared";
 import type { NamePaintPreference, Session, User } from "@/lib/shared-types";
 
-function approvalWelcomeKey(userId: string) {
-  return `approval-welcome:${userId}`;
-}
-
-function rememberPendingApproval(userId: string) {
-  try {
-    localStorage.setItem(approvalWelcomeKey(userId), "pending");
-  } catch {
-    // The live approval transition still works when storage is unavailable.
-  }
-}
-
-function hasPendingApprovalWelcome(userId: string) {
-  try {
-    return localStorage.getItem(approvalWelcomeKey(userId)) === "pending";
-  } catch {
-    return false;
-  }
-}
-
 export function useAuth() {
   const [session, setSession] = useState<Session | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [savingNamePaintsFor, setSavingNamePaintsFor] = useState<string>();
-  const [welcomeUserId, setWelcomeUserId] = useState<string>();
   useEffect(() => {
     setTranslationAvailable(
-      !!session?.authenticated && !session.needsOnboarding && !session.pendingApproval && session.translation,
+      !!session?.authenticated && !session.needsOnboarding && !session.onHold && session.translation,
     );
   }, [session]);
   const sessionRevision = useRef(0);
   const reload = useCallback(async (signal?: AbortSignal, current?: {
     id: string;
-    pendingApproval: boolean;
+    onHold: boolean;
     bannedAt: string | null;
   }) => {
     const startedAt = sessionRevision.current;
@@ -55,17 +34,10 @@ export function useAuth() {
         !current ||
         !result.authenticated ||
         result.needsOnboarding ||
-        result.pendingApproval !== current.pendingApproval ||
+        result.onHold !== current.onHold ||
         (result.ban?.at ?? null) !== current.bannedAt ||
         result.user.id !== current.id
       ) {
-        if (result.authenticated && !result.needsOnboarding) {
-          const id = result.user.id;
-          if (result.pendingApproval) rememberPendingApproval(id);
-          else if (!result.ban && (
-            (current?.id === id && current.pendingApproval) || hasPendingApprovalWelcome(id)
-          )) setWelcomeUserId(id);
-        }
         sessionRevision.current++;
         setSession(result);
       }
@@ -87,33 +59,16 @@ export function useAuth() {
   }, [session]);
   const bannedAt =
     session?.authenticated && !session.needsOnboarding ? session.ban?.at ?? null : null;
-  const pendingUserId =
-    session?.authenticated && !session.needsOnboarding && session.pendingApproval
-      ? session.user.id
-      : undefined;
+  const userId =
+    session?.authenticated && !session.needsOnboarding ? session.user.id : undefined;
+  const onHold = !!session?.authenticated && !session.needsOnboarding && session.onHold;
   useEffect(() => {
-    if (!pendingUserId) return;
+    if (!userId) return;
     const controller = new AbortController();
-    const check = () => void reload(controller.signal, { id: pendingUserId, pendingApproval: true, bannedAt });
-    const stop = AuthApi.watchApproval((event) => {
-      if (event !== "disconnected") check();
-    }, check);
-    return () => {
-      stop();
-      controller.abort();
-    };
-  }, [pendingUserId, bannedAt, reload]);
-  const activeUserId =
-    session?.authenticated && !session.needsOnboarding && !session.pendingApproval
-      ? session.user.id
-      : undefined;
-  useEffect(() => {
-    if (!activeUserId) return;
-    const controller = new AbortController();
-    const check = () => void reload(controller.signal, { id: activeUserId, pendingApproval: false, bannedAt });
+    const check = () => void reload(controller.signal, { id: userId, onHold, bannedAt });
     const unsubscribe = subscribeToLive({ onAccountChange: check, onResync: check });
     return () => { unsubscribe(); controller.abort(); };
-  }, [activeUserId, bannedAt, reload]);
+  }, [userId, onHold, bannedAt, reload]);
   async function act(operation: () => Promise<unknown>) {
     setBusy(true);
     setError("");
@@ -246,10 +201,6 @@ export function useAuth() {
       setSavingNamePaintsFor((current) => current === userId ? undefined : current);
     }
   }
-  const showApprovalWelcome =
-    session?.authenticated === true && !session.needsOnboarding &&
-    !session.pendingApproval && !session.ban && session.user.id === welcomeUserId;
-
   return {
     updateNavigationItems,
     updateFeedPersonalize,
@@ -263,16 +214,6 @@ export function useAuth() {
     error,
     busy,
     reload,
-    showApprovalWelcome,
-    dismissApprovalWelcome: () => {
-      if (!welcomeUserId) return;
-      try {
-        localStorage.removeItem(approvalWelcomeKey(welcomeUserId));
-      } catch {
-        // Dismiss the dialog for this visit even when storage is unavailable.
-      }
-      setWelcomeUserId(undefined);
-    },
     onboard: (
       handle: string,
       pronouns: string,
@@ -280,7 +221,6 @@ export function useAuth() {
       after?: (userId: string) => Promise<void>,
     ) => act(async () => {
       const user: User = await AuthApi.onboard(handle, pronouns, displayName);
-      rememberPendingApproval(user.id);
       await after?.(user.id);
     }),
     logout,

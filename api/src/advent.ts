@@ -2,7 +2,7 @@ import { Router } from "express";
 import { and, asc, eq, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { AuthError } from "./auth/provider.ts";
-import { requireApprovedUser, requireUser } from "./auth/request.ts";
+import { requireActiveUser, requireUser } from "./auth/request.ts";
 import { berlinDate, celebrationsNow } from "./berlin-time.ts";
 import { db } from "./db/index.ts";
 import { adventDoors, adventRewards } from "./db/schema.ts";
@@ -44,7 +44,7 @@ const rewardsOf = (userId: string) =>
     .orderBy(asc(adventRewards.year), asc(adventRewards.day));
 
 router.get("/rewards", async (req, res) => {
-  const user = await requireApprovedUser(req);
+  const user = await requireActiveUser(req);
   res.json({ rewards: await rewardsOf(user.id) });
 });
 
@@ -66,7 +66,7 @@ router.put("/rewards/:year/:day", async (req, res) => {
 });
 
 router.get("/:year", async (req, res) => {
-  const user = await requireApprovedUser(req);
+  const user = await requireActiveUser(req);
   const year = yearSchema.safeParse(req.params.year);
   if (!year.success) throw new AuthError(400, "invalid_advent_door");
   res.json({ year: year.data, opened: await openedDays(user.id, year.data) });

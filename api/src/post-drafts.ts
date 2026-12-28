@@ -2,7 +2,7 @@ import { Router } from "express";
 import { and, count, desc, eq, gt, inArray, isNull, notInArray, or } from "drizzle-orm";
 import { z } from "zod";
 import { AuthError } from "./auth/provider.ts";
-import { requireApprovedUser } from "./auth/request.ts";
+import { requireActiveUser } from "./auth/request.ts";
 import { db } from "./db/index.ts";
 import { type DraftGif, postDrafts, postImages, songs } from "./db/schema.ts";
 import { maxPostImages } from "./post-images.ts";
@@ -89,7 +89,7 @@ router.use((_req, res, next) => {
 });
 
 router.get("/", async (req, res) => {
-  const user = await requireApprovedUser(req);
+  const user = await requireActiveUser(req);
   const rows = await db
     .select()
     .from(postDrafts)
@@ -167,14 +167,14 @@ async function respond(row: DraftRow, userId: string) {
 }
 
 router.post("/", async (req, res) => {
-  const user = await requireApprovedUser(req);
+  const user = await requireActiveUser(req);
   const input = draftSchema.safeParse(req.body);
   if (!input.success) throw new AuthError(400, "invalid_draft");
   res.status(201).json(await respond(await save(user.id, input.data), user.id));
 });
 
 router.put("/:id", async (req, res) => {
-  const user = await requireApprovedUser(req);
+  const user = await requireActiveUser(req);
   const id = z.uuid().safeParse(req.params.id);
   if (!id.success) throw new AuthError(404, "draft_not_found");
   const input = draftSchema.safeParse(req.body);
@@ -183,7 +183,7 @@ router.put("/:id", async (req, res) => {
 });
 
 router.delete("/:id", async (req, res) => {
-  const user = await requireApprovedUser(req);
+  const user = await requireActiveUser(req);
   const id = z.uuid().safeParse(req.params.id);
   if (!id.success) throw new AuthError(404, "draft_not_found");
   await db.delete(postDrafts).where(and(eq(postDrafts.id, id.data.toLowerCase()), eq(postDrafts.userId, user.id)));

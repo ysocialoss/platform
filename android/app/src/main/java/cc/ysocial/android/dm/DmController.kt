@@ -31,7 +31,7 @@ import cc.ysocial.shared.dm.ConversationContext
 import cc.ysocial.shared.dm.OpenedNotification
 
 sealed interface DmState {
-    /** Signed out, or the account can't message (waitlisted or banned). */
+    /** Signed out, or the account can't message (on hold or banned). */
     data object Off : DmState
 
     data object Loading : DmState

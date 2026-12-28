@@ -36,8 +36,8 @@ import kotlinx.serialization.Serializable
  * it, so counts can be corrected to the server's. Writes are never retried automatically; liking
  * and reposting are idempotent, so calling again is safe.
  *
- * Common failures: `ApiError(401, "sign_in_required")`, `ApiError(403, "approval_required")` on the
- * waitlist, `ApiError(404, "post_not_found")`, and `429` when rate limited.
+ * Common failures: `ApiError(401, "sign_in_required")`, `ApiError(403, "account_on_hold")` while on
+ * hold, `ApiError(404, "post_not_found")`, and `429` when rate limited.
  */
 class PostsApi(
     private val client: HttpClient,

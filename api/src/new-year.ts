@@ -1,9 +1,9 @@
 import { randomInt } from "node:crypto";
 import { Router } from "express";
-import { and, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { AuthError } from "./auth/provider.ts";
-import { requireApprovedUser, requireUser } from "./auth/request.ts";
+import { requireActiveUser, requireUser } from "./auth/request.ts";
 import { celebrationsNow } from "./berlin-time.ts";
 import { notBlockedSql } from "./blocks.ts";
 import { db } from "./db/index.ts";
@@ -53,7 +53,7 @@ const rocketOf = async (userId: string, year: number) =>
     .where(and(eq(newYearRockets.year, year), eq(newYearRockets.userId, userId))))[0] ?? null;
 
 router.get("/rocket", async (req, res) => {
-  const user = await requireApprovedUser(req);
+  const user = await requireActiveUser(req);
   const at = celebrationsNow();
   const season = newYearSeason(at);
   if (!season) return void res.json({ rocket: null, open: false, invited: true });
@@ -69,7 +69,7 @@ router.put("/rocket", async (req, res) => {
   const user = await requireUser(req);
   const rocket = rocketSchema.safeParse(req.body);
   if (!rocket.success) throw new AuthError(400, "invalid_rocket");
-  await limitUser("new_year_rocket", user.id);
+  await limitUser("new_year_rocket", user);
   const at = celebrationsNow();
   const season = newYearSeason(at);
   if (!builderOpen(season, at)) throw new AuthError(409, "rocket_locked");
@@ -91,7 +91,7 @@ router.post("/invite", async (req, res) => {
 });
 
 router.get("/show", async (req, res) => {
-  const user = await requireApprovedUser(req);
+  const user = await requireActiveUser(req);
   const at = celebrationsNow();
   const season = newYearSeason(at);
   if (!showOpen(season, at)) throw new AuthError(409, "new_year_show_closed");
@@ -103,7 +103,6 @@ router.get("/show", async (req, res) => {
       .where(and(
         eq(newYearRockets.year, season.year),
         ne(newYearRockets.userId, user.id),
-        isNotNull(users.approvedAt),
         isNull(users.bannedAt),
         notBlockedSql(user.id, newYearRockets.userId),
         mutualsOnly ? mutualFollowSql(user.id, sql`${newYearRockets.userId}`) : undefined,

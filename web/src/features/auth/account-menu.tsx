@@ -166,7 +166,7 @@ export function AccountMenu({ auth }: { auth: AuthState }) {
   const user =
     session?.authenticated && !session.needsOnboarding ? session.user : null;
   const showMessages = session?.authenticated && !session.needsOnboarding &&
-    !session.pendingApproval && !session.ban &&
+    !session.onHold && !session.ban &&
     session.user.navigation?.includes("messages") === false;
   const showMessageBadge = showMessages && unread > 0;
   const adventNow = useAdventNow();
@@ -175,7 +175,7 @@ export function AccountMenu({ auth }: { auth: AuthState }) {
   const advent = useAdventState();
   const adventToday = adventDay(adventNow);
   const showAdvent = session?.authenticated && !session.needsOnboarding &&
-    !session.pendingApproval && !session.ban && adventSeason;
+    !session.onHold && !session.ban && adventSeason;
   const adventWaiting = showAdvent && advent.year === adventToday.year && adventToday.month === 11 &&
     adventToday.day <= ADVENT_DOORS && !advent.opened.has(adventToday.day);
   const unreadMessageLabel = `${unread} unread ${unread === 1 ? "message" : "messages"}`;

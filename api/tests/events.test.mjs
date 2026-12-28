@@ -92,7 +92,7 @@ test("events run through their stages with private submissions, review, voting a
     assert.equal((await call(adminBase)).status, 401);
     assert.equal((await call(adminBase, { user: alice })).status, 403);
     assert.equal((await call(adminBase, { user: moderator })).status, 200);
-    assert.deepEqual((await call("/api/admin/features", { user: moderator })).body.features.map((f) => f.id), ["invites", "events"]);
+    assert.deepEqual((await call("/api/admin/features", { user: moderator })).body.features.map((f) => f.id), ["signups", "events"]);
 
     assert.equal((await call(adminBase, { user: moderator, method: "POST", body: { slug: "logo-contest", title: "Logo contest" } })).status, 403);
     assert.equal((await call(adminBase, { user: admin, method: "POST", body: { slug: "new", title: "x" } })).status, 400);

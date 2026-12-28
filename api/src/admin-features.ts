@@ -1,16 +1,16 @@
 import { Router } from "express";
 import { requireStaff } from "./admin-access.ts";
-import invites from "./admin-feature-invites.ts";
+import signups from "./admin-feature-signups.ts";
 import eventsFeature from "./admin-feature-events.ts";
 
 type Feature = { id: string; title: string; description: string; router: Router };
 
 const features: Feature[] = [
   {
-    id: "invites",
-    title: "Invites",
-    description: "How many invites every member can send unless their own allowance was set.",
-    router: invites,
+    id: "signups",
+    title: "Signups",
+    description: "Pause new accounts, for example during a spam wave.",
+    router: signups,
   },
   {
     id: "events",

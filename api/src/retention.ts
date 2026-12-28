@@ -18,9 +18,14 @@ export const retentionRules = [
   { name: "contact_handled", sql: "delete from contact_messages where handled_at is not null and handled_at < now() - interval '3 months'" },
   { name: "contact_unhandled", sql: "delete from contact_messages where handled_at is null and created_at < now() - interval '12 months'" },
   { name: "auth_sessions", sql: "delete from auth_sessions where expires_at < now()" },
-  { name: "unfinished_signups", sql: `delete from auth_identities i where i.user_id is null and i.deleted_at is null
+  { name: "unfinished_signups", sql: `delete from auth_identities i where i.user_id is null and i.deleted_at is null and i.standing is null
     and i.last_sign_in_at < now() - interval '30 days'
     and not exists (select 1 from auth_sessions s where s.identity_id = i.id and s.expires_at > now())` },
+  { name: "unfinished_signups_blocked", sql: `update auth_identities i set deleted_at = now(), username = '', display_name = '', picture = null, pending_invite_code = null
+    where i.user_id is null and i.deleted_at is null and i.standing is not null and i.last_sign_in_at < now() - interval '30 days'
+    and not exists (select 1 from auth_sessions s where s.identity_id = i.id and s.expires_at > now())` },
+  { name: "identity_standing", sql: "update auth_identities set standing = null, standing_at = null where standing is not null and standing_at < now() - interval '12 months'" },
+  { name: "account_alerts", sql: "delete from account_alerts where created_at < now() - interval '12 months'" },
   { name: "oauth_transactions", sql: "delete from oauth_transactions where expires_at < now()" },
   { name: "post_drafts", sql: "delete from post_drafts where updated_at < now() - interval '365 days'" },
   { name: "cns_webhook_events", sql: "delete from cns_webhook_events where received_at < now() - interval '7 days'" },

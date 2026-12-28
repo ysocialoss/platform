@@ -319,7 +319,7 @@ private fun ReplyBar(
                 onClick = { interactions.promptForAccess(LoginPromptKind.Reply) },
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(stringResource(if (interactions.signedOut) R.string.sign_in_to_reply else R.string.awaiting_approval))
+                Text(stringResource(if (interactions.signedOut) R.string.sign_in_to_reply else R.string.on_hold))
             }
             return@Column
         }

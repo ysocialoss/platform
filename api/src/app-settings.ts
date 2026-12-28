@@ -1,6 +1,5 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { env } from "./config.ts";
 import { db } from "./db/index.ts";
 import { appSettings } from "./db/schema.ts";
 
@@ -9,10 +8,10 @@ type Writer = Pick<typeof db, "insert" | "delete">;
 
 export type Setting<T> = { key: string; schema: z.ZodType<T>; standard: () => T };
 
-export const inviteAllowanceSetting: Setting<number> = {
-  key: "invites.default_allowance",
-  schema: z.int().min(0).max(1000),
-  standard: () => env.INVITES_PER_USER,
+export const signupsOpenSetting: Setting<boolean> = {
+  key: "signups.open",
+  schema: z.boolean(),
+  standard: () => true,
 };
 
 export async function storedSetting<T>(database: Reader, setting: Setting<T>): Promise<T | null> {

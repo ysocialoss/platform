@@ -74,7 +74,7 @@ export default function Overview({ data, queues, onOpenModeration, onNavigate, o
       {available(status.community) && <Card className="admin-metric">
         <Text className={Classes.TEXT_MUTED}>Community</Text>
         <strong className="overview-metric-number">{status.community.activeSessions.toLocaleString()}</strong>
-        <Text className={Classes.TEXT_MUTED}>active sessions · {status.community.users.pendingApproval} awaiting approval · {status.community.users.banned} banned</Text>
+        <Text className={Classes.TEXT_MUTED}>active sessions · {status.community.users.onHold} on hold · {status.community.users.banned} banned</Text>
         <BarChart data={status.community.signupsByDay} label="Signups, 14 days" unit="signups" />
       </Card>}
       {available(status.community) && <Card className="admin-metric">

@@ -18,9 +18,7 @@ export type LivePost = {
   reposted?: boolean;
 };
 
-export type LiveAudience = "feed" | "waitlist" | { approvalFor: string } | { feedFor: string };
-const isFeedAudience = (audience: LiveAudience) =>
-  audience === "feed" || (typeof audience === "object" && "feedFor" in audience);
+export type LiveAudience = "feed" | { feedFor: string };
 const streams = new Map<Response, LiveAudience>();
 
 function write(stream: Response, frame: string) {
@@ -63,10 +61,6 @@ export async function publishLiveChange(tx: Transaction, ids: string[]) {
   await tx.execute(
     sql`select pg_notify('live_changes', ${JSON.stringify({ ids: unique })})`,
   );
-}
-
-export async function publishWaitlistChange(tx: Transaction, approvedUserId = "") {
-  await tx.execute(sql`select pg_notify('live_waitlist', ${approvedUserId})`);
 }
 
 export async function publishAccountChange(tx: Transaction, userId: string) {
@@ -130,14 +124,6 @@ export function startLiveEvents(dm?: {
       retry();
     };
     next.on("notification", (message) => {
-      if (message.channel === "live_waitlist") {
-        broadcast("event: waitlist\ndata: {}\n\n", (audience) => audience === "waitlist");
-        if (message.payload) {
-          broadcast("event: approval\ndata: {}\n\n",
-            (audience) => typeof audience === "object" && "approvalFor" in audience && audience.approvalFor === message.payload);
-        }
-        return;
-      }
       if (message.channel === "live_dm") {
         if (message.payload) dm?.receive(message.payload);
         return;
@@ -145,12 +131,12 @@ export function startLiveEvents(dm?: {
       if (message.channel === "live_account") {
         if (message.payload) dm?.disconnect(message.payload);
         broadcast("event: account\ndata: {}\n\n", (audience) =>
-          typeof audience === "object" && (("feedFor" in audience ? audience.feedFor : audience.approvalFor) === message.payload));
+          typeof audience === "object" && audience.feedFor === message.payload);
         return;
       }
       const event = CHANNELS[message.channel as keyof typeof CHANNELS];
       if (event && message.payload)
-        broadcast(`event: ${event}\ndata: ${message.payload}\n\n`, isFeedAudience);
+        broadcast(`event: ${event}\ndata: ${message.payload}\n\n`);
     });
     next.on("error", lose);
     next.on("end", lose);
@@ -158,12 +144,11 @@ export function startLiveEvents(dm?: {
       await next.connect();
       for (const channel of Object.keys(CHANNELS))
         await next.query(`listen ${channel}`);
-      await next.query("listen live_waitlist");
       await next.query("listen live_account");
       if (dm) await next.query("listen live_dm");
       if (!stopped && !lost) dm?.setListening(true);
       delay = 500;
-      broadcast("event: resync\ndata: {}\n\n", (audience) => connectedBefore || !isFeedAudience(audience));
+      if (connectedBefore) broadcast("event: resync\ndata: {}\n\n");
       connectedBefore = true;
       if (stopped) lose();
     } catch {

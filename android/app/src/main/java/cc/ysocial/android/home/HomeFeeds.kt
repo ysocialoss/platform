@@ -12,7 +12,7 @@ class HomeFeeds(
 
     /**
      * Loads everything again for another viewer. [viewerId] is null for those who can't follow
-     * anyone: signed out, or on the waitlist. Following continues where they stopped reading.
+     * anyone: signed out, or on hold. Following continues where they stopped reading.
      */
     fun viewerChanged(viewerId: String?) {
         this.viewerId = viewerId

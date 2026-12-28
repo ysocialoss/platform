@@ -110,7 +110,7 @@ export function useFeed(
     return () => window.clearTimeout(timer);
   }, [enteringIds]);
   const onboarded = !!session?.authenticated && !session.needsOnboarding;
-  const readOnly = onboarded && (session.pendingApproval || !!session.ban);
+  const readOnly = onboarded && (session.onHold || !!session.ban);
   const canPost = onboarded && !readOnly;
   const load = useCallback(
     async (cursor?: string, signal?: AbortSignal, revalidate = false) => {
@@ -358,7 +358,7 @@ export function useFeed(
     if (
       !session?.authenticated ||
       session.needsOnboarding ||
-      session.pendingApproval ||
+      session.onHold ||
       session.ban ||
       (!content && !gif && !poll && !voice && !song && !imageIds.length) ||
       Array.from(content).length > 2000 ||
@@ -397,7 +397,7 @@ export function useFeed(
     if (
       !session?.authenticated ||
       session.needsOnboarding ||
-      session.pendingApproval ||
+      session.onHold ||
       session.ban ||
       (!content && !gif && !poll && !voice && !song && !imageIds.length) ||
       Array.from(content).length > 2000 ||

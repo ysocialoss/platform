@@ -1,6 +1,7 @@
 import type { Request, RequestHandler } from "express";
 import ipaddr from "ipaddr.js";
 import type { QueryConfig } from "pg";
+import { isNewAccount, raiseAlert, type Viewer } from "./account-alerts.ts";
 import { AuthError } from "./auth/provider.ts";
 import { env } from "./config.ts";
 import { pool } from "./db/index.ts";
@@ -29,7 +30,6 @@ export const policies = {
   song_search: { limit: 150, windowMs: 10 * minute, code: "song_search_limit" },
   profile_update: { limit: 30, windowMs: hour },
   invite: { limit: 10, windowMs: hour },
-  invite_redeem_ip: { limit: 10, windowMs: hour },
   connect: { limit: 20, windowMs: hour },
   appeal: { limit: 5, windowMs: 24 * hour },
   voice_state: { limit: 120, windowMs: minute },
@@ -37,6 +37,18 @@ export const policies = {
 } satisfies Record<string, Policy>;
 
 export type PolicyName = keyof typeof policies;
+
+type NewAccountPolicy = { label: string; limit: number; windowMs: number; daily: number };
+const day = 24 * hour;
+
+export const newAccountPolicies: Partial<Record<PolicyName, NewAccountPolicy>> = {
+  post_create: { label: "posts and replies", limit: 6, windowMs: 10 * minute, daily: 60 },
+  reaction: { label: "reactions", limit: 60, windowMs: 10 * minute, daily: 600 },
+  follow: { label: "follows", limit: 20, windowMs: hour, daily: 80 },
+  dm_conversation: { label: "new conversations", limit: 5, windowMs: hour, daily: 15 },
+  dm_message: { label: "messages", limit: 30, windowMs: minute, daily: 600 },
+  upload: { label: "uploads", limit: 15, windowMs: hour, daily: 60 },
+};
 
 export class RateLimitError extends AuthError {
   readonly retryAfterSeconds: number;
@@ -56,34 +68,52 @@ const consumeSql = `INSERT INTO rate_limits (key, window_start, hits) VALUES ($1
     window_start = excluded.window_start
   RETURNING hits`;
 
-// Counts one hit for subject under the policy and throws RateLimitError once the window is full.
 // A failing or slow counter query lets the request through: limits must not turn into an outage.
-export async function consume(name: PolicyName, subject: string, now = Date.now()) {
-  if (!env.RATE_LIMITS_ENABLED) return;
-  const policy: Policy = policies[name];
-  const windowStart = Math.floor(now / policy.windowMs) * policy.windowMs;
-  let hits: number;
+async function hit(key: string, name: PolicyName, windowMs: number, now: number) {
+  const windowStart = Math.floor(now / windowMs) * windowMs;
   try {
     // pg supports per-query timeouts, but @types/pg only declares the client option.
     const query: QueryConfig & { query_timeout: number } = {
       text: consumeSql,
-      values: [`${name}:${subject}`, new Date(windowStart)],
+      values: [key, new Date(windowStart)],
       query_timeout: 500,
     };
     const { rows } = await pool.query<{ hits: number }>(query);
-    hits = rows[0]?.hits ?? 0;
+    return rows[0]?.hits ?? 0;
   } catch {
     console.error({ event: "rate_limit_unavailable", policy: name });
-    return;
+    return 0;
   }
+}
+
+function reject(name: PolicyName, code: string, limit: number, windowMs: number, now: number): never {
+  console.warn({ event: "rate_limited", policy: name, code });
+  const windowEnd = (Math.floor(now / windowMs) + 1) * windowMs;
+  throw new RateLimitError(code, Math.max(1, Math.ceil((windowEnd - now) / 1000)), limit, windowMs / 1000);
+}
+
+// Counts one hit for subject under the policy and throws RateLimitError once the window is full.
+export async function consume(name: PolicyName, subject: string, now = Date.now(), onOver?: (hits: number) => Promise<void>) {
+  if (!env.RATE_LIMITS_ENABLED) return;
+  const policy: Policy = policies[name];
+  const hits = await hit(`${name}:${subject}`, name, policy.windowMs, now);
   if (hits <= policy.limit) return;
-  console.warn({ event: "rate_limited", policy: name });
-  throw new RateLimitError(
-    policy.code ?? "rate_limited",
-    Math.max(1, Math.ceil((windowStart + policy.windowMs - now) / 1000)),
-    policy.limit,
-    policy.windowMs / 1000,
-  );
+  await onOver?.(hits);
+  reject(name, policy.code ?? "rate_limited", policy.limit, policy.windowMs, now);
+}
+
+async function limitNewAccount(name: PolicyName, viewer: Viewer, policy: NewAccountPolicy, now: number) {
+  const hits = await hit(`new:${name}:${viewer.id}`, name, policy.windowMs, now);
+  if (hits > policy.limit) {
+    // The counter reaches this value once per window, so replicas cannot raise the alert twice.
+    if (hits === policy.limit * 2) await raiseAlert(viewer.id, "rate_limit", `Kept going at twice the new account limit for ${policy.label}`);
+    reject(name, "new_account_limited", policy.limit, policy.windowMs, now);
+  }
+  const today = await hit(`new_day:${name}:${viewer.id}`, name, day, now);
+  if (today > policy.daily) {
+    if (today === policy.daily + 1) await raiseAlert(viewer.id, "daily_block", `Reached the daily new account limit of ${policy.daily} ${policy.label}`);
+    reject(name, "new_account_blocked", policy.daily, day, now);
+  }
 }
 
 // IPv6 clients usually control a whole /64, so they share one counter.
@@ -99,7 +129,16 @@ export function clientKey(req: Pick<Request, "ip">) {
   }
 }
 
-export const limitUser = (name: PolicyName, userId: string) => consume(name, userId);
+export async function limitUser(name: PolicyName, viewer: Viewer, now = Date.now()) {
+  if (!env.RATE_LIMITS_ENABLED) return;
+  const watched = viewer.role === "user" ? newAccountPolicies[name] : undefined;
+  if (watched && isNewAccount(viewer, now)) await limitNewAccount(name, viewer, watched, now);
+  await consume(name, viewer.id, now, async (hits) => {
+    if (watched && hits === policies[name].limit * 2)
+      await raiseAlert(viewer.id, "rate_limit", `Kept going at twice the limit for ${watched.label}`);
+  });
+}
+
 export const limitIp = (name: PolicyName, req: Pick<Request, "ip">) => consume(name, clientKey(req));
 
 export const ipBaseline: RequestHandler = async (req, _res, next) => {

@@ -7,7 +7,7 @@ import { db } from "./db/index.ts";
 import { activeMemberIds } from "./dm-members.ts";
 import { dmConversations, dmMessages, moderationActivity, posts, reports, users } from "./db/schema.ts";
 import { eraseDmMessage } from "./dm-removal.ts";
-import { publishAccountChange, publishWaitlistChange } from "./live-events.ts";
+import { publishAccountChange } from "./live-events.ts";
 import { removePost } from "./post-removal.ts";
 import { reportReasons } from "./reports.ts";
 import { clearProfileMedia, flushMediaDeletions } from "./storage/media-lifecycle.ts";
@@ -200,11 +200,11 @@ router.post("/:id/resolve", async (req, res) => {
 
     const lockIds = [...new Set([viewer.id, ...(report.targetUserId ? [report.targetUserId] : [])])];
     const locked = await tx.select({
-      id: users.id, role: users.role, handle: users.handle, bannedAt: users.bannedAt, approvedAt: users.approvedAt,
+      id: users.id, role: users.role, handle: users.handle, bannedAt: users.bannedAt, heldAt: users.heldAt,
       avatarKey: users.avatarKey, bannerKey: users.bannerKey,
     }).from(users).where(inArray(users.id, lockIds)).orderBy(users.id).for("update");
     const actor = locked.find((user) => user.id === viewer.id);
-    if (!actor?.approvedAt || actor.bannedAt || (actor.role !== "admin" && actor.role !== "moderator"))
+    if (!actor || actor.heldAt || actor.bannedAt || (actor.role !== "admin" && actor.role !== "moderator"))
       throw new AuthError(403, "staff_required");
     if (accountAction && actor.role !== "admin") throw new AuthError(403, "admin_required");
     if (change.removeContent && !canRemoveReportedContent(actor, report))
@@ -262,11 +262,10 @@ router.post("/:id/resolve", async (req, res) => {
       if (!owner) throw new AuthError(404, "user_not_found");
       if (owner.id === actor.id) throw new AuthError(409, "protected_account");
       if (!owner.bannedAt) {
-        await tx.update(users).set({ bannedAt: new Date(), banReason: change.ban.reason }).where(eq(users.id, owner.id));
+        await tx.update(users).set({ bannedAt: new Date(), banReason: change.ban.reason, heldAt: null, holdReason: null }).where(eq(users.id, owner.id));
         await log("banUser", owner.id, change.ban.reason);
         await publishAccountChange(tx, owner.id);
         await publishUserPostVisibility(tx, owner.id);
-        if (!owner.approvedAt) await publishWaitlistChange(tx);
         actions.push("banned user");
         if (change.ground) await decide("ban", "user", owner.id, change.ban.reason);
       }

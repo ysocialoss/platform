@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { config } from "dotenv";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
+import { withDatabase } from "./helpers/api.mjs";
 
 config({ path: new URL("../.env", import.meta.url), quiet: true });
 
@@ -21,6 +22,15 @@ test("staging refuses production origins", () => {
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /STAGING_LOGIN is not allowed on a production origin/);
 });
+
+test("the seed command fills an empty database", () => withDatabase(async (databaseUrl) => {
+  const result = spawnSync(process.execPath, ["src/staging/cli.ts", "--profile", "minimal"], {
+    cwd: fileURLToPath(new URL("..", import.meta.url)),
+    env: { ...process.env, STAGING_LOGIN: "true", NODE_ENV: "development", APP_ORIGIN: "http://localhost:3000", DATABASE_URL: databaseUrl },
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 0, result.stderr);
+}));
 
 test("staging seed and persona login", async (t) => {
   const connection = new pg.Pool({ connectionString: process.env.DATABASE_URL });

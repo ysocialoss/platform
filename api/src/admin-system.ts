@@ -117,7 +117,7 @@ async function community() {
   const [counts] = await rows<Record<string, string>>(sql`
     select
       count(*) as users,
-      count(*) filter (where approved_at is null) as pending,
+      count(*) filter (where held_at is not null and banned_at is null) as held,
       count(*) filter (where banned_at is not null) as banned,
       count(*) filter (where role = 'admin') as admins,
       count(*) filter (where role = 'moderator') as moderators,
@@ -133,7 +133,7 @@ async function community() {
   const [signups, postSeries] = await Promise.all([series("users"), series("posts")]);
   return {
     users: {
-      total: num(counts.users), pendingApproval: num(counts.pending), banned: num(counts.banned),
+      total: num(counts.users), onHold: num(counts.held), banned: num(counts.banned),
       admins: num(counts.admins), moderators: num(counts.moderators), ogs: num(counts.ogs), signups7d: num(counts.signups_7d),
     },
     posts: {
@@ -158,7 +158,7 @@ async function moderation() {
       (select count(*) from post_image_flags where created_at >= now() - interval '7 days') as flags_7d,
       (select count(*) from moderation_activity where created_at >= now() - interval '1 day') as actions_24h,
       (select count(*) from moderation_activity where created_at >= now() - interval '7 days') as actions_7d,
-      (select count(*) from users where approved_at is null) as waitlist`);
+      (select count(*) from users where held_at is not null and banned_at is null) as held`);
   const byReason = await rows<{ reason: string; count: string }>(sql`
     select reason, count(*) as count from reports where status = 'open' group by reason order by count(*) desc`);
   return {
@@ -169,7 +169,7 @@ async function moderation() {
     imageFlags7d: num(row.flags_7d),
     actions24h: num(row.actions_24h),
     actions7d: num(row.actions_7d),
-    waitlist: num(row.waitlist),
+    held: num(row.held),
     openByReason: byReason.map((item) => ({ reason: item.reason, count: num(item.count) })),
   };
 }

@@ -1,7 +1,7 @@
 export const stagingIssuer = "staging";
 export const stagingScope = "staging";
 
-export type PersonaState = "onboarding" | "waiting" | "active" | "banned";
+export type PersonaState = "onboarding" | "held" | "active" | "banned";
 
 export type Persona = {
   name: string;
@@ -13,7 +13,7 @@ export type Persona = {
 
 export const personas = [
   { name: "newbie", displayName: "Newbie", role: "user", state: "onboarding", description: "Signed in, has not created a profile yet" },
-  { name: "waiting", displayName: "Waiting", role: "user", state: "waiting", description: "Has a profile and waits for approval" },
+  { name: "held", displayName: "Held", role: "user", state: "held", description: "On hold after unusual activity, can only browse" },
   { name: "creator", displayName: "Creator", role: "user", state: "active", description: "Writes many posts, replies and polls" },
   { name: "popular", displayName: "Popular", role: "user", state: "active", description: "Many followers and a full notification inbox" },
   { name: "blocker", displayName: "Blocker", role: "user", state: "active", description: "Has blocked @blocked" },

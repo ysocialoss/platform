@@ -43,7 +43,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { IconButtonTooltip, IconLink } from "@/components/ui/icon-button";
 import { Feed } from "@/features/feed/feed";
 import { TrendingTopicsStrip } from "@/components/account/trending-topics";
-import { Account, ApprovalBanner } from "@/features/auth/account";
+import { Account, HoldBanner } from "@/features/auth/account";
 import { useSessionHint } from "@/features/auth/session-hint";
 import { LoginPromptDialog } from "@/features/auth/login-prompt-dialog";
 import { loginPageHref } from "@/features/auth/login-prompt";
@@ -146,7 +146,7 @@ function AppShell() {
     [namePaintsDisabled, namePaintAnimationsDisabled],
   );
   useSearchShortcut();
-  const chatEnabled = !!auth.session?.authenticated && !auth.session.needsOnboarding && !auth.session.pendingApproval && !auth.session.ban;
+  const chatEnabled = !!auth.session?.authenticated && !auth.session.needsOnboarding && !auth.session.onHold && !auth.session.ban;
   usePresenceSync(chatEnabled ? viewerId : null);
   useChatCallSync(chatEnabled ? viewerId : null);
   useMessageSound(chatEnabled ? viewerId : null, viewer?.handle ?? null);
@@ -155,14 +155,14 @@ function AppShell() {
   useEffect(() => () => void leaveVoiceChat(), [viewerId]);
   const tracking = Boolean(
     viewer && auth.session?.authenticated && !auth.session.needsOnboarding &&
-      !auth.session.pendingApproval && !auth.session.ban && viewer.feedPersonalize &&
+      !auth.session.onHold && !auth.session.ban && viewer.feedPersonalize &&
       !auth.session.feedChoiceNeeded && auth.session.termsCurrent !== false,
   );
   useEffect(() => {
     setFeedTracking(tracking);
   }, [tracking]);
-  const awaitingApproval = auth.session?.authenticated && !auth.session.needsOnboarding
-    && auth.session.pendingApproval && !auth.session.ban;
+  const onHold = auth.session?.authenticated && !auth.session.needsOnboarding
+    && auth.session.onHold && !auth.session.ban;
   // State, not a ref: the section is recreated when the signed-in session
   // arrives, and the scroll listeners must follow the live element.
   const [scroller, setScroller] = useState<HTMLElement | null>(null);
@@ -183,7 +183,7 @@ function AppShell() {
     .profileHandle;
   const messagesLayout = !!matchPath("/messages/*", pathname) &&
     (auth.session === null ? !auth.error :
-      auth.session.authenticated && !auth.session.needsOnboarding && !auth.session.pendingApproval && !auth.session.ban);
+      auth.session.authenticated && !auth.session.needsOnboarding && !auth.session.onHold && !auth.session.ban);
   const threadView = messagesLayout && pathname.replace(/\/+$/, "") !== "/messages";
   const eventsLayout = matchPath("/events/*", pathname) !== null || pathname.replace(/\/+$/, "") === "/events";
   const sessionHint = useSessionHint(auth.session);
@@ -328,14 +328,13 @@ function AppShell() {
       key={viewerId ?? "anonymous"}
       userId={viewerId}
       canWrite={
-        !!auth.session?.authenticated && !auth.session.needsOnboarding && !auth.session.pendingApproval && !auth.session.ban
+        !!auth.session?.authenticated && !auth.session.needsOnboarding && !auth.session.onHold && !auth.session.ban
       }
-      holdPrompt={auth.showApprovalWelcome}
     >
      <DmUnreadProvider
       userId={viewerId}
       enabled={
-        !!auth.session?.authenticated && !auth.session.needsOnboarding && !auth.session.pendingApproval && !auth.session.ban
+        !!auth.session?.authenticated && !auth.session.needsOnboarding && !auth.session.onHold && !auth.session.ban
       }
      >
       <ViewerIdContext.Provider value={viewerId}>
@@ -361,26 +360,26 @@ function AppShell() {
         }
       >
         {!threadView && !fullPage && <MobileHeader auth={auth} onLogoClick={handleLogoClick} />}
-        {awaitingApproval && !authPage && <div aria-hidden="true" className="h-[calc(4rem+env(safe-area-inset-top))] shrink-0 md:hidden" />}
+        {onHold && !authPage && <div aria-hidden="true" className="h-[calc(4rem+env(safe-area-inset-top))] shrink-0 md:hidden" />}
         {/* The mobile header floats over the page, so a visible banner must start below it. */}
         <div
           className={cn(
             "relative z-40 shrink-0",
-            !threadView && !awaitingApproval && "max-md:has-[[data-top-banner]]:mt-[calc(4rem+env(safe-area-inset-top))]",
+            !threadView && !onHold && "max-md:has-[[data-top-banner]]:mt-[calc(4rem+env(safe-area-inset-top))]",
           )}
         >
           {!fullPage && <ConnectionBanner />}
           <UpdateBanner signedIn={Boolean(viewer)} />
-          <RecoveryBanner signedIn={Boolean(viewer) && !awaitingApproval && !threadView} />
+          <RecoveryBanner signedIn={Boolean(viewer) && !onHold && !threadView} />
         </div>
         <ChangelogDialog />
         <AdventCalendar
           signedIn={
-            !!auth.session?.authenticated && !auth.session.needsOnboarding && !auth.session.pendingApproval && !auth.session.ban
+            !!auth.session?.authenticated && !auth.session.needsOnboarding && !auth.session.onHold && !auth.session.ban
           }
           viewer={viewer}
         />
-        {awaitingApproval && !authPage && <ApprovalBanner />}
+        {onHold && !authPage && <HoldBanner />}
         <main
           className={cn(
             "grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden md:divide-x md:divide-border",
@@ -413,7 +412,7 @@ function AppShell() {
                       : "max-md:pt-[calc(4rem+env(safe-area-inset-top))] max-md:pb-[calc(4.5rem+env(safe-area-inset-bottom))] max-md:group-has-[[data-top-banner]]/app:pt-0!",
                   )
                 : "content-scroll min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-y-contain px-4 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] has-[[data-skeleton-scroll-lock]]:overflow-y-hidden sm:px-10 sm:pt-6 md:pb-6 lg:px-12",
-              !messagesLayout && !fullPage && (awaitingApproval ? "max-md:pt-3" : "max-md:pt-[calc(4.75rem+env(safe-area-inset-top))] max-md:group-has-[[data-top-banner]]/app:pt-3!"),
+              !messagesLayout && !fullPage && (onHold ? "max-md:pt-3" : "max-md:pt-[calc(4.75rem+env(safe-area-inset-top))] max-md:group-has-[[data-top-banner]]/app:pt-3!"),
             )}
           >
             <Account auth={auth} />
@@ -596,6 +595,7 @@ function OnboardingRoute({ auth }: { auth: AuthState }) {
       auth={auth}
       suggestedHandle={session.suggestedHandle}
       suggestedDisplayName={session.suggestedDisplayName}
+      signup={session.signup}
     />
   );
 }

@@ -69,9 +69,9 @@ class FeedApiTest {
     fun followingNeedsAnApprovedAccount() = runTest {
         val api = api { request ->
             assertEquals("https://api.example.com/api/feed/following", request.url.toString())
-            respond("""{"error": "approval_required"}""", HttpStatusCode.Forbidden, jsonHeaders)
+            respond("""{"error": "account_on_hold"}""", HttpStatusCode.Forbidden, jsonHeaders)
         }
-        assertEquals("approval_required", assertFailsWith<ApiError> { api.following() }.code)
+        assertEquals("account_on_hold", assertFailsWith<ApiError> { api.following() }.code)
     }
 
     @Test

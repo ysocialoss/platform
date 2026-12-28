@@ -10,7 +10,7 @@ export async function readQueueCounts(isAdmin: boolean) {
     select
       (select count(*) from reports where status = 'open') as reports,
       (select count(*) from moderation_appeals where status = 'open') as appeals,
-      (select count(*) from users where approved_at is null and banned_at is null) as waitlist,
+      (select count(*) from users where held_at is not null and banned_at is null) as held,
       (select count(*) from post_image_flags where created_at > ${imageFlagCutoff().toISOString()}) as flags,
       (select count(*) from contact_messages where handled_at is null) as contact,
       (select count(*) from csam_incidents where bka_ref is null) as safety`);

@@ -100,6 +100,7 @@ await test("avatar upload, persistence, access, and failures", async (t) => {
     await migrate(db, {
       migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)),
     });
+    await pool.query("ALTER TABLE users ALTER COLUMN new_until DROP DEFAULT");
     const {
       rows: [alice],
     } = await pool.query(

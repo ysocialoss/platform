@@ -43,11 +43,12 @@ export type Session =
       suggestedHandle: string;
       suggestedDisplayName: string;
       termsVersion: string;
+      signup: "open" | "paused" | "blocked";
     }
   | {
       authenticated: true;
       needsOnboarding: false;
-      pendingApproval: boolean;
+      onHold: boolean;
       translation: boolean;
       ban: {
         /** ISO 8601. */

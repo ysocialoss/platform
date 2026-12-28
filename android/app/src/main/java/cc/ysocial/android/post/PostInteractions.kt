@@ -33,15 +33,15 @@ private val Post.loadedState get() = PostState(liked, likes, reposted, reposts, 
  * post shows the same in the feed and on the profile, until that post is loaded again with
  * different data (the fresh data wins then).
  *
- * Signed out, an action opens [signInPrompt] instead; signed in but still waiting for approval,
- * it opens [approvalPrompt].
+ * Signed out, an action opens [signInPrompt] instead; signed in but on hold,
+ * it opens [holdPrompt].
  */
 class PostInteractions(
     private val api: PostsApi,
     private val scope: CoroutineScope,
     private val signedIn: () -> Boolean,
-    /** Off the waitlist. Only asked when [signedIn]. */
-    private val approved: () -> Boolean = { true },
+    /** On hold. Only asked when [signedIn]. */
+    private val onHold: () -> Boolean = { false },
     /** Who's signed in, as their own pending posts show them. */
     private val viewer: () -> PostAuthor? = { null },
 ) {
@@ -57,8 +57,8 @@ class PostInteractions(
     var signInPrompt by mutableStateOf<LoginPrompt?>(null)
         private set
 
-    /** Set when a waitlisted viewer tried to act; the UI explains they have to wait for approval. */
-    var approvalPrompt by mutableStateOf(false)
+    /** Set when a viewer on hold tried to act; the UI explains why they can't. */
+    var holdPrompt by mutableStateOf(false)
         private set
 
     private val replyErrors = mutableStateMapOf<String, ApiError>()
@@ -144,17 +144,17 @@ class PostInteractions(
     }
 
     /**
-     * Whether the viewer can like, reply, repost and post: signed in and approved. Otherwise the
+     * Whether the viewer can like, reply, repost and post: signed in and not on hold. Otherwise the
      * composer offers [promptForAccess] instead.
      */
-    val canReply: Boolean get() = signedIn() && approved()
+    val canReply: Boolean get() = signedIn() && !onHold()
 
-    /** Signed out; [canReply] is false for this or for waiting on approval. */
+    /** Signed out; [canReply] is false for this or for being on hold. */
     val signedOut: Boolean get() = !signedIn()
 
-    /** Asks a signed-out viewer to sign in, or tells a waitlisted one to wait for approval. */
+    /** Asks a signed-out viewer to sign in, or tells one on hold why they can't. */
     fun promptForAccess(kind: LoginPromptKind = LoginPromptKind.Post, name: String? = null) {
-        if (signedIn()) approvalPrompt = true else signInPrompt = LoginPrompt(kind, name)
+        if (signedIn()) holdPrompt = true else signInPrompt = LoginPrompt(kind, name)
     }
 
     fun clearReplyError(threadId: String) {
@@ -270,8 +270,8 @@ class PostInteractions(
         signInPrompt = null
     }
 
-    fun dismissApprovalPrompt() {
-        approvalPrompt = false
+    fun dismissHoldPrompt() {
+        holdPrompt = false
     }
 
     private inline fun whenSignedIn(kind: LoginPromptKind, action: () -> Unit) {

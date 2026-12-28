@@ -206,7 +206,7 @@ export function ProfileCard({
               </DialogTrigger>
               <ProfileEditDialogContent
                 saving={saving}
-                showConnections={!session.pendingApproval}
+                showConnections={!session.onHold}
                 paint={
                   <PaintPicker
                     user={user}

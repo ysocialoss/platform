@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, Navigate, useLocation } from "react-router";
 import { Clock, RotateCcw } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -11,20 +11,22 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { toast } from "@/components/ui/toast-manager";
 import { AccountGates, ModerationNoticeBanner } from "@/features/legal/account-gates";
 import type { AuthState } from "./use-auth";
 
-export function ApprovalBanner() {
+export function HoldBanner() {
   return (
     <Alert className="flex shrink-0 items-center justify-center gap-2 rounded-none border-x-0 border-t-0 py-1.5">
       <AlertTitle className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
         <Clock className="size-4" aria-hidden="true" />
-        You're on the waitlist.
+        Your account is on hold.
       </AlertTitle>
       <AlertDescription className="hidden whitespace-nowrap sm:block">
-        Look around, we'll let you know when you're in.
+        Look around while our team checks it.
       </AlertDescription>
+      <Link to="/moderation" className="shrink-0 text-sm font-medium underline underline-offset-4">
+        See why
+      </Link>
     </Alert>
   );
 }
@@ -32,12 +34,6 @@ export function ApprovalBanner() {
 export function Account({ auth }: { auth: AuthState }) {
   const { session } = auth;
   const location = useLocation();
-  const { showApprovalWelcome, dismissApprovalWelcome } = auth;
-  useEffect(() => {
-    if (!showApprovalWelcome) return;
-    toast.add({ type: "success", title: "You're in!", description: "You're off the waitlist. Go say hi." });
-    dismissApprovalWelcome();
-  }, [showApprovalWelcome, dismissApprovalWelcome]);
   const onLegalPage = ["/legal/", "/contact", "/report"].some((prefix) => location.pathname.startsWith(prefix));
   const onAuthPage = location.pathname === "/onboarding" || location.pathname.startsWith("/invite/");
   if (session?.authenticated && session.needsOnboarding && !onLegalPage) {

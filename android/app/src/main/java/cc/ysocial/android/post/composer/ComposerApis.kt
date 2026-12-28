@@ -50,7 +50,9 @@ fun composerMessage(failure: Throwable): ComposerMessage {
     val error = failure as? ApiError ?: return ComposerMessage(R.string.error_generic)
     val endpoint = error.endpoint.orEmpty()
     val text = when {
-        error.code == "approval_required" -> R.string.error_approval_required
+        error.code == "account_on_hold" -> R.string.error_account_on_hold
+        error.code == "new_account_limited" -> R.string.error_new_account_limited
+        error.code == "new_account_blocked" -> R.string.error_new_account_blocked
         error.code == "account_banned" -> R.string.error_account_banned
         error.code == "post_not_found" -> R.string.error_post_not_found
         error.code == "invalid_content" -> R.string.error_invalid_post

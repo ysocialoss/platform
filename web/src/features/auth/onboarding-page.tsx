@@ -26,14 +26,29 @@ const stickers = [
   { tag: "last one", tone: "white" },
 ] as const;
 
+const closedSignups = {
+  paused: {
+    tag: "hang on",
+    title: "Signups are paused",
+    text: "We're not taking new accounts right now. Come back a little later, your login still works then.",
+  },
+  blocked: {
+    tag: "sorry",
+    title: "You can't sign up",
+    text: "This login was banned from ysocial, so it can't be used for a new account.",
+  },
+} as const;
+
 export function OnboardingPage({
   auth,
   suggestedHandle,
   suggestedDisplayName = "",
+  signup = "open",
 }: {
   auth: Pick<AuthState, "busy" | "error" | "onboard" | "logout" | "discardSignup">;
   suggestedHandle: string;
   suggestedDisplayName?: string;
+  signup?: "open" | "paused" | "blocked";
 }) {
   usePageTitle("Set up your profile");
   const [invite] = useState(readInvite);
@@ -57,6 +72,7 @@ export function OnboardingPage({
   const offset = invite ? 1 : 0;
   const pushAvailable = supportsPush();
   const sticker = stickers[step];
+  const closed = signup === "open" ? null : closedSignups[signup];
 
   useEffect(() => {
     title.current?.focus();
@@ -101,8 +117,8 @@ export function OnboardingPage({
   return (
     <AuthShell
       label="Set up your profile"
-      tag={sticker.tag}
-      tone={sticker.tone}
+      tag={closed ? closed.tag : sticker.tag}
+      tone={closed ? "white" : sticker.tone}
       action={
         <span className="ap-top-actions">
           <button type="button" className="ap-top-link" disabled={auth.busy} onClick={() => setDiscarding(true)}>Delete account</button>
@@ -110,168 +126,178 @@ export function OnboardingPage({
         </span>
       }
     >
-      <AuthSteps labels={labels} current={step + offset} />
-      {invite && step === 0 && (
-        <p className="ap-flag"><InitialAvatar name={invite.inviter} />Invited by {invite.inviter}</p>
-      )}
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (step === 0 && handleReady) setStep(1);
-          else if (step === 1 && pronounsReady) setStep(2);
-        }}
-      >
-        {step === 0 && (
-          <>
-            <h1 ref={title} tabIndex={-1} className="ap-title">Pick your handle</h1>
-            <p className="ap-text">It's how people find you and tag you.</p>
-            <div className="ap-field">
-              <label htmlFor="onboarding-handle" className="ap-label">Handle</label>
-              <span className="ap-input">
-                <span className="ap-input-prefix" aria-hidden="true">@</span>
-                <input
-                  id="onboarding-handle"
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  value={handle}
-                  onChange={(event) => setHandle(event.target.value)}
-                  pattern="[a-z0-9_]{3,32}"
-                  minLength={3}
-                  maxLength={32}
-                  required
-                  aria-describedby="onboarding-handle-hint"
-                  aria-invalid={handleTaken || undefined}
-                />
-                {availability === "available" && <Check className="ap-input-ok" aria-hidden="true" />}
-              </span>
-              <span
-                id="onboarding-handle-hint"
-                role="status"
-                className="ap-hint"
-                data-tone={handleTaken ? "bad" : availability === "available" ? "ok" : undefined}
-              >
-                {handleTaken
-                  ? "Someone got there first. Try another one."
-                  : availability === "checking"
-                    ? "Checking…"
-                    : availability === "available"
-                      ? "Nice, it's yours."
-                      : "3 to 32 lowercase letters, numbers or underscores."}
-              </span>
-            </div>
-            <div className="ap-field">
-              <label htmlFor="onboarding-name" className="ap-label">Display name<small>optional</small></label>
-              <span className="ap-input">
-                <input
-                  id="onboarding-name"
-                  value={displayName}
-                  maxLength={80}
-                  onChange={(event) => setDisplayName(event.target.value)}
-                />
-              </span>
-            </div>
-            <div className="ap-nav">
-              <button type="submit" className="sticker-button sticker-cut ap-next" disabled={!handleReady}>
-                Continue<ArrowRight aria-hidden="true" />
-              </button>
-            </div>
-          </>
-        )}
-        {step === 1 && (
-          <>
-            <h1 ref={title} tabIndex={-1} className="ap-title">Make it yours</h1>
-            <div className="ap-field" role="group" aria-labelledby="onboarding-pronouns">
-              <span id="onboarding-pronouns" className="ap-label">Pronouns</span>
-              <div className="ap-chips">
-                {(["skip", ...pronounPresets, "custom"] as const).map((choice) => (
-                  <button
-                    key={choice}
-                    type="button"
-                    className="ap-chip"
-                    aria-pressed={pronounChoice === choice}
-                    onClick={() => setPronounChoice(choice)}
+      {closed ? (
+        <>
+          <h1 ref={title} tabIndex={-1} className="ap-title">{closed.title}</h1>
+          <p className="ap-text">{closed.text}</p>
+          <Link to="/contact" className="ap-later">Contact us</Link>
+        </>
+      ) : (
+        <>
+          <AuthSteps labels={labels} current={step + offset} />
+          {invite && step === 0 && (
+            <p className="ap-flag"><InitialAvatar name={invite.inviter} />Invited by {invite.inviter}</p>
+          )}
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (step === 0 && handleReady) setStep(1);
+              else if (step === 1 && pronounsReady) setStep(2);
+            }}
+          >
+            {step === 0 && (
+              <>
+                <h1 ref={title} tabIndex={-1} className="ap-title">Pick your handle</h1>
+                <p className="ap-text">It's how people find you and tag you.</p>
+                <div className="ap-field">
+                  <label htmlFor="onboarding-handle" className="ap-label">Handle</label>
+                  <span className="ap-input">
+                    <span className="ap-input-prefix" aria-hidden="true">@</span>
+                    <input
+                      id="onboarding-handle"
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      value={handle}
+                      onChange={(event) => setHandle(event.target.value)}
+                      pattern="[a-z0-9_]{3,32}"
+                      minLength={3}
+                      maxLength={32}
+                      required
+                      aria-describedby="onboarding-handle-hint"
+                      aria-invalid={handleTaken || undefined}
+                    />
+                    {availability === "available" && <Check className="ap-input-ok" aria-hidden="true" />}
+                  </span>
+                  <span
+                    id="onboarding-handle-hint"
+                    role="status"
+                    className="ap-hint"
+                    data-tone={handleTaken ? "bad" : availability === "available" ? "ok" : undefined}
                   >
-                    {choice === "skip" ? "Skip" : choice === "custom" ? "Something else" : choice}
+                    {handleTaken
+                      ? "Someone got there first. Try another one."
+                      : availability === "checking"
+                        ? "Checking…"
+                        : availability === "available"
+                          ? "Nice, it's yours."
+                          : "3 to 32 lowercase letters, numbers or underscores."}
+                  </span>
+                </div>
+                <div className="ap-field">
+                  <label htmlFor="onboarding-name" className="ap-label">Display name<small>optional</small></label>
+                  <span className="ap-input">
+                    <input
+                      id="onboarding-name"
+                      value={displayName}
+                      maxLength={80}
+                      onChange={(event) => setDisplayName(event.target.value)}
+                    />
+                  </span>
+                </div>
+                <div className="ap-nav">
+                  <button type="submit" className="sticker-button sticker-cut ap-next" disabled={!handleReady}>
+                    Continue<ArrowRight aria-hidden="true" />
+                  </button>
+                </div>
+              </>
+            )}
+            {step === 1 && (
+              <>
+                <h1 ref={title} tabIndex={-1} className="ap-title">Make it yours</h1>
+                <div className="ap-field" role="group" aria-labelledby="onboarding-pronouns">
+                  <span id="onboarding-pronouns" className="ap-label">Pronouns</span>
+                  <div className="ap-chips">
+                    {(["skip", ...pronounPresets, "custom"] as const).map((choice) => (
+                      <button
+                        key={choice}
+                        type="button"
+                        className="ap-chip"
+                        aria-pressed={pronounChoice === choice}
+                        onClick={() => setPronounChoice(choice)}
+                      >
+                        {choice === "skip" ? "Skip" : choice === "custom" ? "Something else" : choice}
+                      </button>
+                    ))}
+                  </div>
+                  {pronounChoice === "custom" && (
+                    <div className="ap-custom">
+                      <PronounsField value={customPronouns} onChange={setCustomPronouns} required hideLabel />
+                    </div>
+                  )}
+                </div>
+                {pushAvailable && (
+                  <>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={notify}
+                      className="ap-toggle"
+                      onClick={() => void toggleNotifications()}
+                    >
+                      <Bell aria-hidden="true" />
+                      <span className="ap-toggle-copy">
+                        <b>Notifications</b>
+                        <span>Replies, likes and new followers.</span>
+                      </span>
+                      <span className="ap-switch" aria-hidden="true" />
+                    </button>
+                    {notifyNote && <p role="status" className="ap-hint mt-2">{notifyNote}</p>}
+                  </>
+                )}
+                <div className="ap-nav">
+                  <button type="button" className="ap-back" onClick={() => setStep(0)}>
+                    <ArrowLeft aria-hidden="true" />Back
+                  </button>
+                  <button type="submit" className="sticker-button sticker-cut ap-next" disabled={!pronounsReady}>
+                    Continue<ArrowRight aria-hidden="true" />
+                  </button>
+                </div>
+              </>
+            )}
+          </form>
+          {step === 2 && (
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void finish();
+              }}
+            >
+              <h1 ref={title} tabIndex={-1} className="ap-title">It's your feed</h1>
+              <FeedDataLists />
+              <div className="ap-choice" role="radiogroup" aria-label="Your feed">
+                {feedChoices.map(({ personalize: value, title, text, Icon }) => (
+                  <button
+                    key={title}
+                    type="button"
+                    role="radio"
+                    aria-checked={personalize === value}
+                    disabled={auth.busy}
+                    onClick={() => setPersonalize(value)}
+                  >
+                    <b><Icon aria-hidden="true" />{title}</b>
+                    <span>{text}</span>
                   </button>
                 ))}
               </div>
-              {pronounChoice === "custom" && (
-                <div className="ap-custom">
-                  <PronounsField value={customPronouns} onChange={setCustomPronouns} required hideLabel />
-                </div>
-              )}
-            </div>
-            {pushAvailable && (
-              <>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={notify}
-                  className="ap-toggle"
-                  onClick={() => void toggleNotifications()}
-                >
-                  <Bell aria-hidden="true" />
-                  <span className="ap-toggle-copy">
-                    <b>Notifications</b>
-                    <span>Replies, likes and new followers.</span>
-                  </span>
-                  <span className="ap-switch" aria-hidden="true" />
+              <p className="ap-legal">
+                By selecting finish, you state that you're 16 or older and accept the{" "}
+                <Link to="/legal/terms?lang=en" target="_blank">terms</Link>. More in the{" "}
+                <Link to="/legal/privacy?lang=en" target="_blank">privacy policy</Link>.
+              </p>
+              {auth.error && <p role="alert" className="ap-error">{auth.error}</p>}
+              <div className="ap-nav">
+                <button type="button" className="ap-back" disabled={auth.busy} onClick={() => setStep(1)}>
+                  <ArrowLeft aria-hidden="true" />Back
                 </button>
-                {notifyNote && <p role="status" className="ap-hint mt-2">{notifyNote}</p>}
-              </>
-            )}
-            <div className="ap-nav">
-              <button type="button" className="ap-back" onClick={() => setStep(0)}>
-                <ArrowLeft aria-hidden="true" />Back
-              </button>
-              <button type="submit" className="sticker-button sticker-cut ap-next" disabled={!pronounsReady}>
-                Continue<ArrowRight aria-hidden="true" />
-              </button>
-            </div>
-          </>
-        )}
-      </form>
-      {step === 2 && (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void finish();
-          }}
-        >
-          <h1 ref={title} tabIndex={-1} className="ap-title">It's your feed</h1>
-          <FeedDataLists />
-          <div className="ap-choice" role="radiogroup" aria-label="Your feed">
-            {feedChoices.map(({ personalize: value, title, text, Icon }) => (
-              <button
-                key={title}
-                type="button"
-                role="radio"
-                aria-checked={personalize === value}
-                disabled={auth.busy}
-                onClick={() => setPersonalize(value)}
-              >
-                <b><Icon aria-hidden="true" />{title}</b>
-                <span>{text}</span>
-              </button>
-            ))}
-          </div>
-          <p className="ap-legal">
-            By selecting finish, you state that you're 16 or older and accept the{" "}
-            <Link to="/legal/terms?lang=en" target="_blank">terms</Link>. More in the{" "}
-            <Link to="/legal/privacy?lang=en" target="_blank">privacy policy</Link>.
-          </p>
-          {auth.error && <p role="alert" className="ap-error">{auth.error}</p>}
-          <div className="ap-nav">
-            <button type="button" className="ap-back" disabled={auth.busy} onClick={() => setStep(1)}>
-              <ArrowLeft aria-hidden="true" />Back
-            </button>
-            <button type="submit" className="sticker-button sticker-cut ap-next" disabled={auth.busy}>
-              {saving && <LoaderCircle className="ap-spin" aria-hidden="true" />}
-              Finish
-            </button>
-          </div>
-        </form>
+                <button type="submit" className="sticker-button sticker-cut ap-next" disabled={auth.busy}>
+                  {saving && <LoaderCircle className="ap-spin" aria-hidden="true" />}
+                  Finish
+                </button>
+              </div>
+            </form>
+          )}
+        </>
       )}
       <ConfirmationDialog
         open={discarding}

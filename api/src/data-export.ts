@@ -18,7 +18,7 @@ async function rows(query: ReturnType<typeof sql>) {
 export async function collectExport(userId: string) {
   const id = sql`${userId}::uuid`;
   const [profile] = await rows(sql`
-    select id, handle, display_name, bio, pronouns, colour, role, badges, approved_at, banned_at, ban_reason,
+    select id, handle, display_name, bio, pronouns, colour, role, badges, new_until, held_at, hold_reason, banned_at, ban_reason,
       avatar_key, banner_key, banner_crop, banner_external_url, navigation, muted_notification_kinds,
       hide_notification_content, dm_opted_out, notification_prompt_dismissed, identity_avatar_hidden,
       name_paints_disabled, name_paint_animations_disabled, feed_personalize, feed_choice_at,
@@ -36,10 +36,13 @@ export async function collectExport(userId: string) {
           from post_edits e where e.post_id = p.id), '[]') as edits,
         coalesce((select json_agg(t.topic) from post_topics t where t.post_id = p.id), '[]') as topics
       from posts p where p.author_id = ${id} order by p.created_at`),
+    "alerts.json": await rows(sql`select kind, detail, created_at, resolved_at from account_alerts where user_id = ${id} order by created_at`),
     "drafts.json": await rows(sql`select id, content, gif, poll, song_id, image_ids, created_at, updated_at from post_drafts where user_id = ${id} order by created_at`),
     "invites.json": {
       created: await rows(sql`select i.created_at, i.expires_at, i.redeemed_at, u.handle as redeemed_by_handle from invites i left join users u on u.id = i.redeemed_by where i.inviter_id = ${id} order by i.created_at`),
-      invitedBy: await rows(sql`select u.handle, i.redeemed_at from invites i join users u on u.id = i.inviter_id where i.redeemed_by = ${id}`),
+      link: await rows(sql`select code, created_at from referral_links where user_id = ${id}`),
+      joined: await rows(sql`select u.handle, r.joined_at from referrals r join users u on u.id = r.user_id where r.inviter_id = ${id} order by r.joined_at`),
+      invitedBy: await rows(sql`select u.handle, r.joined_at from referrals r join users u on u.id = r.inviter_id where r.user_id = ${id}`),
     },
     "voice-chats.json": {
       hosted: await rows(sql`

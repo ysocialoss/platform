@@ -117,7 +117,7 @@ class PostMenuController(
 
     fun isMine(post: Post): Boolean = viewerId != null && post.author.id == viewerId
 
-    /** Whether [post] gets a menu: for approved viewers, once the server has the post. */
+    /** Whether [post] gets a menu: for viewers not on hold, once the server has the post. */
     fun available(post: Post): Boolean = !post.pending && viewerId != null && interactions.canReply
 
     /** [post] with what the viewer changed since it was loaded. */

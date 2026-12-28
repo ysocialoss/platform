@@ -196,7 +196,7 @@ function ConnectedApp({ onSignOut, onAccessLost, signingOut }: { onSignOut: () =
               </section>
             : <Overview data={overview.data} queues={queues} onOpenModeration={openResult} onNavigate={navigate} onRefresh={overview.refresh} onAccessLost={onAccessLost} />)}
         {sectionId === 'users' && <Pages.Users onAccessLost={onAccessLost} onOpenUser={id => navigate('/moderation/user/' + id)} />}
-        {sectionId === 'waitlist' && <Pages.Waitlist onAccessLost={onAccessLost} onOpenUser={id => navigate('/moderation/user/' + id)} />}
+        {sectionId === 'accounts' && <Pages.Accounts onAccessLost={onAccessLost} onOpenUser={id => navigate('/moderation/user/' + id)} />}
         {sectionId === 'reports' && <Pages.Reports pathname={pathname} onNavigate={navigate} onAccessLost={onAccessLost}
           onChanged={() => setReportRevision(value => value + 1)}
           onOpenUser={id => navigate('/moderation/user/' + id, true)} onOpenPost={id => navigate('/moderation/post/' + id, true)} />}

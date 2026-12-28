@@ -90,7 +90,7 @@ export async function updateUsersBadges(ids: string[], action: 'add' | 'remove',
   return z.object({ users: z.array(z.object({ id: z.uuid(), badges: z.array(badge) })), skipped: z.number().int() }).parse(result)
 }
 
-export async function moderateAccount(id: string, change: { action: 'ban'; reason: string; ground: Ground } | { action: 'unban' | 'remove' }) {
+export async function moderateAccount(id: string, change: { action: 'ban'; reason: string; ground: Ground; removeContent: boolean } | { action: 'unban' | 'remove' }) {
   await adminRequest('/api/admin/users/' + id + '/account', undefined, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -98,35 +98,20 @@ export async function moderateAccount(id: string, change: { action: 'ban'; reaso
   })
 }
 
-export async function setInviteAllowance(id: string, allowance: number | null) {
-  await adminRequest('/api/admin/users/' + id + '/invites', undefined, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ allowance }),
-  })
-}
-
 export const featureList = z.object({
   features: z.array(z.object({ id: z.string(), title: z.string(), description: z.string() })),
 })
 
-export const inviteDefault = z.object({
-  allowance: z.number().int(),
-  standard: z.number().int(),
-  changed: z.boolean(),
-  customUsers: z.number().int(),
-  followingUsers: z.number().int(),
-  canEdit: z.boolean(),
-})
-export type InviteDefault = z.infer<typeof inviteDefault>
+export const signupSettings = z.object({ open: z.boolean(), canEdit: z.boolean() })
+export type SignupSettings = z.infer<typeof signupSettings>
 
-export async function setInviteDefault(allowance: number | null) {
-  const result = await adminRequest('/api/admin/features/invites', undefined, {
+export async function setSignupsOpen(open: boolean) {
+  const result = await adminRequest('/api/admin/features/signups', undefined, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ allowance }),
+    body: JSON.stringify({ open }),
   })
-  return inviteDefault.parse(result)
+  return signupSettings.parse(result)
 }
 
 export async function updateUserProfiles(ids: string[], action: BulkProfileAction, value: string) {
@@ -250,12 +235,8 @@ export const targetSchema = z.discriminatedUnion('kind', [
     github,
     canEditProfile: z.boolean(),
     canEditBadges: z.boolean().default(false),
-    canEditInvites: z.boolean().default(false),
-    invites: z.object({
-      allowance: z.number().int().nonnegative(),
-      override: z.number().int().nonnegative().nullable(),
-      used: z.number().int().nonnegative(),
-      remaining: z.number().int().nonnegative(),
+    referrals: z.object({
+      joined: z.number().int().nonnegative(),
       invitedBy: z.object({ id: z.uuid(), handle: z.string() }).nullable(),
     }).nullable().default(null),
     ...accountStatus,
@@ -326,7 +307,7 @@ export async function adminRequest(path: string, signal?: AbortSignal, options?:
     if (response.status === 409) {
       if (error.data?.error === 'reserved_username') throw new Error('This username is reserved.')
       if (error.data?.error === 'protected_account') throw new Error('This account is protected.')
-      if (error.data?.error === 'account_banned') throw new Error('Unban this account before approving it.')
+      if (error.data?.error === 'account_on_hold') throw new Error('This account is on hold. Release or ban it instead.')
       if (error.data?.error === 'attachment_required') throw new Error('Removing these attachments would leave the post empty. Delete the post instead.')
       if (error.data?.error === 'Handle is already taken') throw new Error('That username is already taken.')
       if (error.data?.error === 'report_closed') throw new Error('This report was already handled.')

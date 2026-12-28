@@ -12,7 +12,7 @@ const viewer = {
 const session = {
   authenticated: true,
   needsOnboarding: false,
-  pendingApproval: false,
+  onHold: false,
   ban: null,
   user: viewer,
   avatarUrl: null,

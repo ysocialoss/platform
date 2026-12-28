@@ -166,11 +166,16 @@
     <string name="login_legal_privacy">privacy policy</string>
     <string name="login_legal_3">" and the "</string>
     <string name="login_legal_imprint">imprint</string>
-    <string name="awaiting_approval">Awaiting approval</string>
-    <string name="awaiting_approval_banner">You can browse while your account is reviewed.</string>
-    <string name="awaiting_approval_body">Your account is still waiting for approval. You can browse in the meantime; posting, replying, liking and reposting open once you\'re approved.</string>
+    <string name="on_hold">Your account is on hold</string>
+    <string name="on_hold_banner">You can look around while our team checks it.</string>
+    <string name="on_hold_details">See why</string>
+    <string name="on_hold_body">We noticed unusual activity, so our team is checking your account. You can look around in the meantime; posting, replying, liking and reposting come back once you\'re released.</string>
     <string name="ok">OK</string>
-    <string name="error_approval_required">Your account is still waiting for approval.</string>
+    <string name="error_signups_paused">New signups are paused right now. Try again later.</string>
+    <string name="error_signup_blocked">This login was banned from ysocial, so it can\'t be used for a new account.</string>
+    <string name="error_new_account_limited">New accounts have tighter limits for the first few days. Slow down a little and try again.</string>
+    <string name="error_new_account_blocked">You\'ve reached today\'s limit for new accounts. Try again tomorrow.</string>
+    <string name="error_account_on_hold">Your account is on hold. You can look around while our team checks it.</string>
     <string name="error_account_banned">Your account is banned.</string>
     <string name="error_post_not_found">This post isn\'t available anymore.</string>
     <string name="error_invalid_reply">The reply can\'t be posted like this.</string>
@@ -184,7 +189,7 @@
     <string name="messages_title">Messages</string>
     <string name="new_message">New message</string>
     <string name="messages_signed_out">Sign in to message people. Messages are end-to-end encrypted.</string>
-    <string name="messages_waitlist">Messages open once your account is approved.</string>
+    <string name="messages_on_hold">Messages are closed while your account is on hold.</string>
     <string name="messages_empty">No conversations yet.</string>
     <string name="messages_pending_title">Approve this phone</string>
     <string name="messages_pending_body">Your account already uses Messages on another device. Open Messages there, check that it shows this code, and approve this phone.</string>
@@ -894,8 +899,6 @@
     <string name="error_domain_record_missing">We couldn\'t find the TXT record yet. DNS changes can take a few minutes to appear.</string>
     <string name="error_domain_connect_unsupported">Your DNS provider doesn\'t offer one-click setup for ysocial. Add the TXT record by hand instead.</string>
     <string name="error_domain_connect_unavailable">Your DNS provider didn\'t answer. Try again, or add the TXT record by hand.</string>
-    <string name="error_invites_used_up">You have no invites left.</string>
-    <string name="error_invite_gone">This invite no longer exists.</string>
     <string name="error_invalid_confirmation">That doesn\'t match your handle.</string>
     <string name="error_protected_account">This account can\'t be deleted here. Ask another admin to remove it.</string>
     <string name="error_export_rate_limited">You requested an export recently. Try again in 15 minutes.</string>
@@ -950,7 +953,7 @@
 
     <!-- Settings: account -->
     <string name="settings_sign_in">Sign in to change these settings.</string>
-    <string name="settings_waitlist">These settings open once your account is approved.</string>
+    <string name="settings_on_hold">These settings are closed while your account is on hold.</string>
     <string name="account_danger">Danger zone</string>
     <string name="account_delete">Delete account</string>
     <string name="account_delete_title">Delete your account?</string>
@@ -959,23 +962,18 @@
     <string name="account_deleting">Deleting…</string>
     <string name="account_deleted">Your account was deleted</string>
     <string name="invites">Invites</string>
-    <string name="invites_body">Invite people so they can join without waiting for approval. Each link works once and expires after 30 days. You can create a fixed number of links in total, so revoked, used and expired links still count.</string>
-    <plurals name="invites_left">
-        <item quantity="one">%1$d invite left</item>
-        <item quantity="other">%1$d invites left</item>
+    <string name="invites_body">Share your link with as many people as you like. Everyone who joins through it shows up here.</string>
+    <string name="invites_nobody">Nobody joined through your link yet</string>
+    <plurals name="invites_people_joined">
+        <item quantity="one">%1$d person joined</item>
+        <item quantity="other">%1$d people joined</item>
     </plurals>
-    <string name="invites_used">%1$d of %2$d used</string>
-    <string name="invites_create">Create link</string>
     <string name="invites_copy">Copy invite link</string>
-    <string name="invites_expires">Expires %1$s</string>
-    <string name="invites_joined">Joined as \@%1$s</string>
-    <string name="invites_redeemed">Used</string>
-    <string name="invites_revoked">Revoked</string>
-    <string name="invites_expired">Expired</string>
     <string name="invites_failed">Could not load your invites.</string>
-    <string name="invites_revoke">Revoke</string>
-    <string name="invites_revoke_title">Revoke this invite?</string>
-    <string name="invites_revoke_body">The link stops working. It still counts towards your invites.</string>
+    <string name="invites_reset">Replace invite link</string>
+    <string name="invites_reset_confirm">Replace link</string>
+    <string name="invites_reset_title">Replace your invite link?</string>
+    <string name="invites_reset_body">You get a new link and the old one stops working. People who already joined stay in your list.</string>
     <string name="copied">Copied</string>
 
     <!-- Settings: connections -->
@@ -1339,6 +1337,9 @@
     <string name="onboarding_step_feed">Your feed</string>
     <string name="onboarding_display_name">Display name</string>
     <string name="optional">optional</string>
+    <string name="signups_paused_title">Signups are paused</string>
+    <string name="signups_paused_body">We\'re not taking new accounts right now. Come back a little later, your login still works then.</string>
+    <string name="signup_blocked_title">You can\'t sign up</string>
     <string name="onboarding_invited_by">Invited by %1$s</string>
     <string name="onboarding_discard">Delete account</string>
     <string name="onboarding_discard_title">Delete your account?</string>
@@ -1358,9 +1359,6 @@
     <string name="feed_data_never_track">Track you outside ysocial</string>
     <string name="feed_data_never_sell">Sell it or show you ads</string>
     <string name="feed_data_never_keep">Keep it forever</string>
-    <string name="welcome_title">You\'re in!</string>
-    <string name="welcome_body">You\'re off the waitlist. Go say hi.</string>
-    <string name="welcome_confirm">Let\'s go</string>
     <string name="ban_banner">Your account is banned</string>
     <string name="ban_details">View details</string>
     <string name="ban_title">You\'ve been banned</string>
@@ -1368,23 +1366,19 @@
     <string name="ban_no_reason">No reason provided.</string>
     <string name="ban_by_team">Moderation team</string>
     <string name="ban_continue">Continue browsing</string>
-    <string name="invite_title">Skip the line</string>
-    <string name="invite_spot">%1$s saved you a spot. Join ysocial without the waitlist.</string>
-    <string name="invite_spot_plain">Join ysocial without the waitlist.</string>
+    <string name="invite_title">Come on in</string>
+    <string name="invite_spot">%1$s wants you on ysocial. It only takes a minute.</string>
+    <string name="invite_spot_plain">Join ysocial. It only takes a minute.</string>
     <string name="invite_from">@%1$s invited you</string>
     <string name="invite_accept">Accept invite</string>
-    <string name="invite_use">Use invite</string>
     <string name="invite_later">Nah, just looking</string>
     <string name="invite_go">Go to ysocial</string>
     <string name="invite_member_title">You\'re already in</string>
-    <string name="invite_member_body">Your account already has full access. Go have fun.</string>
+    <string name="invite_member_body">You already have an account. Go have fun.</string>
     <string name="invite_gone_title">This invite\'s gone</string>
-    <string name="invite_gone_body">It may have expired or been used already. Ask whoever sent it for a fresh one.</string>
+    <string name="invite_gone_body">The link may have been replaced. Ask whoever sent it for a fresh one.</string>
     <string name="invite_failed_title">Couldn\'t check that</string>
     <string name="invite_failed_body">Something went wrong on our end. Give it another try in a bit.</string>
-    <string name="invite_enter">Got an invite?</string>
-    <string name="invite_enter_title">Use an invite</string>
-    <string name="invite_enter_hint">Invite link or code</string>
     <string name="moderation_banner_one">You have a new notice from the moderation team</string>
     <string name="moderation_banner_many">You have %1$d new notices from the moderation team</string>
     <string name="moderation_view">View</string>

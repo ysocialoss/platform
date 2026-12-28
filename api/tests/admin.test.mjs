@@ -52,7 +52,7 @@ test("staff sessions can read admin data and role changes take effect on the nex
     await once(server, "listening");
     const base = `http://127.0.0.1:${server.address().port}`;
     const headers = { Cookie: `session=${token}` };
-    const paths = ["/session", "/overview", "/users", "/waitlist", "/activity", `/user/${user.id}`, `/post/${post.id}`];
+    const paths = ["/session", "/overview", "/users", "/accounts", "/activity", `/user/${user.id}`, `/post/${post.id}`];
 
     for (const path of paths) {
       const response = await fetch(base + "/api/admin" + path, {
@@ -137,48 +137,50 @@ test("staff sessions can read admin data and role changes take effect on the nex
       headers: staffHeaders,
     })).status, 403);
     const ytestSession = await fetch(base + "/auth/me", { headers: staffHeaders }).then(response => response.json());
-    assert.equal(ytestSession.pendingApproval, true);
+    assert.equal(ytestSession.onHold, false);
     assert.equal(ytestSession.user.role, "user");
     assert.equal(ytestSession.user.pronouns, "hän");
-    await database.pool.query("UPDATE users SET role = 'admin', approved_at = now() WHERE id = $1", [ytest.id]);
+    await database.pool.query("UPDATE users SET role = 'admin' WHERE id = $1", [ytest.id]);
 
-    const applicantToken = await onboardingSession("waitlist_test");
-    const joined = await onboard(applicantToken, "waitlist_test");
+    const applicantToken = await onboardingSession("newcomer");
+    const joined = await onboard(applicantToken, "newcomer");
     assert.equal(joined.status, 201);
     const { user: applicant } = await joined.json();
     const applicantHeaders = { Cookie: `session=${applicantToken}` };
-    assert.equal((await fetch(base + "/auth/approval/live")).status, 401);
-    assert.equal((await fetch(base + "/api/admin/waitlist/live", { headers: applicantHeaders })).status, 403);
     const applicantSession = () => fetch(base + "/auth/me", { headers: applicantHeaders }).then(response => response.json());
-    assert.equal((await applicantSession()).pendingApproval, true);
+    assert.equal((await applicantSession()).onHold, false);
     assert.equal((await onboard(applicantToken, "another_handle")).status, 409);
     assert.equal((await fetch(base + "/api/posts/" + post.id, { headers: applicantHeaders })).status, 200);
     assert.equal((await fetch(base + "/api/notifications", { headers: applicantHeaders })).status, 200);
     const like = () => fetch(base + "/api/posts/" + post.id + "/like", {
       method: "PUT", headers: { ...applicantHeaders, Origin: env.APP_ORIGIN },
     });
+    assert.equal((await like()).status, 200);
+    await database.pool.query("UPDATE users SET held_at = now(), hold_reason = 'Test' WHERE id = $1", [applicant.id]);
+    assert.equal((await applicantSession()).onHold, true);
+    assert.equal((await applicantSession()).pendingApproval, true);
     const blocked = await like();
     assert.equal(blocked.status, 403);
-    assert.deepEqual(await blocked.json(), { error: "approval_required" });
-    // Waiting for approval must not stop people correcting their own data.
+    assert.deepEqual(await blocked.json(), { error: "account_on_hold" });
+    // A hold must not stop people correcting their own data.
     const ownProfile = await fetch(base + "/api/profiles/me", {
       method: "PATCH", headers: { ...applicantHeaders, Origin: env.APP_ORIGIN, "Content-Type": "application/json" },
-      body: JSON.stringify({ displayName: "Waiting member" }),
+      body: JSON.stringify({ displayName: "Held member" }),
     });
     assert.equal(ownProfile.status, 200);
-    const waitlist = () => fetch(base + "/api/admin/waitlist?q=waitlist_test", { headers: staffHeaders }).then(response => response.json());
-    assert.deepEqual((await waitlist()).users.map(item => item.id), [applicant.id]);
-    const approve = (cookie = staffHeaders, origin = env.ADMIN_ORIGIN) =>
-      fetch(base + "/api/admin/waitlist/" + applicant.id + "/approve", {
+    const onHold = () => fetch(base + "/api/admin/accounts?tab=held", { headers: staffHeaders }).then(response => response.json());
+    assert.deepEqual((await onHold()).accounts.map(item => item.id), [applicant.id]);
+    const release = (cookie = staffHeaders, origin = env.ADMIN_ORIGIN) =>
+      fetch(base + "/api/admin/accounts/" + applicant.id + "/release", {
         method: "POST", headers: { ...cookie, Origin: origin },
       });
     await database.pool.query("UPDATE users SET role = 'moderator' WHERE id = $1", [user.id]);
-    assert.equal((await approve(headers)).status, 403);
+    assert.equal((await release(headers)).status, 403);
     await database.pool.query("UPDATE users SET role = 'user' WHERE id = $1", [user.id]);
-    assert.equal((await approve(staffHeaders, env.ADMIN_ORIGIN + "-invalid")).status, 403);
-    assert.equal((await approve()).status, 204);
-    assert.equal((await approve()).status, 204);
-    assert.equal((await applicantSession()).pendingApproval, false);
+    assert.equal((await release(staffHeaders, env.ADMIN_ORIGIN + "-invalid")).status, 403);
+    assert.equal((await release()).status, 204);
+    assert.equal((await release()).status, 204);
+    assert.equal((await applicantSession()).onHold, false);
     const recommendations = await fetch(base + "/api/profiles/pronouns/recommendations");
     assert.equal(recommendations.status, 200);
     const { languages, general } = await recommendations.json();
@@ -194,18 +196,18 @@ test("staff sessions can read admin data and role changes take effect on the nex
     const updatedPronouns = await setPronouns("  ze/zir, 她  ");
     assert.equal(updatedPronouns.status, 200);
     assert.equal((await updatedPronouns.json()).pronouns, "ze/zir, 她");
-    for (const path of ["waitlist_test", "waitlist_test/card"]) {
+    for (const path of ["newcomer", "newcomer/card"]) {
       const profile = await fetch(base + "/api/profiles/" + path);
       assert.equal((await profile.json()).profile.pronouns, "ze/zir, 她");
     }
     assert.equal((await applicantSession()).user.pronouns, "ze/zir, 她");
-    assert.equal((await waitlist()).users.length, 0);
+    assert.equal((await onHold()).accounts.length, 0);
     assert.equal((await like()).status, 200);
-    const { rows: [approvalLog] } = await database.pool.query(
-      "SELECT count(*)::int AS count FROM moderation_activity WHERE action = 'approveUser' AND target_id = $1",
+    const { rows: [releaseLog] } = await database.pool.query(
+      "SELECT count(*)::int AS count FROM moderation_activity WHERE action = 'releaseUser' AND target_id = $1",
       [applicant.id],
     );
-    assert.equal(approvalLog.count, 1);
+    assert.equal(releaseLog.count, 1);
     const list = async (search, cookie = staffHeaders) => {
       const response = await fetch(base + "/api/admin/users?" + search, { headers: cookie });
       assert.equal(response.status, 200);
@@ -588,7 +590,7 @@ test("staff sessions can read admin data and role changes take effect on the nex
         const body = JSON.parse(options.body);
         redirectUris.push(body.redirect_uri);
         if (body.code === "moderation-login" || body.code === "ytest-login") {
-          const username = body.code === "ytest-login" ? "ytest" : "waitlist_test";
+          const username = body.code === "ytest-login" ? "ytest" : "newcomer";
           const idToken = await new SignJWT({ nonce: loginNonce, preferred_username: username })
             .setProtectedHeader({ alg: "RS256" })
             .setIssuer("https://test.invalid").setAudience(env.CNS_CLIENT_ID)
@@ -622,7 +624,7 @@ test("staff sessions can read admin data and role changes take effect on the nex
     }
     assert.deepEqual(redirectUris, [env.ADMIN_ORIGIN + "/auth/callback", env.APP_ORIGIN + "/auth/callback"]);
 
-    await database.pool.query("UPDATE users SET role = 'user', approved_at = NULL WHERE id = $1", [ytest.id]);
+    await database.pool.query("UPDATE users SET role = 'user' WHERE id = $1", [ytest.id]);
     const adminLogin = await fetch(base + "/auth/admin/login", { redirect: "manual" });
     const adminLoginParams = new URL(adminLogin.headers.get("location")).searchParams;
     loginNonce = adminLoginParams.get("nonce");
@@ -632,9 +634,9 @@ test("staff sessions can read admin data and role changes take effect on the nex
     assert.equal(adminCallback.headers.get("location"), "/");
     const signedInHeaders = { Cookie: adminCallback.headers.getSetCookie().find(cookie => cookie.startsWith("session=")).split(";")[0] };
     const signedInYtest = await fetch(base + "/auth/me", { headers: signedInHeaders }).then(response => response.json());
-    assert.equal(signedInYtest.pendingApproval, true);
+    assert.equal(signedInYtest.onHold, false);
     assert.equal(signedInYtest.user.role, "user");
-    await database.pool.query("UPDATE users SET role = 'admin', approved_at = now() WHERE id = $1", [ytest.id]);
+    await database.pool.query("UPDATE users SET role = 'admin' WHERE id = $1", [ytest.id]);
 
     async function signInApplicant() {
       const login = await fetch(base + "/auth/login", { redirect: "manual" });
@@ -674,7 +676,7 @@ test("staff sessions can read admin data and role changes take effect on the nex
     assert.deepEqual(await bannedWrite.json(), { error: "account_banned" });
     assert.equal((await signInApplicant()).headers.get("location"), "/");
     assert.equal((await fetch(base + "/api/posts/" + applicantPost.id)).status, 404);
-    const publicProfile = () => fetch(base + "/api/profiles/waitlist_test").then(response => response.json());
+    const publicProfile = () => fetch(base + "/api/profiles/newcomer").then(response => response.json());
     const bannedProfile = await publicProfile();
     assert.equal(bannedProfile.profile.banReason, "Spam");
     assert.equal(bannedProfile.profile.bannedAt, bannedSession.ban.at);
@@ -708,15 +710,14 @@ test("staff sessions can read admin data and role changes take effect on the nex
     assert.equal((await rejoinedSession()).needsOnboarding, true);
     assert.equal((await renewedSession()).authenticated, false);
     assert.equal((await onboard(renewedCookie.slice("session=".length), "stale_handle")).status, 401);
-    const recreated = await onboard(rejoinedToken, "waitlist_test");
+    const recreated = await onboard(rejoinedToken, "newcomer");
     assert.equal(recreated.status, 201);
     const { user: newApplicant } = await recreated.json();
     assert.notEqual(newApplicant.id, applicant.id);
     const joinedAgain = await rejoinedSession();
     assert.equal(joinedAgain.user.role, "user");
-    assert.equal(joinedAgain.pendingApproval, true);
+    assert.equal(joinedAgain.onHold, false);
     assert.equal(joinedAgain.ban, null);
-    assert.deepEqual((await waitlist()).users.map(item => item.id), [newApplicant.id]);
     assert.equal((await renewedSession()).authenticated, false);
     for (const { id } of [applicantPost, otherReply]) {
       assert.equal((await fetch(base + "/api/posts/" + id)).status, 404);

@@ -1,4 +1,4 @@
-export type QueueRow = Record<"reports" | "appeals" | "waitlist" | "flags" | "contact" | "safety", unknown>;
+export type QueueRow = Record<"reports" | "appeals" | "held" | "flags" | "contact" | "safety", unknown>;
 
 const count = (value: unknown) => {
   const parsed = Number(value ?? 0);
@@ -9,7 +9,7 @@ export function shapeQueueCounts(row: QueueRow, isAdmin: boolean) {
   return {
     reports: count(row.reports),
     appeals: count(row.appeals),
-    waitlist: count(row.waitlist),
+    held: count(row.held),
     flags: count(row.flags),
     contact: isAdmin ? count(row.contact) : null,
     safety: isAdmin ? count(row.safety) : null,

@@ -35,12 +35,14 @@ const actionLabels: Record<string, string> = {
   createEvent: 'Created event', updateEvent: 'Updated event', deleteEvent: 'Deleted event',
   setEventStages: 'Changed event stages', setEventStageOverride: 'Changed event stage override',
   reviewEventSubmission: 'Reviewed event entry', publishEventResults: 'Published event results', unpublishEventResults: 'Unpublished event results',
+  releaseUser: 'Released account', dismissAlerts: 'Dismissed alerts', removeUserContent: 'Removed everything an account sent',
+  pauseSignups: 'Paused signups', openSignups: 'Opened signups',
   banUser: 'Banned account', unbanUser: 'Unbanned account', removeUser: 'Removed account',
   endVoiceChat: 'Ended voice chat',
 }
 const label = (action: string) => actionLabels[action] ?? action
-const destructive = new Set(['removePost', 'removeImageFlag', 'banUser', 'removeUser', 'deleteEvent'])
-const intentFor = (action: string): Intent => destructive.has(action) ? 'danger' : ['approveUser', 'unbanUser', 'unhidePost'].includes(action) ? 'success' : 'primary'
+const destructive = new Set(['removePost', 'removeImageFlag', 'banUser', 'removeUser', 'removeUserContent', 'deleteEvent'])
+const intentFor = (action: string): Intent => destructive.has(action) ? 'danger' : ['approveUser', 'releaseUser', 'unbanUser', 'unhidePost'].includes(action) ? 'success' : 'primary'
 const postActions = new Set(['hidePost', 'unhidePost', 'editPostText', 'removeGif', 'removeVoice', 'removeSong', 'addImage', 'replaceImage', 'removeImage', 'removeImages', 'clearAttachments', 'endVoiceChat'])
 
 type Filters = { q: string; actions: string[]; actor: string; target: string; from: string; to: string; sort: 'newest' | 'oldest'; size: number }

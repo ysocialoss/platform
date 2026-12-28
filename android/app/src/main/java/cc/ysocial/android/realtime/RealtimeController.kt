@@ -27,7 +27,7 @@ import cc.ysocial.android.post.menu.PostMenuController
  *
  * - The feed stream (`/api/live`, server-sent events) merges new posts into the home feeds,
  *   refreshes changed ones, takes deleted ones out everywhere ([PostMenuController]), and reads the session again when the account changes.
- * - The DM socket (`/api/dms/live`, WebSocket) for approved accounts: conversation, device and
+ * - The DM socket (`/api/dms/live`, WebSocket) for accounts not on hold: conversation, device and
  *   typing events go to [DmController]; [typing] sends this viewer's.
  * - New notifications aren't announced by either, so they're checked every [CHECK_MS], together
  *   with the unread message count in case an event was missed.
@@ -84,7 +84,7 @@ class RealtimeController(
         disconnect()
     }
 
-    /** Signed in, out, or approved: reconnect as the new viewer. */
+    /** Signed in, out, put on hold or released: reconnect as the new viewer. */
     fun viewerChanged(dmAllowed: Boolean) {
         this.dmAllowed = dmAllowed
         if (!started) return
@@ -113,8 +113,7 @@ class RealtimeController(
                         homeFeeds.mergeHead()
                         postMenu.recheck()
                     }
-                    LiveEvent.Account, LiveEvent.Approval -> session.reloadQuietly()
-                    LiveEvent.Waitlist -> Unit
+                    LiveEvent.Account -> session.reloadQuietly()
                 }
             }
         }
@@ -136,7 +135,7 @@ class RealtimeController(
                         if (BuildConfig.DEBUG) Log.d(TAG, "DM socket: $event", (event as? DmEvent.Disconnected)?.cause)
                     }
                 } catch (refused: ApiError) {
-                    // Not allowed (e.g. no longer approved): stay off until the viewer changes.
+                    // Not allowed (e.g. on hold): stay off until the viewer changes.
                     dmConnected = false
                     if (BuildConfig.DEBUG) Log.d(TAG, "DM socket refused: ${refused.status} ${refused.code}")
                 }

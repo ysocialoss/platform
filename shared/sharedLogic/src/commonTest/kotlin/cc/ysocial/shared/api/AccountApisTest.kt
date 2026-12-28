@@ -117,16 +117,22 @@ class AccountApisTest {
     }
 
     @Test
-    fun readsInvites() = runTest {
-        val list = InvitesApi(
+    fun readsAndResetsTheReferralLink() = runTest {
+        val referrals = InvitesApi(
             client(
-                """{"allowance": 5, "used": 2, "remaining": 3, "invites": [{"id": "i1", "code": "abc", "createdAt": "2026-12-01T00:00:00.000Z",
-                   "expiresAt": "2026-12-31T00:00:00.000Z", "redeemedAt": null, "status": "open", "redeemedBy": null}]}""",
+                """{"link": {"code": "abc", "createdAt": "2026-12-01T00:00:00.000Z"}, "joined": 7,
+                   "people": [{"handle": "mo", "displayName": "Mo", "joinedAt": "2026-12-02T00:00:00.000Z"}],
+                   "allowance": 7, "used": 7, "remaining": 0, "invites": []}""",
             ),
-        ).list()
-        assertEquals(3, list.remaining)
-        assertTrue(list.invites.single().isOpen)
-        assertNull(list.invites.single().redeemedAtMillis)
+        ).referrals()
+        assertEquals("abc", referrals.link.code)
+        assertEquals(7, referrals.joined)
+        assertEquals("mo", referrals.people.single().handle)
+        assertEquals(1_796_169_600_000, referrals.people.single().joinedAtMillis)
+
+        val reset = InvitesApi(client("""{"link": {"code": "new", "createdAt": "2026-12-03T00:00:00.000Z"}}""")).reset()
+        assertEquals("new", reset.code)
+        assertEquals("POST /api/invites/reset", requests.last())
     }
 
     @Test

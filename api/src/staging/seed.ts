@@ -1,5 +1,5 @@
 import type pg from "pg";
-import { termsVersion } from "../legal.ts";
+import { termsVersion } from "../terms.ts";
 import { personas, stagingIssuer } from "./personas.ts";
 
 export const profiles = {
@@ -56,14 +56,15 @@ export async function seed(client: pg.PoolClient, name: ProfileName, now = new D
       let userId: string | null = null;
       if (persona.state !== "onboarding") {
         const { rows: [user] } = await client.query(
-          `INSERT INTO users (handle, display_name, role, approved_at, banned_at, ban_reason, feed_choice_at,
-             terms_version, terms_accepted_at, age_confirmed_at, created_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $7, $7, $7) RETURNING id`,
+          `INSERT INTO users (handle, display_name, role, held_at, hold_reason, banned_at, ban_reason, feed_choice_at,
+             terms_version, terms_accepted_at, age_confirmed_at, created_at, new_until)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $8, $8, $8, NULL) RETURNING id`,
           [
             persona.name,
             persona.displayName,
             persona.role,
-            persona.state === "waiting" ? null : at,
+            persona.state === "held" ? at : null,
+            persona.state === "held" ? "Staging persona" : null,
             persona.state === "banned" ? at : null,
             persona.state === "banned" ? "Staging persona" : null,
             at,
@@ -78,8 +79,8 @@ export async function seed(client: pg.PoolClient, name: ProfileName, now = new D
       );
     }
     await client.query(
-      `INSERT INTO users (handle, display_name, approved_at, feed_choice_at, terms_version, terms_accepted_at, age_confirmed_at, created_at)
-       SELECT 'tester' || lpad(n::text, 3, '0'), 'Tester ' || n, $1, $1, $2, $1, $1, $1::timestamptz - (n || ' hours')::interval
+      `INSERT INTO users (handle, display_name, new_until, feed_choice_at, terms_version, terms_accepted_at, age_confirmed_at, created_at)
+       SELECT 'tester' || lpad(n::text, 3, '0'), 'Tester ' || n, NULL, $1, $2, $1, $1, $1::timestamptz - (n || ' hours')::interval
        FROM generate_series(1, $3::int) AS n`,
       [at, termsVersion, profile.fillers],
     );
@@ -98,7 +99,7 @@ export async function seed(client: pg.PoolClient, name: ProfileName, now = new D
 
 async function seedActivity(client: pg.PoolClient, profile: (typeof profiles)[ProfileName], at: string) {
   const authors = `(SELECT array_agg(id ORDER BY handle) AS ids FROM users
-    WHERE approved_at IS NOT NULL AND banned_at IS NULL AND handle NOT IN ('newbie', 'waiting', 'moderator', 'admin'))`;
+    WHERE held_at IS NULL AND banned_at IS NULL AND handle NOT IN ('newbie', 'moderator', 'admin'))`;
   const pick = (array: string) => `(${array})[1 + floor(random() * array_length(${array}, 1))::int]`;
   await client.query(
     `INSERT INTO posts (author_id, content, created_at)
@@ -134,7 +135,7 @@ async function seedActivity(client: pg.PoolClient, profile: (typeof profiles)[Pr
     [phrases, at, profile.replies],
   );
   await client.query(
-    `WITH everyone AS (SELECT array_agg(id ORDER BY handle) AS ids FROM users WHERE approved_at IS NOT NULL AND banned_at IS NULL),
+    `WITH everyone AS (SELECT array_agg(id ORDER BY handle) AS ids FROM users WHERE held_at IS NULL AND banned_at IS NULL),
           roots AS (SELECT array_agg(id ORDER BY created_at, id) AS ids FROM posts)
      INSERT INTO post_likes (post_id, user_id)
      SELECT ${pick("r.ids")}, ${pick("e.ids")} FROM generate_series(1, $1::int), everyone AS e, roots AS r

@@ -46,15 +46,6 @@ class AuthApiJs private constructor() {
         @JsStatic
         fun logout(): Promise<Unit> = scope.abortablePromise(null) { api.logout() }
 
-        /**
-         * Watches `GET /auth/approval/live` while the account waits for approval; see
-         * [AuthApi.approvalEvents]. [onEvent] gets `"connected"`, `"disconnected"`, `"approval"`,
-         * `"account"` or `"resync"`; read the session again on all but `"disconnected"`.
-        **/
-        @JsStatic
-        fun watchApproval(onEvent: (String) -> Unit, onError: ((Throwable) -> Unit)? = null): () -> Unit =
-            scope.watch(api.approvalEvents(), { onEvent(it as String) }, onError, ::approvalEventName)
-
         /** [items] are navigation ids like `"feed"`; `null` restores the default navigation. */
         @JsStatic
         fun setNavigationItems(userId: String, items: Array<String>?): Promise<Unit> =
@@ -70,15 +61,6 @@ class AuthApiJs private constructor() {
         fun setNamePaintAnimationsDisabled(userId: String, disabled: Boolean): Promise<Unit> =
             scope.abortablePromise(null) { api.setNamePaintAnimationsDisabled(userId, disabled) }
     }
-}
-
-private fun approvalEventName(event: LiveEvent): String? = when (event) {
-    LiveEvent.Connected -> "connected"
-    is LiveEvent.Disconnected -> "disconnected"
-    LiveEvent.Approval -> "approval"
-    LiveEvent.Account -> "account"
-    LiveEvent.Resync -> "resync"
-    else -> null
 }
 
 private fun navigationItem(id: String): NavigationItem =

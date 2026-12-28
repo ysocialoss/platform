@@ -87,7 +87,7 @@ import cc.ysocial.android.post.composer.OutgoingPost
 import cc.ysocial.android.post.composer.PostComposerController
 import cc.ysocial.android.post.composer.PostComposerDialog
 import cc.ysocial.android.post.composer.PostComposers
-import cc.ysocial.android.post.ApprovalPromptDialog
+import cc.ysocial.android.post.HoldPromptDialog
 import cc.ysocial.android.post.LoginPromptDialog
 import cc.ysocial.android.post.LoginPromptKind
 import cc.ysocial.android.post.interactionErrorMessage
@@ -143,12 +143,9 @@ import cc.ysocial.android.dm.IncomingCall
 import cc.ysocial.android.dm.LocalCalls
 import cc.ysocial.android.dm.title
 import cc.ysocial.android.auth.BanDialog
-import cc.ysocial.android.auth.EnterInviteDialog
 import cc.ysocial.android.auth.FeedChoiceDialog
 import cc.ysocial.android.auth.InviteScreen
-import cc.ysocial.android.auth.InviteViewer
 import cc.ysocial.android.auth.StagingLoginDialog
-import cc.ysocial.android.auth.WelcomeDialog
 import cc.ysocial.android.navigation.TopBanner
 import com.composables.icons.lucide.R as LucideR
 import cc.ysocial.android.moderation.ModerationOverlay
@@ -342,8 +339,8 @@ private fun AuthGate(
     val viewerKnown = state !is AuthState.Loading
     // The profile tab is disposed when swiped away; its last page stays here, per viewer.
     val profileCache = remember(account?.handle) { HashMap<String, ProfilePage>() }
-    // The streams are filtered for the viewer; DMs need an approved, unbanned account.
-    val dmAllowed = active != null && !active.pendingApproval && active.ban == null
+    // The streams are filtered for the viewer; DMs need an account that isn't on hold or banned.
+    val dmAllowed = active != null && !active.onHold && active.ban == null
     LaunchedEffect(account?.handle, dmAllowed, viewerKnown) {
         if (viewerKnown) realtime.viewerChanged(dmAllowed)
     }
@@ -359,14 +356,14 @@ private fun AuthGate(
     LaunchedEffect(account?.handle, dmUserId, viewerKnown) { if (viewerKnown) homeFeeds.viewerChanged(dmUserId) }
     val trackFeed = dmAllowed && active?.user?.feedPersonalize == true && !active.feedChoiceNeeded
     LaunchedEffect(trackFeed) { feedTracker.enable(trackFeed) }
-    // On the waitlist the list can be read (it's empty), but nothing marked as read.
+    // On hold the list can be read, but nothing marked as read.
     val notificationsUserId = if (active != null && active.ban == null) active.user.id else null
     LaunchedEffect(notificationsUserId, dmAllowed, viewerKnown) {
         if (viewerKnown) notifications.viewerChanged(notificationsUserId, canWrite = dmAllowed)
     }
     val messagesAccess = when {
         active == null -> MessagesAccess.SignedOut
-        !dmAllowed -> MessagesAccess.Waitlisted
+        !dmAllowed -> MessagesAccess.OnHold
         else -> MessagesAccess.Allowed
     }
     LaunchedEffect(dmUserId, state is AuthState.SignedOut) {
@@ -466,7 +463,6 @@ private fun AuthGate(
     var showTab by remember { mutableStateOf<ShowTab?>(null) }
     // An invite link that was opened, until it's used or put aside.
     var invite by rememberSaveable { mutableStateOf<String?>(null) }
-    var enteringInvite by rememberSaveable { mutableStateOf(false) }
     var banOpen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(active?.user?.id, active?.ban != null) { banOpen = active?.ban != null }
     // From a tapped notification or a link. Conversations open once this phone's keys are read.
@@ -601,14 +597,14 @@ private fun AuthGate(
                                 onAction = { banOpen = true },
                             ),
                         )
-                    } else if (active?.pendingApproval == true) {
+                    } else if (active?.onHold == true) {
                         add(
                             TopBanner(
                                 icon = LucideR.drawable.lucide_ic_clock,
-                                title = stringResource(R.string.awaiting_approval),
-                                body = stringResource(R.string.awaiting_approval_banner),
-                                action = stringResource(R.string.invite_enter),
-                                onAction = { enteringInvite = true },
+                                title = stringResource(R.string.on_hold),
+                                body = stringResource(R.string.on_hold_banner),
+                                action = stringResource(R.string.on_hold_details),
+                                onAction = { moderationOpen = true },
                             ),
                         )
                     }
@@ -703,7 +699,7 @@ private fun AuthGate(
                         section = section,
                         session = session,
                         account = account,
-                        approved = dmAllowed,
+                        onHold = !dmAllowed,
                         apis = accountApis,
                         cached = account?.let { profileCache[it.handle]?.profile },
                         edits = profileEdits,
@@ -910,8 +906,8 @@ private fun AuthGate(
                 },
             )
         }
-        if (interactions.approvalPrompt) {
-            ApprovalPromptDialog(onDismiss = interactions::dismissApprovalPrompt)
+        if (interactions.holdPrompt) {
+            HoldPromptDialog(onDismiss = interactions::dismissHoldPrompt)
         }
         NewYearHost(newYear)
         interactions.signInPrompt?.let { prompt ->
@@ -934,6 +930,7 @@ private fun AuthGate(
             is AuthState.Onboarding -> OnboardingScreen(
                 suggestedHandle = state.session.suggestedHandle,
                 suggestedDisplayName = state.session.suggestedDisplayName,
+                signup = state.session.signup,
                 busy = session.busy,
                 error = session.actionError,
                 account = accountApis.account,
@@ -954,8 +951,6 @@ private fun AuthGate(
                     onAccept = { session.acceptTerms(state.session.termsVersion) },
                     onSignOut = session::signOut,
                 )
-            } else if (session.welcome) {
-                WelcomeDialog(onDismiss = session::welcomed)
             } else if (dmAllowed && state.session.feedChoiceNeeded) {
                 FeedChoiceDialog(busy = session.busy, error = session.actionError, onChoose = session::chooseFeed)
             }
@@ -973,32 +968,15 @@ private fun AuthGate(
                 onDismiss = session::closePersonaPicker,
             )
         }
-        if (enteringInvite) {
-            EnterInviteDialog(
-                onCode = {
-                    enteringInvite = false
-                    invite = it
-                },
-                onDismiss = { enteringInvite = false },
-            )
-        }
         val inviteCode = invite
         if (inviteCode != null && viewerKnown) {
             InviteScreen(
                 code = inviteCode,
                 api = accountApis.invites,
-                viewer = when {
-                    active == null -> InviteViewer.New
-                    active.pendingApproval -> InviteViewer.Waitlisted
-                    else -> InviteViewer.Member
-                },
+                member = active != null,
                 onSignIn = { inviter ->
                     invite = null
                     session.signIn(context, inviteCode, inviter)
-                },
-                onRedeemed = {
-                    invite = null
-                    session.reloadQuietly()
                 },
                 onClose = { invite = null },
             )

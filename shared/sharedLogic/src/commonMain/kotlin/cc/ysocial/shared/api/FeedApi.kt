@@ -26,7 +26,7 @@ class FeedApi(private val client: HttpClient) {
     /**
      * `GET /api/feed/following`: posts and reposts from accounts the viewer follows, and their own.
      * Needs an approved account: `ApiError(401, "sign_in_required")` signed out,
-     * `ApiError(403, "approval_required")` on the waitlist.
+     * `ApiError(403, "account_on_hold")` while on hold.
      *
      * With [anchor], the id of a post in this feed, the page starts at that post, to continue where
      * someone stopped reading. Fails with `ApiError(404, "feed_anchor_not_found")` once it's gone.

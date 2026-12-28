@@ -1,6 +1,6 @@
 import { limitIp } from "./rate-limits.ts";
 import { Router, type Request } from "express";
-import { and, desc, eq, gte, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "./db/index.ts";
 import { postTopics, posts, userFollows, users } from "./db/schema.ts";
@@ -80,7 +80,6 @@ async function findUsers(query: SearchQuery, limit: number, offset: number) {
     .where(
       and(
         isNull(users.bannedAt),
-        isNotNull(users.approvedAt),
         sql`(strpos(${users.handle}, ${term}) > 0 or strpos(lower(${users.displayName}), ${term}) > 0)`,
       ),
     )

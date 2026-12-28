@@ -1,7 +1,7 @@
 import type { IconName } from '@blueprintjs/icons'
 
 export type Role = 'admin' | 'moderator'
-export type QueueKey = 'reports' | 'appeals' | 'waitlist' | 'flags' | 'contact' | 'safety'
+export type QueueKey = 'reports' | 'appeals' | 'held' | 'flags' | 'contact' | 'safety'
 export type QueueCounts = Record<QueueKey, number | null>
 export type NavItem = { id: string; title: string; icon: IconName; path: string; queue?: QueueKey; adminOnly?: boolean }
 export type NavGroup = { id: string; title: string; items: NavItem[] }
@@ -14,7 +14,7 @@ export const navGroups: NavGroup[] = [
     { id: 'reports', title: 'Reports', icon: 'warning-sign', path: '/reports', queue: 'reports' },
     { id: 'appeals', title: 'Appeals', icon: 'take-action', path: '/appeals', queue: 'appeals' },
     { id: 'safety', title: 'Safety incidents', icon: 'issue', path: '/safety', queue: 'safety', adminOnly: true },
-    { id: 'waitlist', title: 'Waitlist', icon: 'time', path: '/waitlist', queue: 'waitlist' },
+    { id: 'accounts', title: 'Accounts', icon: 'shield', path: '/accounts', queue: 'held' },
     { id: 'flags', title: 'Flags', icon: 'flag', path: '/flags', queue: 'flags' },
     { id: 'contact', title: 'Contact messages', icon: 'envelope', path: '/contact', queue: 'contact', adminOnly: true },
   ] },
@@ -35,11 +35,11 @@ export const navGroups: NavGroup[] = [
 ]
 
 export const featureNav: { id: string; title: string; icon: IconName }[] = [
-  { id: 'invites', title: 'Invites', icon: 'envelope' },
+  { id: 'signups', title: 'Signups', icon: 'new-person' },
   { id: 'events', title: 'Events', icon: 'calendar' },
 ]
 
-export const attentionOrder: QueueKey[] = ['safety', 'reports', 'appeals', 'waitlist', 'flags', 'contact']
+export const attentionOrder: QueueKey[] = ['safety', 'reports', 'appeals', 'held', 'flags', 'contact']
 
 export function visibleGroups(role: Role | null): NavGroup[] {
   return navGroups.map(group => ({ ...group, items: group.items.filter(item => !item.adminOnly || role === 'admin') }))

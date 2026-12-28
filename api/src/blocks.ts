@@ -65,7 +65,7 @@ const handleSchema = z.string().toLowerCase().regex(/^[a-z0-9_]{3,32}$/);
 
 async function setBlock(req: Parameters<typeof requireUser>[0], blocked: boolean) {
   const viewer = await requireUser(req);
-  await limitUser("follow", viewer.id);
+  await limitUser("follow", viewer);
   const handle = handleSchema.safeParse(req.params.handle);
   if (!handle.success) throw new AuthError(404, "profile_not_found");
   const [target] = await db.select({ id: users.id }).from(users).where(eq(users.handle, handle.data));

@@ -29,7 +29,7 @@ test("search queries are normalised into prefix tsqueries", async () => {
   assert.equal(parseSearchQuery("w ".repeat(40)).words.length, 8);
 });
 
-test("search finds users, topics and posts while hiding banned and unapproved accounts", async () => {
+test("search finds users, topics and posts while hiding banned accounts", async () => {
   const admin = new pg.Pool({ connectionString: process.env.DATABASE_URL });
   const name = `ysocial_search_test_${randomUUID().replaceAll("-", "")}`;
   const url = new URL(process.env.DATABASE_URL);
@@ -44,10 +44,10 @@ test("search finds users, topics and posts while hiding banned and unapproved ac
     await migrate(database.db, {
       migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)),
     });
-    async function user(handle, displayName, { approved = true, banned = false } = {}) {
+    async function user(handle, displayName, { banned = false } = {}) {
       const { rows: [row] } = await pool.query(
-        `INSERT INTO users (handle, display_name, approved_at, banned_at)
-         VALUES ($1, $2, ${approved ? "now()" : "null"}, ${banned ? "now()" : "null"}) RETURNING id`,
+        `INSERT INTO users (handle, display_name, banned_at)
+         VALUES ($1, $2, ${banned ? "now()" : "null"}) RETURNING id`,
         [handle, displayName],
       );
       return row.id;
@@ -67,7 +67,6 @@ test("search finds users, topics and posts while hiding banned and unapproved ac
     const alicia = await user("alicia", "Alicia Keys");
     const bob = await user("bob_alice", "Bob");
     const carol = await user("carol", "Carol Alice");
-    await user("alice_pending", "Pending", { approved: false });
     const banned = await user("alice_banned", "Banned", { banned: true });
     await pool.query("INSERT INTO user_follows (follower_id, following_id) VALUES ($1, $2), ($3, $2)", [bob, alicia, carol]);
 

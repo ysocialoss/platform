@@ -248,18 +248,16 @@ const NotificationsContext = createContext<ReturnType<
 export function NotificationsProvider({
   userId,
   canWrite,
-  holdPrompt,
   children,
 }: {
   userId: string | null;
   canWrite: boolean;
-  holdPrompt: boolean;
   children: ReactNode;
 }) {
   const value = useNotificationState(userId, canWrite);
   return (
     <NotificationsContext.Provider value={value}>
-      {userId && canWrite && !holdPrompt && <NotificationPrompt key={userId} userId={userId} />}
+      {userId && canWrite && <NotificationPrompt key={userId} userId={userId} />}
       {children}
     </NotificationsContext.Provider>
   );

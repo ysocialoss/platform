@@ -30,10 +30,10 @@ test("queue counts reflect open work and hide admin-only queues from moderators"
     const { hash } = await import("../src/auth/secrets.ts");
     await migrate(database.db, { migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)) });
 
-    async function account(handle, role = "user", approved = true) {
+    async function account(handle, role = "user", held = false) {
       const { rows: [user] } = await database.pool.query(
-        "INSERT INTO users (handle, role, approved_at) VALUES ($1, $2, CASE WHEN $3 THEN now() END) RETURNING id",
-        [handle, role, approved],
+        "INSERT INTO users (handle, role, held_at) VALUES ($1, $2, CASE WHEN $3 THEN now() END) RETURNING id",
+        [handle, role, held],
       );
       const { rows: [identity] } = await database.pool.query(
         "INSERT INTO auth_identities (issuer, subject, user_id) VALUES ('https://test.invalid', $1, $2) RETURNING id",
@@ -49,8 +49,8 @@ test("queue counts reflect open work and hide admin-only queues from moderators"
     const admin = await account("admin", "admin");
     const moderator = await account("moderator", "moderator");
     const member = await account("member");
-    await account("waiting", "user", false);
-    await account("waiting2", "user", false);
+    await account("held", "user", true);
+    await account("held2", "user", true);
 
     server = app.listen(0, "127.0.0.1");
     await once(server, "listening");
@@ -61,7 +61,7 @@ test("queue counts reflect open work and hide admin-only queues from moderators"
     assert.equal((await read(member)).status, 403);
 
     const empty = await (await read(admin)).json();
-    assert.deepEqual(empty, { role: "admin", reports: 0, appeals: 0, waitlist: 2, flags: 0, contact: 0, safety: 0 });
+    assert.deepEqual(empty, { role: "admin", reports: 0, appeals: 0, held: 2, flags: 0, contact: 0, safety: 0 });
 
     await database.pool.query(
       "INSERT INTO reports (reporter_id, reporter_handle, target_type, target_key, target_user_id, target_handle, reason, snapshot) VALUES ($1, 'member', 'user', $2, $2, 'moderator', 'spam', '{}'::jsonb)",
@@ -87,7 +87,7 @@ test("queue counts reflect open work and hide admin-only queues from moderators"
     const asModerator = await response.json();
     assert.equal(asModerator.role, "moderator");
     assert.equal(asModerator.reports, 1);
-    assert.equal(asModerator.waitlist, 2);
+    assert.equal(asModerator.held, 2);
     assert.equal(asModerator.contact, null);
     assert.equal(asModerator.safety, null);
   } finally {

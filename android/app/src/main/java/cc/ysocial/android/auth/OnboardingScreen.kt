@@ -102,6 +102,8 @@ private const val PRONOUNS_LIMIT = 80
 fun OnboardingScreen(
     suggestedHandle: String,
     suggestedDisplayName: String,
+    /** `open`, `paused` or `blocked`: see [cc.ysocial.shared.contract.Session.Onboarding]. */
+    signup: String,
     account: AccountApi,
     invitedBy: String?,
     /** Whether this phone can get notifications. */
@@ -134,62 +136,66 @@ fun OnboardingScreen(
                 TopLink(R.string.onboarding_discard, enabled = !busy) { discarding = true }
                 TopLink(R.string.sign_out, enabled = !busy, onClick = onSignOut)
             }
-            AnimatedContent(step, Modifier.weight(1f), label = "step") { shown ->
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp)) {
-                    Steps(shown)
-                    when (shown) {
-                        0 -> HandleStep(
-                            handle = handle,
-                            onHandle = { handle = it },
-                            displayName = displayName,
-                            onDisplayName = { displayName = it },
-                            status = status,
-                            invitedBy = invitedBy,
-                        )
-                        1 -> AboutStep(
-                            preset = preset,
-                            onPreset = {
-                                preset = it
-                                customPronouns = null
-                            },
-                            custom = customPronouns,
-                            onCustom = {
-                                preset = null
-                                customPronouns = it
-                            },
-                            canNotify = canNotify,
-                            notify = notify,
-                            onNotify = { notify = it },
-                        )
-                        else -> FeedStep(picked = picked, busy = busy, error = error) { picked = it }
+            if (signup == "paused" || signup == "blocked") {
+                SignupClosed(blocked = signup == "blocked")
+            } else {
+                AnimatedContent(step, Modifier.weight(1f), label = "step") { shown ->
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp)) {
+                        Steps(shown)
+                        when (shown) {
+                            0 -> HandleStep(
+                                handle = handle,
+                                onHandle = { handle = it },
+                                displayName = displayName,
+                                onDisplayName = { displayName = it },
+                                status = status,
+                                invitedBy = invitedBy,
+                            )
+                            1 -> AboutStep(
+                                preset = preset,
+                                onPreset = {
+                                    preset = it
+                                    customPronouns = null
+                                },
+                                custom = customPronouns,
+                                onCustom = {
+                                    preset = null
+                                    customPronouns = it
+                                },
+                                canNotify = canNotify,
+                                notify = notify,
+                                onNotify = { notify = it },
+                            )
+                            else -> FeedStep(picked = picked, busy = busy, error = error) { picked = it }
+                        }
                     }
                 }
-            }
-            Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 24.dp, top = 8.dp, bottom = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (step > 0) BackLink(enabled = !busy) { step-- }
-                Spacer(Modifier.weight(1f))
-                val last = step == STEPS - 1
-                StickerButton(
-                    text = stringResource(if (last) R.string.onboarding_finish else R.string.continue_label),
-                    onClick = {
-                        when {
-                            !last -> step++
-                            else -> picked?.let { personalize ->
-                                onSubmit(SignUp(handle, displayName.trim(), (customPronouns ?: preset).orEmpty().trim(), personalize, notify))
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 24.dp, top = 8.dp, bottom = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (step > 0) BackLink(enabled = !busy) { step-- }
+                    Spacer(Modifier.weight(1f))
+                    val last = step == STEPS - 1
+                    StickerButton(
+                        text = stringResource(if (last) R.string.onboarding_finish else R.string.continue_label),
+                        onClick = {
+                            when {
+                                !last -> step++
+                                else -> picked?.let { personalize ->
+                                    onSubmit(SignUp(handle, displayName.trim(), (customPronouns ?: preset).orEmpty().trim(), personalize, notify))
+                                }
                             }
-                        }
-                    },
-                    enabled = when (step) {
-                        0 -> status == HandleStatus.Available || status == HandleStatus.Unknown
-                        1 -> true
-                        else -> picked != null && !busy
-                    },
-                    rotation = 0f,
-                    trailingIcon = if (last) null else LucideR.drawable.lucide_ic_arrow_right,
-                )
+                        },
+                        enabled = when (step) {
+                            0 -> status == HandleStatus.Available || status == HandleStatus.Unknown
+                            1 -> true
+                            else -> picked != null && !busy
+                        },
+                        rotation = 0f,
+                        trailingIcon = if (last) null else LucideR.drawable.lucide_ic_arrow_right,
+                    )
+                }
             }
         }
     }
@@ -209,6 +215,25 @@ fun OnboardingScreen(
                 }
             },
             dismissButton = { TextButton(onClick = { discarding = false }, enabled = !busy) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+}
+
+@Composable
+private fun SignupClosed(blocked: Boolean) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            stringResource(if (blocked) R.string.signup_blocked_title else R.string.signups_paused_title),
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(
+            stringResource(if (blocked) R.string.error_signup_blocked else R.string.signups_paused_body),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

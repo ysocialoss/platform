@@ -42,7 +42,7 @@ test("onboarding is one page that saves the feed choice and goes straight to the
   await page.route("**/auth/me", (route) =>
     route.fulfill({
       json: onboarded
-        ? { authenticated: true, needsOnboarding: false, pendingApproval: true, ban: null, feedChoiceNeeded: false, termsCurrent: true, user, avatarUrl: null, suggestedHandle: "dustson" }
+        ? { authenticated: true, needsOnboarding: false, onHold: false, ban: null, feedChoiceNeeded: false, termsCurrent: true, user, avatarUrl: null, suggestedHandle: "dustson" }
         : { authenticated: true, needsOnboarding: true, user: null, avatarUrl: null, suggestedHandle: "dustson", suggestedDisplayName: "Dust" },
     }),
   );
@@ -75,7 +75,7 @@ test("onboarding is one page that saves the feed choice and goes straight to the
   await page.waitForURL((url) => url.pathname === "/");
   expect(created).toEqual([{ handle: "dustson", pronouns: "he/him", displayName: "Dust", acceptTerms: true, ageConfirmed: true }]);
   expect(preferences).toEqual([{ personalize: true }]);
-  await expect(page.getByText("You're on the waitlist.")).toBeVisible();
+  await expect(page.getByText("Your account is on hold.")).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
@@ -105,3 +105,19 @@ test("people can delete an unfinished signup from the onboarding page", async ({
   await expect(page.getByText("Account deleted")).toBeVisible();
   expect(new URL(page.url()).pathname).toBe("/");
 });
+
+for (const [signup, title] of [["paused", "Signups are paused"], ["blocked", "You can't sign up"]] as const) {
+  test(`onboarding says upfront when signing up is ${signup}`, async ({ page }) => {
+    await page.route("**/api/**", (route) => route.fulfill({ json: {} }));
+    await page.route("**/auth/me", (route) =>
+      route.fulfill({
+        json: { authenticated: true, needsOnboarding: true, user: null, avatarUrl: null, suggestedHandle: "dustson", suggestedDisplayName: "Dust", signup },
+      }),
+    );
+    await page.goto("/onboarding");
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Handle" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Delete account" })).toBeVisible();
+  });
+}

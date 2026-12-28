@@ -5,7 +5,7 @@ import { z } from "zod";
 import { db } from "./db/index.ts";
 import { dmCallParticipants, dmCallRings, dmCalls, dmConversations, dmMessages, notifications, users } from "./db/schema.ts";
 import { AuthError } from "./auth/provider.ts";
-import { requireApprovedUser, requireUser } from "./auth/request.ts";
+import { requireActiveUser, requireUser } from "./auth/request.ts";
 import { blockState } from "./blocks.ts";
 import { limitUser } from "./rate-limits.ts";
 import { publishDmChange } from "./dm-events.ts";
@@ -51,7 +51,7 @@ async function acceptedPeople(database: Executor, conversationId: string): Promi
     select m.user_id as id, u.dm_opted_out as opted_out, (m.muted_at is not null) as muted, c.kind
     from dm_conversations c
     join dm_members m on m.conversation_id = c.id and m.left_at is null and m.status = 'accepted'
-    join users u on u.id = m.user_id and u.approved_at is not null and u.banned_at is null
+    join users u on u.id = m.user_id and u.banned_at is null
     where c.id = ${conversationId}::uuid and (c.kind = 'group' or c.invite_status = 'accepted')`);
   return rows.rows.map((row) => ({ id: row.id, optedOut: row.opted_out, muted: row.muted, kind: row.kind }));
 }
@@ -200,12 +200,12 @@ const conversationId = (value: unknown) => {
 };
 
 router.get("/calls", async (req, res) => {
-  const user = await requireApprovedUser(req);
+  const user = await requireActiveUser(req);
   res.json({ calls: await readCalls(user.id) });
 });
 
 router.get("/conversations/:id/call", async (req, res) => {
-  const user = await requireApprovedUser(req);
+  const user = await requireActiveUser(req);
   const [call] = await readCalls(user.id, conversationId(req.params.id));
   res.json({ call: call ?? null });
 });
@@ -276,7 +276,7 @@ router.post("/conversations/:id/call/decline", async (req, res) => {
 
 router.post("/conversations/:id/call/left", async (req, res) => {
   const user = await requireUser(req);
-  await limitUser("voice_state", user.id);
+  await limitUser("voice_state", user);
   const id = conversationId(req.params.id);
   const people = await acceptedPeople(db, id);
   if (!people.some((person) => person.id === user.id)) throw new AuthError(404, "dm_conversation_not_found");
@@ -287,7 +287,7 @@ router.post("/conversations/:id/call/left", async (req, res) => {
 
 router.post("/conversations/:id/call/deafen", async (req, res) => {
   const user = await requireUser(req);
-  await limitUser("voice_state", user.id);
+  await limitUser("voice_state", user);
   const id = conversationId(req.params.id);
   const input = z.strictObject({ deafened: z.boolean() }).safeParse(req.body);
   if (!input.success) throw new AuthError(400, "invalid_voice_chat_state");
@@ -301,7 +301,7 @@ router.post("/conversations/:id/call/deafen", async (req, res) => {
 
 router.post("/conversations/:id/call/watching", async (req, res) => {
   const user = await requireUser(req);
-  await limitUser("voice_state", user.id);
+  await limitUser("voice_state", user);
   const id = conversationId(req.params.id);
   const input = watchingSchema.safeParse(req.body);
   if (!input.success) throw new AuthError(400, "invalid_voice_chat_state");

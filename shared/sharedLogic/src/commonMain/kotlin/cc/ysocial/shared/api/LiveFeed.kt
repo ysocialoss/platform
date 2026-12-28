@@ -36,14 +36,8 @@ sealed interface LiveEvent {
     /** Events may have been missed: reload the head of the feed. Sent after every reconnect. */
     data object Resync : LiveEvent
 
-    /** The viewer's account changed, e.g. banned or settings: read the session again. */
+    /** The viewer's account changed, e.g. banned, on hold or settings: read the session again. */
     data object Account : LiveEvent
-
-    /** The viewer was approved and may now post. Only sent by [AuthApi.approvalEvents]. */
-    data object Approval : LiveEvent
-
-    /** The waitlist changed (staff views). */
-    data object Waitlist : LiveEvent
 }
 
 /**
@@ -134,8 +128,6 @@ internal fun parseLiveEvent(name: String?, data: String?): LiveEvent? = try {
         "change" -> LiveEvent.Changed(liveJson.decodeFromString<ChangeData>(data ?: "").ids)
         "resync" -> LiveEvent.Resync
         "account" -> LiveEvent.Account
-        "approval" -> LiveEvent.Approval
-        "waitlist" -> LiveEvent.Waitlist
         else -> null
     }
 } catch (_: IllegalArgumentException) {

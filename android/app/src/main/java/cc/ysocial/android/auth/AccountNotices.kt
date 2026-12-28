@@ -8,7 +8,6 @@ import androidx.compose.foundation.verticalScroll
 import cc.ysocial.android.ui.components.AlertDialog
 import cc.ysocial.android.ui.components.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import cc.ysocial.android.ui.components.TextButton
@@ -18,7 +17,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -29,7 +27,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import cc.ysocial.android.R
 import cc.ysocial.shared.contract.Ban
-import com.composables.icons.lucide.R as LucideR
 import java.text.DateFormat
 import java.util.Date
 import kotlin.time.Instant
@@ -58,16 +55,6 @@ internal fun FeedChoiceDialog(busy: Boolean, error: AuthError?, onChoose: (perso
         },
     )
 }
-
-/** The account got off the waitlist. */
-@Composable
-internal fun WelcomeDialog(onDismiss: () -> Unit) = AlertDialog(
-    onDismissRequest = onDismiss,
-    icon = { Icon(painterResource(LucideR.drawable.lucide_ic_party_popper), null) },
-    title = { Text(stringResource(R.string.welcome_title)) },
-    text = { Text(stringResource(R.string.welcome_body)) },
-    confirmButton = { Button(onClick = onDismiss) { Text(stringResource(R.string.welcome_confirm)) } },
-)
 
 /** Why, when and by whom the account was banned. */
 @Composable
