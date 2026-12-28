@@ -456,9 +456,7 @@ export type PostDraftInput = {
   songId: number | null;
   imageIds: string[];
 };
-export type GifSearchItem = Awaited<
-  ReturnType<typeof api.searchGifs>
->["items"][number];
+export type { GifSearchItem } from "./shared-types";
 export type TopicCount = z.infer<typeof topicCountSchema>;
 export type SearchUser = z.infer<typeof searchUserSchema>;
 export type Profile = z.infer<typeof profileSchema>;
@@ -975,9 +973,9 @@ function request<T>(
   headers?: Record<string, string>,
 ): Promise<T> {
   const send = () => sendRequest(path, schema, method, body, signal, headers);
-  // GIF search uses POST but is a read. Writes opt in at their owner, where
-  // account checks and stable post IDs make replay safe.
-  return method === "GET" || path === "/api/banners/gifs/search"
+  // Writes opt in at their owner, where account checks and stable post IDs make
+  // replay safe.
+  return method === "GET"
     ? retryRequest(send, { context: `${method} ${path}`, signal })
     : send();
 }
@@ -1163,27 +1161,6 @@ export const api = {
     request("/api/reports/public", z.object({ reference: z.uuid(), receivedAt: z.string(), statusToken: z.string() }), "POST", input, AbortSignal.timeout(15_000)),
   reportStatus: (token: string, signal?: AbortSignal) =>
     request(`/api/reports/status/${encodeURIComponent(token)}`, reportStatusSchema, "GET", undefined, signal),
-  searchGifs: (query: string, page = 1, signal?: AbortSignal) =>
-    request(
-      "/api/banners/gifs/search",
-      z.object({
-        items: z.array(
-          z.object({
-            id: z.string(),
-            title: z.string(),
-            previewUrl: z.string(),
-            width: z.optional(z.number()),
-            height: z.optional(z.number()),
-            url: z.string(),
-            token: z.string(),
-          }),
-        ),
-        hasNext: z.boolean(),
-      }),
-      "POST",
-      { query, page },
-      signal,
-    ),
   searchSongs: (query: string, index = 0, signal?: AbortSignal) =>
     request(
       `/api/songs/search?q=${encodeURIComponent(query)}&index=${index}`,
@@ -1202,24 +1179,6 @@ export const api = {
     request(`/api/songs/${id}/select`, z.object({ song: songSchema }), "POST", undefined, signal),
   getSong: (id: number, signal?: AbortSignal) =>
     request(`/api/songs/${id}`, z.object({ song: songSchema }), "GET", undefined, signal),
-  selectBannerGif: (token: string, crop: BannerCrop, signal?: AbortSignal) =>
-    request(
-      "/api/banners/gifs",
-      z.object({ bannerUrl: z.string() }),
-      "POST",
-      { token, crop },
-      signal,
-    ),
-  uploadBanner: (picture: Blob, crop: BannerCrop, signal?: AbortSignal) =>
-    request(
-      `/api/banners/me?crop=${encodeURIComponent(JSON.stringify(crop))}`,
-      z.object({ bannerUrl: z.string() }),
-      "PUT",
-      picture,
-      signal,
-    ),
-  removeBanner: (signal?: AbortSignal) =>
-    request("/api/banners/me", z.undefined(), "DELETE", undefined, signal),
   uploadAvatar: (picture: Blob, signal?: AbortSignal) =>
     request(
       "/api/avatars/me",

@@ -17,6 +17,23 @@ export type CatalogPaint = Paint & {
   owned: boolean;
 };
 
+/** A GIF from `GifsApi.search` (`GifItem` in shared). */
+export type GifSearchItem = {
+  id: string;
+  title: string;
+  previewUrl: string;
+  url: string;
+  width: number | null;
+  height: number | null;
+  token: string;
+};
+
+/** A page of GIFs from `GifsApi.search` (`GifPage` in shared). */
+export type GifSearchPage = {
+  items: GifSearchItem[];
+  hasNext: boolean;
+};
+
 /** The signed-in user, with the settings only they can see. */
 export type SessionUser = User & {
   pronouns: string;

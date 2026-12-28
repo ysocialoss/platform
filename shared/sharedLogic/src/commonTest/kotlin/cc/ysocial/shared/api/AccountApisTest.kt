@@ -1,6 +1,9 @@
 package cc.ysocial.shared.api
 
 import cc.ysocial.shared.contract.BannerCrop
+import cc.ysocial.shared.contract.defaultBannerNames
+import cc.ysocial.shared.contract.defaultBannerUrl
+import cc.ysocial.shared.contract.isDefaultBannerUrl
 import cc.ysocial.shared.network.ApiError
 import cc.ysocial.shared.network.HttpClientFactory
 import cc.ysocial.shared.network.RetryPolicy
@@ -96,6 +99,23 @@ class AccountApisTest {
         assertTrue(requests.last().startsWith("PUT /api/banners/me?crop=%7B%22x%22%3A0"), requests.last())
         api.setBannerGif("token", BannerCrop(0.0, 0.0, 1.0, 1.0))
         assertTrue(bodies.last().startsWith("""{"token":"token","crop":{"""))
+    }
+
+    @Test
+    fun selectsDefaultAndRemovesCustomBanners() = runTest {
+        assertEquals(listOf("banner.avif", "banner2.avif", "banner3.avif"), defaultBannerNames().toList())
+        assertEquals("/api/banners/default/banner2.avif", defaultBannerUrl("banner2.avif"))
+        assertTrue(isDefaultBannerUrl(defaultBannerUrl("banner3.avif")))
+        assertFalse(isDefaultBannerUrl(null))
+        assertFalse(isDefaultBannerUrl("https://static.klipy.com/test/banner.webp"))
+
+        val api = AccountApi(client("""{"bannerUrl": "/api/banners/default/banner2.avif"}"""))
+        assertEquals("/api/banners/default/banner2.avif", api.setDefaultBanner("banner2.avif"))
+        assertEquals("PUT /api/banners/me/default", requests.last())
+        assertEquals("""{"name":"banner2.avif"}""", bodies.last())
+
+        val removed = AccountApi(client("""{"bannerUrl": "/api/banners/default/banner2.avif"}""")).removeBanner()
+        assertEquals("/api/banners/default/banner2.avif", removed)
     }
 
     @Test

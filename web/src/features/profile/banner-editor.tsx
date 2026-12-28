@@ -4,10 +4,18 @@ import { GifGrid } from "@/features/gifs/gif-grid";
 import * as Cropper from "@zriz/react/cropper";
 import { useZoom, type Cropper as CropperApi } from "@zriz/react";
 import "@zriz/react/styles.css";
+import {
+  AccountApi,
+  defaultBannerNames,
+  defaultBannerUrl,
+  GifsApi,
+  isDefaultBannerUrl,
+} from "@ysocialoss/shared";
 import type { BannerCrop } from "@/lib/api";
+import type { GifSearchPage } from "@/lib/shared-types";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, Check, ImagePlus, Trash2 } from "lucide-react";
-import { api, errorMessage, retryRequest, gifMediaUrl } from "@/lib/api";
+import { errorMessage, retryRequest, gifMediaUrl } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -66,6 +74,11 @@ type BannerSelection =
   | { kind: "upload"; file: Blob; id: number }
   | { kind: "gif"; url: string; token: string };
 
+const defaultBannerPresets = defaultBannerNames().map((name) => ({
+  name,
+  url: defaultBannerUrl(name),
+}));
+
 function getBannerCrop(
   cropper: CropperApi,
   kind: BannerSelection["kind"],
@@ -110,9 +123,7 @@ function BannerPicker({
   const [error, setError] = useState("");
   const [dragging, setDragging] = useState(false);
   const [query, setQuery] = useState("cat");
-  const [results, setResults] = useState<Awaited<
-    ReturnType<typeof api.searchGifs>
-  > | null>(null);
+  const [results, setResults] = useState<GifSearchPage | null>(null);
   const [page, setPage] = useState(1);
   const [searchedQuery, setSearchedQuery] = useState("");
   const scrollRoot = useRef<HTMLDivElement>(null);
@@ -157,7 +168,7 @@ function BannerPicker({
       setError("");
       const term = pageNumber === 1 ? query.trim() : searchedQuery;
       try {
-        const response = await api.searchGifs(
+        const response: GifSearchPage = await GifsApi.search(
           term,
           pageNumber,
           controller.signal,
@@ -210,6 +221,20 @@ function BannerPicker({
     observer.observe(target);
     return () => observer.disconnect();
   }, [gifTab, preview, busy, loading, error, results, page, search]);
+  const savingDefault = useRef(false);
+  async function chooseDefault(name: string) {
+    if (busy || savingDefault.current) return;
+    savingDefault.current = true;
+    setError("");
+    try {
+      const url = await AccountApi.setDefaultBanner(name);
+      onSaved(url, null);
+    } catch (error) {
+      setError(errorMessage(error));
+    } finally {
+      savingDefault.current = false;
+    }
+  }
   async function save(remove = false) {
     if (busy || (!file && !selectedGif && !remove)) return;
     setBusy(true);
@@ -225,22 +250,21 @@ function BannerPicker({
       await retryRequest(
         async () => {
           if (remove) {
-            await api.removeBanner(controller.signal);
-            onSaved(null, null);
+            onSaved(await AccountApi.removeBanner(controller.signal), null);
           } else if (selectedGif && crop) {
-            const result = await api.selectBannerGif(
+            const url = await AccountApi.setBannerGif(
               selectedGif,
               crop,
               controller.signal,
             );
-            onSaved(result.bannerUrl, crop);
+            onSaved(url, crop);
           } else if (file && crop) {
-            const result = await api.uploadBanner(
+            const url = await AccountApi.uploadBanner(
               file,
               crop,
               controller.signal,
             );
-            onSaved(result.bannerUrl, crop);
+            onSaved(url, crop);
           }
         },
         {
@@ -258,6 +282,28 @@ function BannerPicker({
   return (
     <div className="grid gap-4">
       {!preview && (
+        <div className="grid gap-4">
+        <div className="grid gap-2">
+          <span className="text-sm font-medium">Default banners</span>
+          <div className="grid grid-cols-3 gap-3">
+            {defaultBannerPresets.map((preset, index) => {
+              const active = current === preset.url;
+              return (
+                <button
+                  key={preset.name}
+                  type="button"
+                  disabled={busy}
+                  aria-label={`Default banner ${index + 1}`}
+                  aria-pressed={active}
+                  onClick={() => void chooseDefault(preset.name)}
+                  className={`relative aspect-3/1 cursor-pointer overflow-hidden rounded-lg border-2 bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? "border-primary" : "border-border hover:border-muted-foreground/40"}`}
+                >
+                  <img src={preset.url} alt="" className="size-full object-cover" />
+                </button>
+              );
+            })}
+          </div>
+        </div>
         <Tabs
           defaultValue="upload"
           onValueChange={(value) => {
@@ -413,6 +459,7 @@ function BannerPicker({
             </a>
           </TabsContent>
         </Tabs>
+        </div>
       )}
       {loading && !results && (
         <p role="status" className="text-sm text-muted-foreground">
@@ -480,18 +527,21 @@ function BannerPicker({
         </p>
       )}
       <div className="flex items-center justify-between gap-3 border-t pt-4">
-        {current ? (
-          <Button
-            variant="ghost"
-            disabled={busy || loading}
-            onClick={() => void save(true)}
-          >
-            <Trash2 />
-            Remove
-          </Button>
-        ) : (
-          <span />
-        )}
+        <Button
+          variant="ghost"
+          disabled={
+            busy || loading || current == null || isDefaultBannerUrl(current)
+          }
+          className={
+            current == null || isDefaultBannerUrl(current)
+              ? "invisible"
+              : undefined
+          }
+          onClick={() => void save(true)}
+        >
+          <Trash2 />
+          Remove
+        </Button>
         <IconButton
           size="icon"
           label={busy ? "Saving banner" : "Save banner"}

@@ -6,7 +6,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { api, errorMessage, type GifSearchItem } from "@/lib/api";
+import { GifsApi } from "@ysocialoss/shared";
+import { errorMessage, type GifSearchItem } from "@/lib/api";
+import type { GifSearchPage } from "@/lib/shared-types";
 import { GifGrid } from "./gif-grid";
 
 type Search = { filter: { query: string }; page: number };
@@ -31,9 +33,8 @@ export function GifPicker({
   useEffect(() => {
     const controller = new AbortController();
     const retained = (previous: Outcome | undefined) => infiniteScroll && previous?.search.filter === search.filter ? previous.items : [];
-    api
-      .searchGifs(search.filter.query, search.page, controller.signal)
-      .then((results) => {
+    GifsApi.search(search.filter.query, search.page, controller.signal)
+      .then((results: GifSearchPage) => {
         if (controller.signal.aborted) return;
         setOutcome((previous) => {
           const unique = new Map(retained(previous).map((item) => [item.id, item]));

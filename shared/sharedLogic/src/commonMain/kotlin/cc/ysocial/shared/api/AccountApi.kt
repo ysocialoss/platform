@@ -130,10 +130,17 @@ class AccountApi(private val client: HttpClient) {
             timeout { requestTimeoutMillis = WRITE_TIMEOUT_MS }
         }.decode<BannerResponse>().bannerUrl
 
-    /** `DELETE /api/banners/me`. */
-    suspend fun removeBanner() {
-        client.delete("api/banners/me")
-    }
+    /** `PUT /api/banners/me/default`: one of the built-in banners (`banner.avif`, `banner2.avif`, `banner3.avif`). */
+    suspend fun setDefaultBanner(name: String): String =
+        client.put("api/banners/me/default") {
+            contentType(ContentType.Application.Json)
+            setBody(DefaultBanner(name))
+            timeout { requestTimeoutMillis = WRITE_TIMEOUT_MS }
+        }.decode<BannerResponse>().bannerUrl
+
+    /** `DELETE /api/banners/me`: removes a custom banner and returns the default banner's URL. */
+    suspend fun removeBanner(): String =
+        client.delete("api/banners/me").decode<BannerResponse>().bannerUrl
 
     /**
      * `GET /api/me/export`: everything the server has about the account, as a ZIP. Fails with
@@ -183,6 +190,9 @@ class AccountApi(private val client: HttpClient) {
 
     @Serializable
     private data class BannerGif(val token: String, val crop: BannerCrop)
+
+    @Serializable
+    private data class DefaultBanner(val name: String)
 
     @Serializable
     private data class DeleteRequest(val handle: String)

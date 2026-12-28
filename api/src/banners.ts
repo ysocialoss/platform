@@ -13,6 +13,9 @@ import { db } from "./db/index.ts";
 import { users } from "./db/schema.ts";
 import { stageBannerUpload } from "./storage/profile-upload.ts";
 import { getAvatar } from "./storage/r2.ts";
+import { defaultBannerNames, defaultBannerPath } from "./user-data.ts";
+
+const defaultBannerNameSchema = z.enum(defaultBannerNames);
 
 const router = Router();
 router.use((_req, res, next) => {
@@ -56,6 +59,25 @@ router.put("/me", async (req, res) => {
   await replaceProfileMedia(viewer.id, media);
   res.json({ bannerUrl: `/api/${media.key}` });
 });
+router.put("/me/default", async (req, res) => {
+  const viewer = await requireProfileOwner(req);
+  await limitUser("profile_update", viewer.id);
+  const input = z
+    .strictObject({ name: defaultBannerNameSchema })
+    .safeParse(req.body);
+  if (!input.success) throw new AuthError(400, "invalid_banner");
+  await db
+    .update(users)
+    .set({ bannerDefault: input.data.name, updatedAt: new Date() })
+    .where(eq(users.id, viewer.id));
+  await replaceProfileMedia(viewer.id, {
+    kind: "banner",
+    key: null,
+    url: null,
+    crop: null,
+  });
+  res.json({ bannerUrl: `${defaultBannerPath}${input.data.name}` });
+});
 router.delete("/me", async (req, res) => {
   const viewer = await requireProfileOwner(req);
   await replaceProfileMedia(viewer.id, {
@@ -64,7 +86,23 @@ router.delete("/me", async (req, res) => {
     url: null,
     crop: null,
   });
-  res.sendStatus(204);
+  const [row] = await db
+    .select({ bannerDefault: users.bannerDefault })
+    .from(users)
+    .where(eq(users.id, viewer.id))
+    .limit(1);
+  res.json({
+    bannerUrl: `${defaultBannerPath}${row?.bannerDefault ?? defaultBannerNames[0]}`,
+  });
+});
+router.get("/default/:file", async (req, res) => {
+  const file = defaultBannerNameSchema.safeParse(req.params.file);
+  if (!file.success) throw new AuthError(404, "banner_not_found");
+  const body = await getAvatar(`defaults/${file.data}`);
+  res
+    .set("Cache-Control", "public, max-age=3600")
+    .type("image/avif")
+    .send(Buffer.from(body));
 });
 router.get("/:file", async (req, res) => {
   const file = z

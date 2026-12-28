@@ -45,6 +45,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import coil3.size.Size
 import androidx.core.graphics.scale
 import androidx.compose.ui.Modifier
@@ -69,6 +71,9 @@ import cc.ysocial.shared.api.GifItem
 import cc.ysocial.shared.api.GifsApi
 import cc.ysocial.shared.api.RecentAvatar
 import cc.ysocial.shared.contract.BannerCrop
+import cc.ysocial.shared.contract.defaultBannerNames
+import cc.ysocial.shared.contract.defaultBannerUrl
+import cc.ysocial.shared.contract.isDefaultBannerUrl
 import cc.ysocial.shared.network.ApiError
 import cc.ysocial.shared.network.decode
 import cc.ysocial.shared.network.MediaUrl
@@ -253,6 +258,9 @@ private sealed interface BannerChoice {
     class Gif(val item: GifItem) : BannerChoice
 }
 
+private val defaultBannerPresets: List<Pair<String, String>> =
+    defaultBannerNames().map { it to defaultBannerUrl(it) }
+
 /** The web's "Profile banner": an image or GIF from the phone, or a GIF found on Klipy, cropped to 3:1. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -296,18 +304,48 @@ internal fun BannerEditor(
     ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.banner), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.banner_defaults), style = MaterialTheme.typography.labelLarge)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                defaultBannerPresets.forEach { (name, path) ->
+                    val selected = current == path
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .aspectRatio(3f)
+                            .clip(Corners.md)
+                            .border(
+                                width = 2.dp,
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                shape = Corners.md,
+                            )
+                            .clickable(enabled = !busy, role = Role.Button) {
+                                run {
+                                    val url = api.setDefaultBanner(name)
+                                    onChanged(url, null)
+                                }
+                            },
+                    ) {
+                        AsyncImage(
+                            model = MediaUrl.resolve(BuildConfig.API_URL, path),
+                            contentDescription = stringResource(R.string.banner_defaults),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize().clip(Corners.md),
+                        )
+                    }
+                }
+            }
             PickArea(stringResource(R.string.banner_pick), stringResource(R.string.banner_types), Modifier.fillMaxWidth().aspectRatio(3f)) {
                 picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             }
             OutlinedButton(onClick = { gifsOpen = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.banner_gif))
             }
-            if (current != null) {
+            if (current != null && !isDefaultBannerUrl(current)) {
                 TextButton(
                     onClick = {
                         run {
-                            api.removeBanner()
-                            onChanged(null, null)
+                            val url = api.removeBanner()
+                            onChanged(url, null)
                         }
                     },
                     enabled = !busy,

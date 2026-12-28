@@ -940,6 +940,7 @@
     <string name="banner_pick">Choose an image or GIF</string>
     <string name="banner_types">3:1 banner · Up to 10 MB</string>
     <string name="banner_gif">Select GIF</string>
+    <string name="banner_defaults">Default banners</string>
     <string name="banner_remove">Remove</string>
     <string name="banner_too_large">Choose an image or GIF under 10 MB.</string>
     <string name="paint_body">A paint for your display name, shown wherever your name appears.</string>

@@ -63,7 +63,7 @@ test("accounts delete themselves after confirming the handle, and post counts ar
     assert.equal(patched.status, 200);
     assert.equal((await patched.json()).displayName, "Corrected");
     assert.equal((await call(pending, "PUT", "/api/paints/me", { paintId: null })).status, 200);
-    assert.equal((await call(pending, "DELETE", "/api/banners/me")).status, 204);
+    assert.equal((await call(pending, "DELETE", "/api/banners/me")).status, 200);
     assert.equal((await call(pending, "PUT", "/auth/navigation", { userId: pending.id, items: ["feed"] })).status, 204);
     const recent = await call(pending, "DELETE", `/api/avatars/recent/${randomUUID()}.avif`);
     assert.notEqual(recent.status, 403);

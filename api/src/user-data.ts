@@ -66,11 +66,18 @@ export const banDetailsSelection = {
 
 export const postCountSelection = sql<number>`(select count(*)::int from ${posts} where ${posts.authorId} = ${sql.identifier(getTableName(users))}.${sql.identifier(users.id.name)} and ${posts.parentId} is null and ${posts.hiddenAt} is null)`;
 
+export const defaultBannerNames = ["banner.avif", "banner2.avif", "banner3.avif"] as const;
+export const defaultBannerPath = "/api/banners/default/";
+
+export const bannerUrlSelection = sql<
+  string | null
+>`coalesce(case when ${users.bannerKey} is null then ${users.bannerExternalUrl} else '/api/' || ${users.bannerKey} end, ${defaultBannerPath} || ${users.bannerDefault})`;
+
 export const publicProfileSelection = {
   bio: users.bio,
   pronouns: users.pronouns,
   bannerCrop: users.bannerCrop,
-  bannerUrl: sql<string | null>`case when ${users.bannerKey} is null then ${users.bannerExternalUrl} else '/api/' || ${users.bannerKey} end`,
+  bannerUrl: bannerUrlSelection,
   followerCount: sql<number>`(select count(*)::int from ${userFollows} where ${userFollows.followingId} = ${users.id})`,
   followingCount: sql<number>`(select count(*)::int from ${userFollows} where ${userFollows.followerId} = ${users.id})`,
 };

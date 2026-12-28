@@ -21,7 +21,7 @@ import { profileReposts } from "./feed-entries.ts";
 import { AuthError } from "./auth/provider.ts";
 import { postSelection, serializePost, voiceChatAllowedSql } from "./post-data.ts";
 import { readCursor } from "./posts.ts";
-import { banDetailsSelection, githubProfileSelection, postCountSelection, profileCosmeticsSelection, publicProfileSelection, userSelection } from "./user-data.ts";
+import { bannerUrlSelection, banDetailsSelection, githubProfileSelection, postCountSelection, profileCosmeticsSelection, publicProfileSelection, userSelection } from "./user-data.ts";
 import { recordNotification } from "./notification-events.ts";
 import { readFeedContext, recordFeedEvent } from "./ranking/events.ts";
 import { blockState, notBlockedSql, requireNotBlocked } from "./blocks.ts";
@@ -149,9 +149,7 @@ router.get("/:handle/card", async (req, res) => {
       badges: users.badges,
       github: sql<{ contributionCount: number | null } | null>`case when ${githubConnections.userId} is null then null else json_build_object('contributionCount', ${githubConnections.contributionCount}) end`,
       bannerCrop: users.bannerCrop,
-      bannerUrl: sql<
-        string | null
-      >`case when ${users.bannerKey} is null then ${users.bannerExternalUrl} else '/api/' || ${users.bannerKey} end`,
+      bannerUrl: bannerUrlSelection,
       cosmetics: profileCosmeticsSelection,
       createdAt: users.createdAt,
       followerCount: sql<number>`(select count(*)::int from ${userFollows} where ${userFollows.followingId} = ${users.id})`,
