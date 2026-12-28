@@ -37,7 +37,7 @@ fun SettingsSectionScreen(
     }
 }
 
-/** Why a section is empty: not signed in, or not approved yet. */
+/** Why a section is empty: not signed in, or on hold. */
 @Composable
 internal fun SettingsClosed(text: String, onSignIn: (() -> Unit)? = null) {
     Column(

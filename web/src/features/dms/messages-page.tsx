@@ -26,7 +26,7 @@ export function MessagesPage({ session, sessionError, managingDevices = false }:
   const { conversationId } = useParams();
   const loading = managingDevices ? <ChatDevicesSkeleton /> : <MessagesSkeleton showThread={!!conversationId} />;
   if (session === null && !sessionError) return loading;
-  if (!session?.authenticated || session.needsOnboarding || session.pendingApproval || session.ban) {
+  if (!session?.authenticated || session.needsOnboarding || session.onHold || session.ban) {
     return (
       <div className="mx-auto max-w-xl space-y-2 px-4 py-5 sm:px-8">
         <h1 className="text-xl font-semibold">{title}</h1>

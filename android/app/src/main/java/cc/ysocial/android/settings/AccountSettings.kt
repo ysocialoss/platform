@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.text.KeyboardOptions
 import cc.ysocial.android.ui.components.AlertDialog
-import cc.ysocial.android.ui.components.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,9 +49,10 @@ import cc.ysocial.android.BuildConfig
 import cc.ysocial.android.navigation.SignedInAccount
 import cc.ysocial.android.R
 import cc.ysocial.android.ui.errorMessage
-import cc.ysocial.shared.api.Invite
-import cc.ysocial.shared.api.InviteList
 import cc.ysocial.shared.api.InvitesApi
+import cc.ysocial.shared.api.ReferralLink
+import cc.ysocial.shared.api.ReferredPerson
+import cc.ysocial.shared.api.Referrals
 import cc.ysocial.shared.network.ApiError
 import com.composables.icons.lucide.R as LucideR
 import java.text.DateFormat
@@ -60,17 +60,17 @@ import java.util.Date
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** The web's Account section: the profile, invites, and deleting the account. [approved] accounts can invite. */
+/** The web's Account section: the profile, invites, and deleting the account. Not while [onHold]: inviting. */
 @Composable
 internal fun AccountSettings(
     apis: AccountApis,
     account: SignedInAccount,
-    approved: Boolean,
+    onHold: Boolean,
     onDeleted: () -> Unit,
 ) {
     val context = LocalContext.current
     var deleting by rememberSaveable { mutableStateOf(false) }
-    if (approved) InviteSettings(apis.invites)
+    if (!onHold) InviteSettings(apis.invites)
     SettingsGroupTitle(stringResource(R.string.account_danger))
     SettingsNote(stringResource(R.string.account_delete_body))
     OutlinedButton(
@@ -146,34 +146,34 @@ private fun DeleteAccountDialog(handle: String, delete: suspend () -> Unit, onDe
     )
 }
 
-/** Links that let people join without waiting for approval. */
+/** The link that people can join with, and who did. */
 @Composable
 private fun InviteSettings(api: InvitesApi) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var list by remember { mutableStateOf<InviteList?>(null) }
+    var referrals by remember { mutableStateOf<Referrals?>(null) }
     var loadError by remember { mutableStateOf<ApiError?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var revoking by remember { mutableStateOf<Invite?>(null) }
+    var resetting by remember { mutableStateOf(false) }
     LaunchedEffect(attempt) {
         loadError = null
         try {
-            list = api.list()
+            referrals = api.referrals()
         } catch (failure: ApiError) {
             loadError = failure
         }
     }
 
-    fun act(action: suspend () -> Unit) {
+    fun reset() {
         if (busy) return
         busy = true
         error = null
         scope.launch {
             try {
-                action()
-                list = api.list()
+                val link = api.reset()
+                referrals = referrals?.copy(link = link)
             } catch (failure: ApiError) {
                 error = errorMessage(context, failure)
             } finally {
@@ -183,92 +183,82 @@ private fun InviteSettings(api: InvitesApi) {
     }
 
     SettingsGroupTitle(stringResource(R.string.invites), help = stringResource(R.string.invites_body))
-    val loaded = list
+    val loaded = referrals
     val failure = loadError
     when {
         loaded != null -> {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        pluralStringResource(R.plurals.invites_left, loaded.remaining, loaded.remaining),
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Text(
-                        stringResource(R.string.invites_used, loaded.used, loaded.allowance),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Button(onClick = { act { api.create() } }, enabled = !busy && loaded.remaining > 0) {
-                    Text(stringResource(R.string.invites_create))
-                }
-            }
+            InviteLinkRow(loaded.link, enabled = !busy, onReset = { resetting = true })
             error?.let { SettingsError(it) }
-            loaded.invites.forEach { invite -> InviteRow(invite, enabled = !busy, onRevoke = { revoking = invite }) }
+            Text(
+                if (loaded.joined == 0) stringResource(R.string.invites_nobody) else pluralStringResource(R.plurals.invites_people_joined, loaded.joined, loaded.joined),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            loaded.people.forEach { ReferredRow(it) }
         }
         failure != null -> SettingsError("${stringResource(R.string.invites_failed)} (${failure.traceCode})") { attempt++ }
         else -> SettingsLoading()
     }
     Spacer(Modifier.height(16.dp))
-    revoking?.let { invite ->
+    if (resetting) {
         ConfirmDialog(
-            title = stringResource(R.string.invites_revoke_title),
-            text = stringResource(R.string.invites_revoke_body),
-            confirm = stringResource(R.string.invites_revoke),
+            title = stringResource(R.string.invites_reset_title),
+            text = stringResource(R.string.invites_reset_body),
+            confirm = stringResource(R.string.invites_reset_confirm),
             onConfirm = {
-                revoking = null
-                act { api.revoke(invite.id) }
+                resetting = false
+                reset()
             },
-            onDismiss = { revoking = null },
+            onDismiss = { resetting = false },
         )
     }
 }
 
 @Composable
-private fun InviteRow(invite: Invite, enabled: Boolean, onRevoke: () -> Unit) {
+private fun InviteLinkRow(link: ReferralLink, enabled: Boolean, onReset: () -> Unit) {
     val context = LocalContext.current
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val url = "${BuildConfig.API_URL.trimEnd('/')}/invite/${link.code}"
     Row(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp).heightIn(min = 56.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (invite.isOpen) {
-            val link = "${BuildConfig.API_URL.trimEnd('/')}/invite/${invite.code}"
-            Column(Modifier.weight(1f)) {
-                Text(
-                    link.substringAfter("://"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.MiddleEllipsis,
-                )
-                invite.expiresAtMillis?.let {
-                    Text(stringResource(R.string.invites_expires, shortDate(it)), style = MaterialTheme.typography.bodySmall, color = muted)
-                }
-            }
-            CopyButton(link, stringResource(R.string.invites_copy))
-            IconButton(onClick = {
-                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link)
-                context.startActivity(Intent.createChooser(send, null))
-            }) { Icon(painterResource(LucideR.drawable.lucide_ic_share_2), stringResource(R.string.share), Modifier.size(18.dp)) }
-            IconButton(onClick = onRevoke, enabled = enabled) {
-                Icon(painterResource(LucideR.drawable.lucide_ic_x), stringResource(R.string.invites_revoke), Modifier.size(18.dp), tint = muted)
-            }
-        } else {
-            val state = when {
-                invite.redeemedBy != null -> stringResource(R.string.invites_joined, invite.redeemedBy!!.handle)
-                invite.status == "redeemed" -> stringResource(R.string.invites_redeemed)
-                invite.status == "revoked" -> stringResource(R.string.invites_revoked)
-                else -> stringResource(R.string.invites_expired)
-            }
-            Text(state, style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.weight(1f))
-            (invite.redeemedAtMillis ?: invite.createdAtMillis)?.let {
-                Text(shortDate(it), style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.padding(end = 12.dp))
-            }
+        Text(
+            url.substringAfter("://"),
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.MiddleEllipsis,
+            modifier = Modifier.weight(1f),
+        )
+        CopyButton(url, stringResource(R.string.invites_copy))
+        IconButton(onClick = {
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url)
+            context.startActivity(Intent.createChooser(send, null))
+        }) { Icon(painterResource(LucideR.drawable.lucide_ic_share_2), stringResource(R.string.share), Modifier.size(18.dp)) }
+        IconButton(onClick = onReset, enabled = enabled) {
+            Icon(
+                painterResource(LucideR.drawable.lucide_ic_rotate_ccw),
+                stringResource(R.string.invites_reset),
+                Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
+    }
+}
+
+@Composable
+private fun ReferredRow(person: ReferredPerson) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(person.displayName.ifBlank { person.handle }, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("@${person.handle}", style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        person.joinedAtMillis?.let { Text(shortDate(it), style = MaterialTheme.typography.bodySmall, color = muted) }
     }
 }
 

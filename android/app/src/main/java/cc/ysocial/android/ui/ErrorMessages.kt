@@ -52,10 +52,11 @@ private fun errorText(error: ApiError): Int = when (error.code) {
     "domain_record_missing" -> R.string.error_domain_record_missing
     "domain_connect_unsupported" -> R.string.error_domain_connect_unsupported
     "domain_connect_unavailable" -> R.string.error_domain_connect_unavailable
-    "invite_limit_reached" -> R.string.error_invites_used_up
-    "invite_not_found" -> R.string.error_invite_gone
-    "invite_invalid" -> R.string.invite_gone_title
-    "already_approved" -> R.string.invite_member_body
+    "account_on_hold" -> R.string.error_account_on_hold
+    "signups_paused" -> R.string.error_signups_paused
+    "signup_blocked" -> R.string.error_signup_blocked
+    "new_account_limited" -> R.string.error_new_account_limited
+    "new_account_blocked" -> R.string.error_new_account_blocked
     "already_appealed" -> R.string.error_already_appealed
     "decision_reversed", "appeal_window_closed" -> R.string.error_appeal_closed
     "invalid_confirmation" -> R.string.error_invalid_confirmation

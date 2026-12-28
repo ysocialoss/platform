@@ -34,7 +34,7 @@ class WebInteropTest {
         assertEquals(true, plain.authenticated)
         assertEquals(false, plain.needsOnboarding)
         assertEquals(true, plain.translation)
-        assertEquals(false, plain.pendingApproval)
+        assertEquals(false, plain.onHold)
         assertNull(plain.ban)
         assertEquals(true, plain.termsCurrent)
         val navigation = plain.user.navigation

@@ -130,7 +130,7 @@ class PostComposerController(
     val quote: Post? = null,
     val replyTo: Post? = null,
     val draftsEnabled: Boolean = quote == null && replyTo == null,
-    /** Whether the viewer may post now (signed in and approved). */
+    /** Whether the viewer may post now (signed in and not on hold). */
     private val canPost: () -> Boolean = { true },
 ) {
     val baseUrl: String get() = apis.baseUrl

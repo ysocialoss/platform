@@ -40,16 +40,18 @@ sealed class Session {
         val suggestedDisplayName: String = "",
         /** Terms version the onboarding form must accept. */
         val termsVersion: String = "",
+        /** `open`, `paused` (nobody can sign up right now) or `blocked` (banned before). */
+        val signup: String = "open",
     ) : Session()
 
-    /** Signed in with a profile. Check [pendingApproval] and [ban] before allowing writes. */
+    /** Signed in with a profile. Check [onHold] and [ban] before allowing writes. */
     @Serializable
     data class Active(
         val user: SessionUser,
         val avatarUrl: String?,
         val suggestedHandle: String,
-        /** On the waitlist: can read but not post. */
-        val pendingApproval: Boolean = false,
+        /** On hold after unusual activity: can read but not post. */
+        val onHold: Boolean = false,
         val ban: Ban? = null,
         /** `false` when the current terms must be accepted again; `null` if unknown. */
         val termsCurrent: Boolean? = true,

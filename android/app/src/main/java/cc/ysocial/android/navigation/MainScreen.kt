@@ -377,7 +377,7 @@ fun MainScreenPreview() {
 @Composable
 fun MainScreenBannerPreview() {
     YsocialTheme {
-        MainScreen(banners = listOf(TopBanner(LucideR.drawable.lucide_ic_clock, "Awaiting approval", "You can look around already.")))
+        MainScreen(banners = listOf(TopBanner(LucideR.drawable.lucide_ic_clock, "Your account is on hold", "You can look around while our team checks it.")))
     }
 }
 

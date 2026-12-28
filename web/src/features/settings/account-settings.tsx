@@ -183,7 +183,7 @@ export function AccountSettingsModal({
         auth={auth}
         user={session.user}
         avatarUrl={session.avatarUrl}
-        active={!session.pendingApproval && !session.ban}
+        active={!session.onHold && !session.ban}
         editable={!session.ban}
       />
     );
@@ -365,7 +365,7 @@ function SignedInSettings({
   avatarUrl: string | null;
   /** Approved and not banned: every section is available. */
   active: boolean;
-  /** Not banned: the profile, personal data and account stay under the user's control while awaiting approval. */
+  /** Not banned: the profile, personal data and account stay under the user's control while on hold. */
   editable: boolean;
 }) {
   const own = useOwnProfile(user);

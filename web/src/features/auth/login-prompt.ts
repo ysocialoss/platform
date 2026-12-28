@@ -50,7 +50,7 @@ export function loginPromptCopy(kind: LoginPromptKind, name?: string) {
     case "join":
       return { title: "Grab your handle", description: "" };
     case "invite":
-      return { title: "Skip the line", description: "Join ysocial without waiting in the waitlist." };
+      return { title: "Come on in", description: "Make an account and your friend sees you made it." };
   }
 }
 

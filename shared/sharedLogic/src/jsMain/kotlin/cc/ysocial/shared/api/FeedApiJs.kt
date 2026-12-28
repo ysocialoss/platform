@@ -77,7 +77,6 @@ class LiveFeedJs private constructor() {
          * - `{ type: "change", ids }`: load these posts again (`PostsApi.states`)
          * - `{ type: "resync" }`: events may have been missed; reload the head of the feed
          * - `{ type: "account" }`: read the session again
-         * - `{ type: "approval" }`, `{ type: "waitlist" }`
          */
         @JsStatic
         fun watch(onEvent: (dynamic) -> Unit, onError: ((Throwable) -> Unit)? = null): () -> Unit =
@@ -98,6 +97,4 @@ internal fun liveEventToPlain(event: LiveEvent): dynamic = when (event) {
     is LiveEvent.Changed -> plainObject("type" to "change", "ids" to event.ids.toTypedArray())
     LiveEvent.Resync -> plainObject("type" to "resync")
     LiveEvent.Account -> plainObject("type" to "account")
-    LiveEvent.Approval -> plainObject("type" to "approval")
-    LiveEvent.Waitlist -> plainObject("type" to "waitlist")
 }

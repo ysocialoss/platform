@@ -16,8 +16,6 @@ import cc.ysocial.shared.network.ApiError
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import cc.ysocial.shared.contract.SessionUser
-import android.content.SharedPreferences
-import androidx.core.content.edit
 import androidx.compose.runtime.mutableIntStateOf
 import cc.ysocial.shared.contract.NavigationItem
 import kotlinx.coroutines.delay
@@ -64,8 +62,6 @@ class SessionController(
     private val scope: CoroutineScope,
     /** Saves whether the viewer's feed is tuned to them. */
     private val setPersonalized: suspend (Boolean) -> Unit,
-    /** Remembers which accounts were on the waitlist, to welcome them once they aren't. */
-    private val waitlist: SharedPreferences,
 ) {
     var state: AuthState by mutableStateOf(
         if (tokenStore.get() == null) AuthState.SignedOut() else AuthState.Loading,
@@ -82,10 +78,6 @@ class SessionController(
 
     /** Why the last onboarding or terms request failed. Cleared when the next one starts. */
     var actionError by mutableStateOf<AuthError?>(null)
-        private set
-
-    /** The account was let in since the last time: says so until [welcomed]. */
-    var welcome by mutableStateOf(false)
         private set
 
     /** Who invited the person signing up, if someone did. */
@@ -115,7 +107,7 @@ class SessionController(
 
     /**
      * Reads the session again without showing the loading screen, e.g. after a live `account`
-     * or `approval` event. Failures keep the current state; a rejected token signs out as usual.
+     * event. Failures keep the current state; a rejected token signs out as usual.
      */
     fun reloadQuietly() {
         if (state !is AuthState.Active && state !is AuthState.Onboarding) return
@@ -128,14 +120,14 @@ class SessionController(
                         state = AuthState.SignedOut()
                     }
                     is Session.Onboarding -> state = AuthState.Onboarding(session)
-                    is Session.Active -> state = active(session)
+                    is Session.Active -> state = AuthState.Active(session)
                 }
             } catch (_: ApiError) {
             }
         }
     }
 
-    /** With an [invite]'s code a new account gets in without waiting. */
+    /** With an [invite]'s code whoever sent it sees that the new account joined. */
     fun signIn(context: Context, invite: String? = null, inviter: String? = null) {
         if (BuildConfig.FLAVOR == STAGING_FLAVOR) {
             actionError = null
@@ -213,22 +205,6 @@ class SessionController(
     fun chooseFeed(personalize: Boolean) = action {
         setPersonalized(personalize)
         loadSession()
-    }
-
-    fun welcomed() {
-        welcome = false
-    }
-
-    /** Notices when an account gets off the waitlist, also while the app was closed. */
-    private fun active(session: Session.Active): AuthState {
-        val id = session.user.id
-        if (session.pendingApproval) {
-            waitlist.edit { putBoolean(id, true) }
-        } else if (session.ban == null && waitlist.contains(id)) {
-            waitlist.edit { remove(id) }
-            welcome = true
-        }
-        return AuthState.Active(session)
     }
 
     fun acceptTerms(version: String) = action {
@@ -332,7 +308,7 @@ class SessionController(
                     AuthState.SignedOut()
                 }
                 is Session.Onboarding -> AuthState.Onboarding(session)
-                is Session.Active -> active(session)
+                is Session.Active -> AuthState.Active(session)
             }
         } catch (error: ApiError) {
             if (error.status == 401) AuthState.SignedOut() else AuthState.Unreachable(AuthError.from(error))

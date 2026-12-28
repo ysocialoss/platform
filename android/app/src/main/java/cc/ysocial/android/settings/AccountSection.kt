@@ -16,7 +16,7 @@ import cc.ysocial.shared.contract.Profile
 import cc.ysocial.android.auth.SessionController
 
 /**
- * A section of the settings that's about the signed-in account. Waiting for approval, an account
+ * A section of the settings that's about the signed-in account. On hold, an account
  * can only change its profile, delete itself and get its data, as on the web.
  */
 @Composable
@@ -24,7 +24,7 @@ fun AccountSection(
     section: SettingsSection,
     session: SessionController,
     account: SignedInAccount?,
-    approved: Boolean,
+    onHold: Boolean,
     apis: AccountApis,
     cached: Profile?,
     /** Changes when the profile was edited, to load it again. */
@@ -38,19 +38,19 @@ fun AccountSection(
     onNavigation: () -> Unit,
     onDeleted: () -> Unit,
 ) {
-    val waiting = !approved && (section == SettingsSection.Connections || section == SettingsSection.Notifications)
+    val closed = onHold && (section == SettingsSection.Connections || section == SettingsSection.Notifications)
     when {
         section == SettingsSection.Appearance -> AccountAppearance(session, onNavigation)
         account == null -> SettingsClosed(stringResource(R.string.settings_sign_in), onSignIn)
-        waiting -> SettingsClosed(stringResource(R.string.settings_waitlist))
+        closed -> SettingsClosed(stringResource(R.string.settings_on_hold))
         section == SettingsSection.Account -> {
-            if (approved) StatusSetting()
-            AccountSettings(apis, account, approved, onDeleted)
+            if (!onHold) StatusSetting()
+            AccountSettings(apis, account, onHold, onDeleted)
         }
         section == SettingsSection.Profile -> ProfileSettings(apis, account.handle, cached, onProfileChanged)
         section == SettingsSection.Paint -> PaintSettings(apis, account.handle, cached, onProfileChanged)
         section == SettingsSection.Connections -> ConnectionsSettings(apis, Modifier.padding(horizontal = 16.dp), onProfileChanged)
         section == SettingsSection.Notifications -> NotificationSettings(apis.notifications, push)
-        section == SettingsSection.Privacy -> PrivacySettings(apis, dm, approved, onBlockedAccounts, onModeration)
+        section == SettingsSection.Privacy -> PrivacySettings(apis, dm, onHold, onBlockedAccounts, onModeration)
     }
 }

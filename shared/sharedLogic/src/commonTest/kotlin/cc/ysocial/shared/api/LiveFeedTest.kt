@@ -21,7 +21,6 @@ class LiveFeedTest {
         assertEquals(LiveEvent.Changed(listOf("a", "b")), parseLiveEvent("change", """{"ids":["a","b"]}"""))
         assertEquals(LiveEvent.Resync, parseLiveEvent("resync", "{}"))
         assertEquals(LiveEvent.Account, parseLiveEvent("account", "{}"))
-        assertEquals(LiveEvent.Approval, parseLiveEvent("approval", "{}"))
         assertNull(parseLiveEvent("post", "not json"))
         assertNull(parseLiveEvent("future", "{}"))
     }

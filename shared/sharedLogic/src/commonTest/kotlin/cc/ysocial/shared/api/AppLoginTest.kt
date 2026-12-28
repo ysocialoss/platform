@@ -148,7 +148,7 @@ class AppLoginTest {
     @Test
     fun otherErrorsKeepTheToken() = runTest {
         val store = InMemorySessionTokenStore("valid")
-        val api = app(store) { respond("""{"error":"approval_required"}""", HttpStatusCode.Forbidden, jsonHeaders) }
+        val api = app(store) { respond("""{"error":"account_on_hold"}""", HttpStatusCode.Forbidden, jsonHeaders) }
 
         assertFailsWith<ApiError> { api.acceptTerms("v") }
         assertEquals("valid", store.get())

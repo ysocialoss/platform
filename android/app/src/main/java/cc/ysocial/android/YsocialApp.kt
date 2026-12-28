@@ -228,13 +228,12 @@ class YsocialApp : Application(), SingletonImageLoader.Factory {
             tokenStore = tokenStore,
             scope = scope,
             setPersonalized = { feed.setPersonalized(it) },
-            waitlist = getSharedPreferences("waitlist", MODE_PRIVATE),
         )
         postInteractions = PostInteractions(
             api = posts,
             scope = scope,
             signedIn = { session.state is AuthState.Active },
-            approved = { (session.state as? AuthState.Active)?.session?.pendingApproval != true },
+            onHold = { (session.state as? AuthState.Active)?.session?.onHold == true },
             viewer = {
                 (session.state as? AuthState.Active)?.session?.user?.let {
                     PostAuthor(displayName = it.displayName, handle = it.handle, avatarUrl = it.avatarUrl, id = it.id, paint = it.paint, eveStar = it.eveStar)

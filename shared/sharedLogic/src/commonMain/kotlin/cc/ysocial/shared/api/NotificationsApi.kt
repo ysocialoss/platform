@@ -17,7 +17,7 @@ import kotlinx.serialization.Serializable
  * separately, by [cc.ysocial.shared.dm.DmApi.unread].
  *
  * Reading the list only needs a session; marking as read needs an approved account and fails with
- * `ApiError(403, "approval_required")` on the waitlist.
+ * `ApiError(403, "account_on_hold")` while on hold.
  */
 class NotificationsApi(private val client: HttpClient) {
 

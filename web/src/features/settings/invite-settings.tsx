@@ -1,88 +1,52 @@
 import { useCallback, useEffect, useState } from "react";
-import { Check, Copy, LoaderCircle, Plus, Trash2 } from "lucide-react";
+import { Link } from "react-router";
+import { Check, Copy, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { IconButton } from "@/components/ui/icon-button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { toast } from "@/components/ui/toast-manager";
-import { api, errorMessage, type Invite, type InviteList } from "@/lib/api";
+import { api, errorMessage, type Referrals } from "@/lib/api";
 import { writeClipboard } from "@/lib/clipboard";
 import { SettingsGroup } from "./settings-group";
 
 const inviteLink = (code: string) => `${window.location.origin}/invite/${code}`;
 
-function InviteRow({
-  invite,
-  onRevoke,
-  busy,
-}: {
-  invite: Invite;
-  onRevoke: (invite: Invite) => void;
-  busy: boolean;
-}) {
+function LinkRow({ code, onReset }: { code: string; onReset: () => void }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
     const timer = window.setTimeout(() => setCopied(false), 1500);
     return () => window.clearTimeout(timer);
   }, [copied]);
-  if (invite.status !== "open") {
-    const detail =
-      invite.status === "redeemed" && invite.redeemedBy
-        ? `Joined as @${invite.redeemedBy.handle}`
-        : invite.status === "redeemed"
-          ? "Used"
-          : invite.status === "revoked"
-            ? "Revoked"
-            : "Expired";
-    const date = invite.redeemedAt ?? invite.expiresAt;
-    return (
-      <div className="flex items-center justify-between gap-3 px-4 py-3">
-        <p className="min-w-0 truncate text-sm font-medium">{detail}</p>
-        <p className="shrink-0 text-xs text-muted-foreground">
-          {new Date(date).toLocaleDateString()}
-        </p>
-      </div>
-    );
-  }
   return (
-    <div className="space-y-1.5 px-4 py-3">
-      <div className="flex items-center gap-2">
-        <code className="flex h-8 min-w-0 flex-1 items-center rounded-md bg-muted px-2 text-xs select-all">
-          <span className="truncate">{inviteLink(invite.code)}</span>
-        </code>
-        <IconButton
-          label={copied ? "Copied" : "Copy invite link"}
-          size="icon-sm"
-          onClick={() =>
-            void writeClipboard(inviteLink(invite.code)).then(
-              () => setCopied(true),
-              () => setCopied(false),
-            )
-          }
-        >
-          {copied ? <Check className="text-primary" /> : <Copy />}
-        </IconButton>
-        <IconButton
-          label="Revoke invite"
-          size="icon-sm"
-          disabled={busy}
-          onClick={() => onRevoke(invite)}
-        >
-          <Trash2 />
-        </IconButton>
-      </div>
-      <p className="text-xs text-muted-foreground">
-        Expires {new Date(invite.expiresAt).toLocaleDateString()}
-      </p>
+    <div className="flex items-center gap-2 px-4 py-3">
+      <code className="flex h-8 min-w-0 flex-1 items-center rounded-md bg-muted px-2 text-xs select-all">
+        <span className="truncate">{inviteLink(code)}</span>
+      </code>
+      <IconButton
+        label={copied ? "Copied" : "Copy invite link"}
+        size="icon-sm"
+        onClick={() =>
+          void writeClipboard(inviteLink(code)).then(
+            () => setCopied(true),
+            () => setCopied(false),
+          )
+        }
+      >
+        {copied ? <Check className="text-primary" /> : <Copy />}
+      </IconButton>
+      <IconButton label="Replace invite link" size="icon-sm" onClick={onReset}>
+        <RotateCcw />
+      </IconButton>
     </div>
   );
 }
 
 export function InviteSettings() {
-  const [list, setList] = useState<InviteList | null>(null);
+  const [referrals, setReferrals] = useState<Referrals | null>(null);
   const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState(false);
-
+  const [resetting, setResetting] = useState(false);
+  const [resetError, setResetError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const load = useCallback(() => {
     setFailed(false);
@@ -91,9 +55,9 @@ export function InviteSettings() {
 
   useEffect(() => {
     const controller = new AbortController();
-    api.invites(controller.signal).then(
+    api.referrals(controller.signal).then(
       (result) => {
-        if (!controller.signal.aborted) setList(result);
+        if (!controller.signal.aborted) setReferrals(result);
       },
       () => {
         if (!controller.signal.aborted) setFailed(true);
@@ -102,34 +66,22 @@ export function InviteSettings() {
     return () => controller.abort();
   }, [attempt]);
 
-  async function create() {
-    setBusy(true);
+  async function reset() {
+    setResetError("");
     try {
-      await api.createInvite();
-      load();
+      const { link } = await api.resetReferralLink();
+      setReferrals((current) => current && { ...current, link });
+      return true;
     } catch (reason) {
-      toast.add({ type: "error", title: errorMessage(reason) });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function revoke(invite: Invite) {
-    setBusy(true);
-    try {
-      await api.revokeInvite(invite.id);
-      load();
-    } catch (reason) {
-      toast.add({ type: "error", title: errorMessage(reason) });
-    } finally {
-      setBusy(false);
+      setResetError(errorMessage(reason));
+      return false;
     }
   }
 
   return (
     <SettingsGroup
       title="Invites"
-      description="Invite people so they can join without waiting for approval. Each link works once and expires after 30 days. You can create a fixed number of links in total, so revoked, used and expired links still count."
+      description="Share your link with as many people as you like. Everyone who joins through it shows up here."
     >
       {failed ? (
         <div className="flex items-center gap-3 px-4 py-3.5">
@@ -140,44 +92,52 @@ export function InviteSettings() {
             Retry
           </Button>
         </div>
-      ) : !list ? (
+      ) : !referrals ? (
         <div className="px-4 py-3.5">
           <Skeleton className="h-9 w-full" />
         </div>
       ) : (
         <>
-          <div className="flex items-center gap-4 px-4 py-3.5">
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium">
-                {list.remaining === 1 ? "1 invite left" : `${list.remaining} invites left`}
-              </p>
-              <p className="mt-0.5 text-sm text-muted-foreground">
-                {list.used} of {list.allowance} used
-              </p>
-            </div>
-            <Button
-              size="sm"
-              disabled={busy || list.remaining === 0}
-              onClick={() => void create()}
-            >
-              {busy ? (
-                <LoaderCircle className="animate-spin" aria-hidden="true" />
-              ) : (
-                <Plus aria-hidden="true" />
-              )}
-              Create link
-            </Button>
-          </div>
-          {list.invites.map((invite) => (
-            <InviteRow
-              key={invite.id}
-              invite={invite}
-              busy={busy}
-              onRevoke={(target) => void revoke(target)}
-            />
-          ))}
+          <LinkRow
+            code={referrals.link.code}
+            onReset={() => {
+              setResetError("");
+              setResetting(true);
+            }}
+          />
+          <p className="px-4 py-3 text-sm font-medium">
+            {referrals.joined === 0
+              ? "Nobody joined through your link yet"
+              : referrals.joined === 1
+                ? "1 person joined"
+                : `${referrals.joined} people joined`}
+          </p>
+          {referrals.people.length > 0 && (
+            <ul className="max-h-64 divide-y overflow-y-auto">
+              {referrals.people.map((person) => (
+                <li key={person.handle} className="flex items-center justify-between gap-3 px-4 py-3">
+                  <Link to={`/@${person.handle}`} className="min-w-0 truncate text-sm underline-offset-4 hover:underline focus-visible:underline">
+                    <span className="font-medium">{person.displayName || person.handle}</span>{" "}
+                    <span className="text-muted-foreground">@{person.handle}</span>
+                  </Link>
+                  <time dateTime={person.joinedAt} className="shrink-0 text-xs text-muted-foreground">
+                    {new Date(person.joinedAt).toLocaleDateString()}
+                  </time>
+                </li>
+              ))}
+            </ul>
+          )}
         </>
       )}
+      <ConfirmationDialog
+        open={resetting}
+        onOpenChange={setResetting}
+        title="Replace your invite link?"
+        description="You get a new link and the old one stops working. People who already joined stay in your list."
+        confirmLabel="Replace link"
+        onConfirm={reset}
+        error={resetError}
+      />
     </SettingsGroup>
   );
 }

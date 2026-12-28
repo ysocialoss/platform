@@ -380,27 +380,17 @@ const translationSchema = z.object({
   translated: z.boolean(),
 });
 export type Translation = z.infer<typeof translationSchema>;
-const inviteSchema = z.object({
-  id: z.uuid(),
-  code: z.string(),
-  createdAt: z.string(),
-  expiresAt: z.string(),
-  redeemedAt: z.nullable(z.string()),
-  status: z._default(z.enum(["open", "redeemed", "expired", "revoked"]), "open"),
-  redeemedBy: z.nullable(z.object({ handle: z.string(), displayName: z.string() })),
-});
-const invitesSchema = z.object({
-  allowance: z.number(),
-  used: z.number(),
-  remaining: z.number(),
-  invites: z.array(inviteSchema),
+const referralLinkSchema = z.object({ code: z.string(), createdAt: z.string() });
+const referralsSchema = z.object({
+  link: referralLinkSchema,
+  joined: z.number(),
+  people: z.array(z.object({ handle: z.string(), displayName: z.string(), joinedAt: z.string() })),
 });
 const inviteCheckSchema = z.object({
   valid: z.boolean(),
   inviter: z.nullable(z.object({ handle: z.string(), displayName: z.string() })),
 });
-export type Invite = z.infer<typeof inviteSchema>;
-export type InviteList = z.infer<typeof invitesSchema>;
+export type Referrals = z.infer<typeof referralsSchema>;
 const profileCardSchema = z.object({
   profile: z.extend(userSchema, {
     cosmetics: adventCosmeticsSchema,
@@ -712,8 +702,16 @@ function friendlyMessage(error: unknown) {
       return "Your session expired. Sign in to continue.";
     if (error.message === "onboarding_required")
       return "Choose your handle to continue.";
-    if (error.message === "approval_required")
-      return "Your account is awaiting approval.";
+    if (error.message === "account_on_hold")
+      return "Your account is on hold. You can look around while our team checks it.";
+    if (error.message === "signups_paused")
+      return "New signups are paused right now. Try again later.";
+    if (error.message === "signup_blocked")
+      return "This login was banned from ysocial, so it can't be used for a new account.";
+    if (error.message === "new_account_limited")
+      return "New accounts have tighter limits for the first few days. Slow down a little and try again.";
+    if (error.message === "new_account_blocked")
+      return "You've reached today's limit for new accounts. Try again tomorrow.";
     if (error.message === "account_banned")
       return "Your account is banned.";
     if (error.message === "voice_too_short") return "Record at least 2 seconds.";
@@ -825,10 +823,6 @@ function friendlyMessage(error: unknown) {
     if (error.message === "translate_limit") return "You've translated a lot recently. Try again in a few minutes.";
     if (error.message === "translate_busy") return "Translation is busy. Try again in a moment.";
     if (error.message === "translate_unsupported") return "This language isn't supported for translation.";
-    if (error.message === "invite_limit_reached") return "You have no invites left.";
-    if (error.message === "invite_invalid") return "This invite link is invalid, expired or already used.";
-    if (error.message === "invite_not_found") return "This invite no longer exists.";
-    if (error.message === "already_approved") return "Your account is already approved.";
     if (error.message === "domain_not_found") return "This domain is no longer in your list.";
     if (error.message === "domain_record_missing")
       return "We couldn't find the TXT record yet. DNS changes can take a few minutes to appear.";
@@ -1045,16 +1039,13 @@ export const api = {
     }), "POST", { url }),
   translatePost: (id: string, target: string, signal?: AbortSignal) =>
     request(`/api/posts/${encodeURIComponent(id)}/translate`, translationSchema, "POST", { target }, signal),
-  invites: (signal?: AbortSignal) =>
-    request("/api/invites", invitesSchema, "GET", undefined, signal),
-  createInvite: () => request("/api/invites", inviteSchema, "POST"),
+  referrals: (signal?: AbortSignal) =>
+    request("/api/invites", referralsSchema, "GET", undefined, signal),
+  resetReferralLink: () =>
+    request("/api/invites/reset", z.object({ link: referralLinkSchema }), "POST"),
   discardSignup: () => request("/auth/me", z.undefined(), "DELETE"),
-  revokeInvite: (id: string) =>
-    request(`/api/invites/${encodeURIComponent(id)}`, z.undefined(), "DELETE"),
   checkInvite: (code: string, signal?: AbortSignal) =>
     request(`/api/invites/${encodeURIComponent(code)}`, inviteCheckSchema, "GET", undefined, signal),
-  redeemInvite: (code: string) =>
-    request("/api/invites/redeem", z.undefined(), "POST", { code }),
   domains: (signal?: AbortSignal) =>
     request("/api/domains", z.object({ domains: z.array(domainSchema), max: z.number() }), "GET", undefined, signal),
   addDomain: (domain: string) =>

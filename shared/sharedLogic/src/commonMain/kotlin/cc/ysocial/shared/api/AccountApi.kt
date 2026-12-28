@@ -62,7 +62,7 @@ class DataExport(val fileName: String, val bytes: ByteArray)
 
 /**
  * The viewer's own account: editing the profile, its pictures, the data export and deleting it.
- * Also open to accounts waiting for approval.
+ * Also open to accounts on hold.
  */
 class AccountApi(private val client: HttpClient) {
 

@@ -18,7 +18,7 @@ const paint = {
 const session = {
   authenticated: true,
   needsOnboarding: false,
-  pendingApproval: false,
+  onHold: false,
   ban: null,
   user: viewer,
   avatarUrl: null,
@@ -378,9 +378,8 @@ test("deleting the account needs the handle typed and calls the API", async ({ p
   await expect(page).toHaveURL(/\/$/);
 });
 
-test("accounts awaiting approval can edit, export and delete their data", async ({ page }) => {
-  await page.route("**/auth/me", (route) => route.fulfill({ json: { ...session, pendingApproval: true } }));
-  await page.route("**/auth/approval/live", (route) => route.abort());
+test("accounts on hold can edit, export and delete their data", async ({ page }) => {
+  await page.route("**/auth/me", (route) => route.fulfill({ json: { ...session, onHold: true } }));
   let saved: unknown;
   let deleted: unknown;
   await page.route("**/api/profiles/me", (route) => {
@@ -415,9 +414,8 @@ test("accounts awaiting approval can edit, export and delete their data", async 
   await expect.poll(() => deleted).toEqual({ handle: "viewer" });
 });
 
-test("accounts awaiting approval can edit from their profile page", async ({ page }) => {
-  await page.route("**/auth/me", (route) => route.fulfill({ json: { ...session, pendingApproval: true } }));
-  await page.route("**/auth/approval/live", (route) => route.abort());
+test("accounts on hold can edit from their profile page", async ({ page }) => {
+  await page.route("**/auth/me", (route) => route.fulfill({ json: { ...session, onHold: true } }));
   await page.goto("/@viewer");
   await page.getByRole("button", { name: "Edit profile" }).first().click();
   const edit = page.getByRole("dialog", { name: "Edit profile" });

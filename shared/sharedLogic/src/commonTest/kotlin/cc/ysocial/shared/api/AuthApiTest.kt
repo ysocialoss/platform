@@ -54,10 +54,20 @@ class AuthApiTest {
     }
 
     @Test
+    fun onboardingSaysWhenSigningUpIsNotPossible() = runTest {
+        for (signup in listOf("open", "paused", "blocked")) {
+            val session = sessionReturning(
+                """{"authenticated":true,"needsOnboarding":true,"user":null,"avatarUrl":null,"suggestedHandle":"","signup":"$signup"}""",
+            ).session()
+            assertEquals(signup, assertIs<Session.Onboarding>(session).signup)
+        }
+    }
+
+    @Test
     fun activeSessionAsTheApiSendsIt() = runTest {
         val session = sessionReturning(
             """
-            {"authenticated": true, "needsOnboarding": false, "pendingApproval": false,
+            {"authenticated": true, "needsOnboarding": false, "onHold": true, "pendingApproval": true,
              "ban": {"at": "2026-11-01T12:00:00.000Z", "reason": "spam", "by": "mod-1", "byProfileHandle": null},
              "termsCurrent": null, "termsVersion": "2026-10", "feedChoiceNeeded": true,
              "avatarUrl": "https://cdn.example.com/a.png", "suggestedHandle": "dustin",
@@ -88,6 +98,7 @@ class AuthApiTest {
                 ),
                 avatarUrl = "https://cdn.example.com/a.png",
                 suggestedHandle = "dustin",
+                onHold = true,
                 ban = Ban(at = "2026-11-01T12:00:00.000Z", reason = "spam", by = "mod-1"),
                 termsCurrent = null,
                 termsVersion = "2026-10",
@@ -108,7 +119,7 @@ class AuthApiTest {
         ).session()
 
         val active = assertIs<Session.Active>(session)
-        assertEquals(false, active.pendingApproval)
+        assertEquals(false, active.onHold)
         assertNull(active.ban)
         assertEquals(true, active.termsCurrent)
         assertNull(active.user.navigation)

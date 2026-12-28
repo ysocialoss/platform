@@ -5,6 +5,7 @@ import cc.ysocial.shared.network.HttpClientFactory
 import cc.ysocial.shared.network.ReconnectPolicy
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import io.ktor.client.HttpClient
 import java.net.InetSocketAddress
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
@@ -17,10 +18,10 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
 /**
- * `AuthApi.approvalEvents` against a local HTTP server: Ktor's MockEngine can't serve SSE, so
+ * The live stream against a local HTTP server: Ktor's MockEngine can't serve SSE, so
  * these run on the JVM with OkHttp, the engine Android uses.
  */
-class ApprovalEventsTest {
+class LiveFeedReconnectTest {
 
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     private val paths = CopyOnWriteArrayList<String>()
@@ -29,17 +30,14 @@ class ApprovalEventsTest {
     fun stop() = server.stop(0)
 
     /** Answers the n-th request with the n-th of [responses], the last one from then on. */
-    private fun serve(vararg responses: (HttpExchange) -> Unit): AuthApi {
+    private fun serve(vararg responses: (HttpExchange) -> Unit): HttpClient {
         val count = AtomicInteger()
         server.createContext("/") { exchange ->
             paths += exchange.requestURI.path
             exchange.use { responses[minOf(count.getAndIncrement(), responses.lastIndex)](it) }
         }
         server.start()
-        return AuthApi(
-            HttpClientFactory.create("http://127.0.0.1:${server.address.port}"),
-            reconnect = ReconnectPolicy(baseDelayMs = 1, maxDelayMs = 1),
-        )
+        return HttpClientFactory.create("http://127.0.0.1:${server.address.port}")
     }
 
     private fun error(status: Int, code: String): (HttpExchange) -> Unit = { exchange ->
@@ -56,10 +54,13 @@ class ApprovalEventsTest {
         exchange.responseBody.write(frames.toByteArray())
     }
 
-    private fun collect(api: AuthApi): Pair<List<LiveEvent>, ApiError> = runBlocking {
+    private fun collect(client: HttpClient): Pair<List<LiveEvent>, ApiError> = runBlocking {
         val events = mutableListOf<LiveEvent>()
         val error = assertFailsWith<ApiError> {
-            withTimeout(10_000) { api.approvalEvents().collect { events += it } }
+            withTimeout(10_000) {
+                client.liveEvents("api/live", ReconnectPolicy(baseDelayMs = 1, maxDelayMs = 1)) { it.status == 401 || it.status == 403 }
+                    .collect { events += it }
+            }
         }
         events to error
     }
@@ -67,19 +68,19 @@ class ApprovalEventsTest {
     private fun LiveEvent.status() = assertIs<LiveEvent.Disconnected>(this).cause?.apiError()?.status
 
     @Test
-    fun deliversApprovalAndReconnectsUntilSignedOut() {
-        val api = serve(
-            stream("retry: 3000\n\n: ping\n\nevent: approval\ndata: {}\n\nevent: account\ndata: {}\n\n"),
+    fun deliversEventsAndReconnectsUntilSignedOut() {
+        val client = serve(
+            stream("retry: 3000\n\n: ping\n\nevent: change\ndata: {\"ids\":[\"p1\"]}\n\nevent: account\ndata: {}\n\n"),
             stream("event: resync\ndata: {}\n\n"),
             error(401, "sign_in_required"),
         )
 
-        val (events, error) = collect(api)
+        val (events, error) = collect(client)
 
         assertEquals(401, error.status)
-        assertEquals(List(3) { "/auth/approval/live" }, paths)
+        assertEquals(List(3) { "/api/live" }, paths)
         assertEquals(
-            listOf(LiveEvent.Connected, LiveEvent.Approval, LiveEvent.Account),
+            listOf(LiveEvent.Connected, LiveEvent.Changed(listOf("p1")), LiveEvent.Account),
             events.subList(0, 3),
         )
         assertIs<LiveEvent.Disconnected>(events[3])
@@ -94,7 +95,7 @@ class ApprovalEventsTest {
     }
 
     @Test
-    fun stopsBeforeOnboarding() {
+    fun stopsAtAFinalError() {
         val (events, error) = collect(serve(error(403, "onboarding_required")))
 
         assertEquals(403, error.status)

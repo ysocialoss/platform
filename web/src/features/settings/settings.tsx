@@ -47,7 +47,7 @@ export function SettingsPage({ auth }: { auth: AuthState }) {
               user={session.user}
               auth={auth}
             />
-            {!session.pendingApproval && (
+            {!session.onHold && (
               <>
                 <GithubSettings />
                 <NotificationSettings userId={session.user.id} />

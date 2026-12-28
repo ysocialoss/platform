@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { ArrowRight, LoaderCircle, Mic, SlidersHorizontal, Users } from "lucide-react";
 import { usePageTitle } from "@/hooks/use-page-title";
-import { api, errorMessage } from "@/lib/api";
+import { api } from "@/lib/api";
 import type { Session } from "@/lib/shared-types";
 import { AuthShell, AuthSteps, InitialAvatar } from "@/features/auth/auth-shell";
 import { cnsLoginHref, rememberInvite } from "@/features/auth/invite-intent";
@@ -16,8 +16,6 @@ export function InvitePage({ code, session }: { code: string; session: Session |
   usePageTitle("Invite");
   const navigate = useNavigate();
   const [check, setCheck] = useState<Check>({ state: "loading" });
-  const [redeeming, setRedeeming] = useState(false);
-  const [error, setError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -38,22 +36,9 @@ export function InvitePage({ code, session }: { code: string; session: Session |
     return () => controller.abort();
   }, [code]);
 
-  async function redeem() {
-    setRedeeming(true);
-    setError("");
-    try {
-      await api.redeemInvite(code);
-      window.location.assign("/");
-    } catch (reason) {
-      setError(errorMessage(reason));
-      setRedeeming(false);
-    }
-  }
-
   const authenticated = session?.authenticated === true;
   const needsOnboarding = authenticated && session.needsOnboarding;
-  const pending = authenticated && !session.needsOnboarding && session.pendingApproval;
-  const member = authenticated && !session.needsOnboarding && !session.pendingApproval;
+  const member = authenticated && !session.needsOnboarding;
   const inviter = check.state === "done" ? check.inviter : "";
 
   function accept() {
@@ -79,7 +64,7 @@ export function InvitePage({ code, session }: { code: string; session: Session |
         <p className="ap-text">
           {check.state === "failed"
             ? "Something went wrong on our end. Give it another try in a bit."
-            : "It may have expired or been used already. Ask whoever sent it for a fresh one."}
+            : "The link may have been replaced. Ask whoever sent it for a fresh one."}
         </p>
         <Link to="/" className="sticker-button sticker-cut ap-go" data-size="lg">Look around anyway</Link>
       </AuthShell>
@@ -97,13 +82,13 @@ export function InvitePage({ code, session }: { code: string; session: Session |
           </span>
         </div>
       )}
-      <h1 className="ap-title">{member ? "You're already in" : "Skip the line"}</h1>
+      <h1 className="ap-title">{member ? "You're already in" : "Come on in"}</h1>
       <p className="ap-text">
         {member
-          ? "Your account already has full access. Go have fun."
+          ? "You already have an account. Go have fun."
           : inviter
-            ? `${inviter} saved you a spot. Join ysocial without the waitlist.`
-            : "Join ysocial without the waitlist."}
+            ? `${inviter} wants you on ysocial. It only takes a minute.`
+            : "Join ysocial. It only takes a minute."}
       </p>
       {!member && (
         <ul className="ap-perks">
@@ -114,17 +99,11 @@ export function InvitePage({ code, session }: { code: string; session: Session |
       )}
       {member ? (
         <Link to="/" className="sticker-button sticker-cut ap-go" data-size="lg">Go to ysocial<ArrowRight aria-hidden="true" /></Link>
-      ) : pending ? (
-        <button type="button" className="sticker-button sticker-cut ap-go" data-size="lg" disabled={redeeming} onClick={() => void redeem()}>
-          {redeeming && <LoaderCircle className="ap-spin" aria-hidden="true" />}
-          Use invite
-        </button>
       ) : (
         <button type="button" className="sticker-button sticker-cut ap-go" data-size="lg" onClick={accept}>
           Accept invite<ArrowRight aria-hidden="true" />
         </button>
       )}
-      {error && <p role="alert" className="ap-error">{error}</p>}
       {!member && <Link to="/" className="ap-later">Nah, just looking</Link>}
     </AuthShell>
   );

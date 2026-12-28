@@ -14,7 +14,7 @@ test("login links carry where people came from", () => {
   assert.equal(loginPageHref("like"), "/login?from=like");
   assert.equal(loginPageHref("follow", "Dust"), "/login?from=follow&name=Dust");
   assert.equal(readLoginIntent("?from=follow&name=Dust").title, "Keep up with Dust");
-  assert.equal(readLoginIntent("?from=invite").title, "Skip the line");
+  assert.equal(readLoginIntent("?from=invite").title, "Come on in");
   assert.equal(readLoginIntent("?from=nonsense").kind, "login");
   assert.equal(readLoginIntent("").title, "Welcome back");
 });

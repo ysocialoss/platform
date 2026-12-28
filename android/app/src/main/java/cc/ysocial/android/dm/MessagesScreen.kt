@@ -112,7 +112,7 @@ private fun HeaderAction(@DrawableRes icon: Int, label: String, muted: Boolean =
 }
 
 /** Why the Messages tab can't show conversations, if it can't. */
-enum class MessagesAccess { SignedOut, Waitlisted, Allowed }
+enum class MessagesAccess { SignedOut, OnHold, Allowed }
 
 /** The Messages tab: setting up this phone's keys, then the conversation list. */
 @Composable
@@ -156,9 +156,9 @@ fun MessagesScreen(
             ) {
                 Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.sign_in)) }
             }
-            access == MessagesAccess.Waitlisted -> Notice(
+            access == MessagesAccess.OnHold -> Notice(
                 icon = LucideR.drawable.lucide_ic_lock,
-                body = stringResource(R.string.messages_waitlist),
+                body = stringResource(R.string.messages_on_hold),
             )
             else -> when (val state = controller.state) {
                 DmState.Off, DmState.Loading -> InboxSkeleton()

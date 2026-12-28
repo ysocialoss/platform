@@ -43,18 +43,18 @@ import cc.ysocial.android.auth.legalPage
 
 /**
  * Read receipts, blocked accounts, chat devices, what the feed learns from, and the viewer's data.
- * Until the account is [approved] there's only the data.
+ * While the account is [onHold] there's only the data.
  */
 @Composable
 internal fun PrivacySettings(
     apis: AccountApis,
     dm: DmController,
-    approved: Boolean,
+    onHold: Boolean,
     onBlockedAccounts: () -> Unit,
     onModeration: () -> Unit,
 ) {
     val context = LocalContext.current
-    if (approved) {
+    if (!onHold) {
         LaunchedEffect(Unit) { dm.loadPreferences() }
         val preferences = dm.preferences
         SettingsSwitch(

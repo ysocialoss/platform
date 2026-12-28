@@ -148,8 +148,8 @@ export function AccountGates({ auth }: { auth: AuthState }) {
   if (!session?.authenticated || session.needsOnboarding) return null;
   if (session.termsCurrent === false)
     return <TermsUpdateDialog version={session.termsVersion} onDone={() => void auth.reload()} onLogout={auth.logout} />;
-  // Feed preferences require an approved account, so pending users are asked after approval.
-  if (session.feedChoiceNeeded && !session.pendingApproval && !session.ban && !auth.showApprovalWelcome)
+  // Feed preferences can't be saved while on hold, so people are asked once they're released.
+  if (session.feedChoiceNeeded && !session.onHold && !session.ban)
     return <FeedChoiceDialog onDone={() => void auth.reload()} />;
   return null;
 }

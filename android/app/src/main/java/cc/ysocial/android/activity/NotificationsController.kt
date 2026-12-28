@@ -79,7 +79,7 @@ class NotificationsController(private val api: NotificationsApi, private val sco
     // Goes up whenever something was marked as read: a count fetched meanwhile may be outdated.
     private var reads = 0
 
-    /** Signed in, out, or approved. [canWrite]: the account may mark notifications as read. */
+    /** Signed in, out, put on hold or released. [canWrite]: the account may mark notifications as read. */
     fun viewerChanged(userId: String?, canWrite: Boolean) {
         this.canWrite = canWrite
         if (userId == this.userId) return

@@ -42,7 +42,7 @@ async function setup(page: Page, translation: boolean) {
       json: {
         authenticated: true,
         needsOnboarding: false,
-        pendingApproval: false,
+        onHold: false,
         translation,
         user: viewer,
         avatarUrl: null,

@@ -40,7 +40,7 @@ class PresenceController(private val api: PresenceApi, private val scope: Corout
 
     val doNotDisturb: Boolean get() = chosen == PresenceStatus.DoNotDisturb
 
-    /** [id] is null when nobody is signed in, or they aren't approved yet. */
+    /** [id] is null when nobody is signed in, or they're on hold. */
     fun viewerChanged(id: String?) {
         if (id == viewerId) return
         viewerId = id

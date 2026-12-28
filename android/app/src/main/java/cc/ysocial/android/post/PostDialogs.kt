@@ -35,14 +35,14 @@ import com.composables.icons.lucide.R as LucideR
 /** The server's limit for a post's text, counted in code points like the web. */
 internal const val MAX_REPLY_LENGTH = 2000
 
-/** Shown when a waitlisted viewer taps post, like, reply or repost. */
+/** Shown when a viewer on hold taps post, like, reply or repost. */
 @Composable
-fun ApprovalPromptDialog(onDismiss: () -> Unit) {
+fun HoldPromptDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(painterResource(LucideR.drawable.lucide_ic_clock), contentDescription = null) },
-        title = { Text(stringResource(R.string.awaiting_approval)) },
-        text = { Text(stringResource(R.string.awaiting_approval_body)) },
+        title = { Text(stringResource(R.string.on_hold)) },
+        text = { Text(stringResource(R.string.on_hold_body)) },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
     )
 }
@@ -51,7 +51,9 @@ fun ApprovalPromptDialog(onDismiss: () -> Unit) {
 @Composable
 fun interactionErrorMessage(error: ApiError, invalidContent: Int = R.string.error_invalid_reply): String {
     val message = when {
-        error.code == "approval_required" -> stringResource(R.string.error_approval_required)
+        error.code == "account_on_hold" -> stringResource(R.string.error_account_on_hold)
+        error.code == "new_account_limited" -> stringResource(R.string.error_new_account_limited)
+        error.code == "new_account_blocked" -> stringResource(R.string.error_new_account_blocked)
         error.code == "account_banned" -> stringResource(R.string.error_account_banned)
         error.code == "post_not_found" -> stringResource(R.string.error_post_not_found)
         error.code == "invalid_content" -> stringResource(invalidContent)

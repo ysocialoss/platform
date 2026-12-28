@@ -11,7 +11,7 @@ enum class BottomNavTab(
     val item: NavigationItem,
     @StringRes val label: Int,
     @DrawableRes val icon: Int,
-    /** Only for accounts that were approved. */
+    /** Not for accounts on hold. */
     val needsApproval: Boolean = false,
 ) {
     Home(NavigationItem.FEED, R.string.nav_home, LucideR.drawable.lucide_ic_house),
