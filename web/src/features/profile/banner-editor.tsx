@@ -232,6 +232,7 @@ function BannerPicker({
   async function chooseDefault(name: string) {
     if (busy || savingDefault.current) return;
     savingDefault.current = true;
+    setBusy(true);
     setError("");
     try {
       const url = await AccountApi.setDefaultBanner(name);
@@ -240,6 +241,7 @@ function BannerPicker({
       setError(errorMessage(error));
     } finally {
       savingDefault.current = false;
+      setBusy(false);
     }
   }
   async function save(remove = false) {
