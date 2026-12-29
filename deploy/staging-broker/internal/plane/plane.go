@@ -20,6 +20,16 @@ import (
 
 var ErrNotFound = errors.New("work item not found")
 
+type StatusError struct {
+	Method string
+	Path   string
+	Code   int
+}
+
+func (e StatusError) Error() string {
+	return fmt.Sprintf("%s %s returned %d", e.Method, e.Path, e.Code)
+}
+
 type Client struct {
 	Base      string
 	Workspace string
@@ -80,12 +90,12 @@ func (c *Client) call(ctx context.Context, method, path string, in, out any) err
 		return fmt.Errorf("plane rate limit reached, retry in %ds", wait)
 	}
 	if res.StatusCode >= 300 {
-		return fmt.Errorf("%s %s returned %d", method, path, res.StatusCode)
+		return StatusError{Method: method, Path: path, Code: res.StatusCode}
 	}
 	if out == nil {
 		return nil
 	}
-	return json.NewDecoder(io.LimitReader(res.Body, 4<<20)).Decode(out)
+	return json.NewDecoder(io.LimitReader(res.Body, 16<<20)).Decode(out)
 }
 
 func (c *Client) ws() string {
@@ -104,12 +114,12 @@ func (c *Client) commentsPath(item Item) string {
 
 func (c *Client) UpsertComment(ctx context.Context, item Item, externalID, html string) error {
 	var page struct {
-		Data []comment `json:"data"`
+		Results []comment `json:"results"`
 	}
 	if err := c.call(ctx, http.MethodGet, c.commentsPath(item)+"?external_source=ysocial-staging&per_page=100&order_by=created_at", nil, &page); err != nil {
 		return err
 	}
-	for _, existing := range page.Data {
+	for _, existing := range page.Results {
 		if existing.ExternalID == externalID {
 			return c.call(ctx, http.MethodPatch, c.commentsPath(item)+url.PathEscape(existing.ID)+"/", map[string]string{"comment_html": html}, nil)
 		}

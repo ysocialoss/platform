@@ -7,7 +7,7 @@ import { serverNow, useCelebrations } from "@/lib/celebrations";
 import { cn } from "@/lib/utils";
 import { ink, star } from "./confetti-art";
 import { fusePoint, fuseLength, fusePath, type FuseShape } from "./fuse";
-import { drawStillRocket, fitCanvas } from "./rocket-art";
+import { defaultRocket, drawStillRocket, fitCanvas } from "./rocket-art";
 import { startShow, useMidnight, useNewYearState, type Rocket } from "./store";
 import { throwConfettiFrom } from "./throw-from";
 import type { Room } from "./use-room";
@@ -31,6 +31,18 @@ type Ember = {
   tone: string;
 };
 
+const fuseShape = (
+  width: number,
+  height: number,
+  radius: number,
+): FuseShape => ({
+  x: INSET,
+  y: INSET,
+  w: width - INSET * 2,
+  h: height - INSET * 2,
+  r: Math.min(radius - INSET, height / 2 - INSET),
+});
+
 function Fuse({
   midnight,
   width,
@@ -44,25 +56,12 @@ function Fuse({
 }) {
   const rope = useRef<SVGPathElement>(null);
   const spark = useRef<HTMLCanvasElement>(null);
-  const shape: FuseShape = {
-    x: INSET,
-    y: INSET,
-    w: width - INSET * 2,
-    h: height - INSET * 2,
-    r: Math.min(radius - INSET, height / 2 - INSET),
-  };
-  const path = fusePath(shape);
+  const path = fusePath(fuseShape(width, height, radius));
   useEffect(() => {
     const canvas = spark.current;
     const line = rope.current;
     if (!canvas || !line) return;
-    const shape: FuseShape = {
-      x: INSET,
-      y: INSET,
-      w: width - INSET * 2,
-      h: height - INSET * 2,
-      r: Math.min(radius - INSET, height / 2 - INSET),
-    };
+    const shape = fuseShape(width, height, radius);
     const around = fuseLength(shape);
     const end = Date.parse(midnight);
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -214,12 +213,7 @@ function Digits({ left, year }: { left: number; year: string | null }) {
   );
 }
 
-const plain: Rocket = {
-  length: "short",
-  shape: "classic",
-  color: "white",
-  trail: "sparks",
-};
+const plain: Rocket = { ...defaultRocket, length: "short", color: "white" };
 
 function LittleRocket({ size }: { size: number }) {
   const ref = useRef<HTMLCanvasElement>(null);

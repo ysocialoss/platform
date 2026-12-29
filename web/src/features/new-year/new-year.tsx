@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useLocation } from "react-router";
+import { OptionalBoundary } from "@/components/optional-boundary";
 import { useCelebrations } from "@/lib/celebrations";
 import {
   loadRocket,
@@ -64,10 +66,18 @@ export function NewYear({ viewerId }: { viewerId: string | null }) {
   }, [known, phase]);
 
   return (
-    <Suspense fallback={null}>
-      {opened && known && <RocketDialog />}
-      {known && cast && <NewYearShow cast={cast} />}
-    </Suspense>
+    <>
+      <OptionalBoundary>
+        <Suspense fallback={null}>
+          {opened && known && <RocketDialog />}
+        </Suspense>
+      </OptionalBoundary>
+      <OptionalBoundary>
+        <Suspense fallback={null}>
+          {known && cast && <NewYearShow cast={cast} />}
+        </Suspense>
+      </OptionalBoundary>
+    </>
   );
 }
 
@@ -85,18 +95,21 @@ export function Midnight({ place }: { place: "sidebar" | "feed" }) {
     (place === "feed") !== (room === "phone")
   )
     return null;
-  return (
-    <Suspense fallback={null}>
-      <MidnightCard
-        room={room}
-        className={
-          room === "phone"
-            ? "fixed top-1/2 right-2 z-30 -mt-[75px]"
-            : room === "narrow"
-              ? "mx-auto mt-3 mb-2"
-              : "mt-3"
-        }
-      />
-    </Suspense>
+  const card = (
+    <OptionalBoundary>
+      <Suspense fallback={null}>
+        <MidnightCard
+          room={room}
+          className={
+            room === "phone"
+              ? "fixed top-1/2 right-2 z-30 -mt-[75px]"
+              : room === "narrow"
+                ? "mx-auto mt-3 mb-2"
+                : "mt-3"
+          }
+        />
+      </Suspense>
+    </OptionalBoundary>
   );
+  return room === "phone" ? createPortal(card, document.body) : card;
 }

@@ -1,5 +1,6 @@
 package cc.ysocial.android.navigation
 
+import androidx.activity.compose.PredictiveBackHandler
 import cc.ysocial.android.advent.LocalAdvent
 import cc.ysocial.android.newyear.LocalNewYear
 import cc.ysocial.android.ui.components.LocalSidebarPresence
@@ -63,6 +64,8 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.sign
 
 @Composable
 fun MainScreen(
@@ -147,6 +150,30 @@ fun MainScreen(
         }
         val page = latestPages.indexOf(tab)
         if (page >= 0) pagerState.animateScrollToPage(page)
+    }
+    // Must stay before the sidebar and overlays: the last registered back handler goes first.
+    val history = rememberSaveable(saver = TabHistory.Saver) { TabHistory() }
+    val root = if (BottomNavTab.Home in pages) BottomNavTab.Home else pages.first()
+    val settledTab = pages.getOrNull(pagerState.settledPage)
+    LaunchedEffect(settledTab, root) { if (settledTab != null) history.visit(settledTab, root) }
+    val headingTo = pages.getOrNull(pagerState.targetPage) ?: root
+    val previousTab = history.previous(headingTo, root, tabs + hiddenTabs)
+    var goingBack by remember { mutableStateOf(false) }
+    PredictiveBackHandler(enabled = guestContent == null && (goingBack || previousTab != null)) { events ->
+        val target = previousTab ?: root
+        val from = pagerState.currentPage
+        val direction = latestPages.indexOf(target).let { if (it < 0) 0f else (it - from).sign.toFloat() }
+        goingBack = true
+        try {
+            events.collect { event -> pagerState.scrollToPage(from, direction * event.progress * BACK_PEEK) }
+            history.leave(headingTo)
+            scope.launch { goTo(target) }
+        } catch (cancelled: CancellationException) {
+            scope.launch { pagerState.animateScrollToPage(from) }
+            throw cancelled
+        } finally {
+            goingBack = false
+        }
     }
     LaunchedEffect(showTab) {
         if (showTab != null) {
@@ -318,6 +345,8 @@ fun MainScreen(
     )
     }
 }
+
+private const val BACK_PEEK = 0.2f
 
 /** A request to go to [tab]; a new one each time. */
 class ShowTab(val tab: BottomNavTab)

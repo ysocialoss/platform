@@ -4,7 +4,7 @@ import cc.ysocial.android.ui.components.SlidingPage
 import android.provider.DocumentsContract
 import android.text.format.Formatter
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
+import cc.ysocial.android.ui.components.PredictiveBackPage
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.height
@@ -330,7 +330,8 @@ private fun formatExportTime(iso: String): String =
 @Composable
 fun BlockedAccountsOverlay(visible: Boolean, relations: RelationsController, onClose: () -> Unit) {
     SlidingPage(visible = visible) {
-        BackHandler(onBack = onClose)
-        SettingsPage(title = stringResource(R.string.blocked_accounts), onBack = onClose) { BlockedAccounts(relations) }
+        PredictiveBackPage(onBack = onClose) {
+            SettingsPage(title = stringResource(R.string.blocked_accounts), onBack = onClose) { BlockedAccounts(relations) }
+        }
     }
 }

@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -116,7 +117,9 @@ fun PostScreen(
     /** Where replies are written; without it (previews) the reply bar does nothing. */
     composers: PostComposers? = null,
 ) {
-    TrackDetail(postId, active = LocalFeedPlace.current?.active == true)
+    val place = LocalFeedPlace.current
+    TrackDetail(postId, active = place?.active == true)
+    val onTop = place?.active != false
     val scope = rememberCoroutineScope()
     var thread by remember(postId) { mutableStateOf<LoadedThread?>(null) }
     var error by remember(postId) { mutableStateOf<ApiError?>(null) }
@@ -163,7 +166,7 @@ fun PostScreen(
     val removed = menu?.removed.orEmpty()
     val blocked = menu?.relations?.blocked.orEmpty()
     val gone = thread?.let { it.post.id in deleted || it.post.author.id in blocked || it.ancestors.any { above -> above.id in deleted } } == true
-    LaunchedEffect(gone) { if (gone) onBack() }
+    LaunchedEffect(gone, onTop) { if (gone && onTop) onBack() }
     LaunchedEffect(postId, menu) { menu?.deletions?.collect { load() } }
     // New replies and changed counts, one load for several at once.
     LaunchedEffect(postId, menu) {
@@ -174,7 +177,7 @@ fun PostScreen(
             load()
         }
     }
-    Surface(modifier = modifier.predictiveBack(onBack = onBack).fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(modifier = modifier.predictiveBack(enabled = onTop, onBack = onBack).fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
             Row(modifier = Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
@@ -222,6 +225,7 @@ fun PostScreen(
                         isThreadPost = target.id == loaded.post.id,
                         composers = composers,
                         composing = composing,
+                        onTop = onTop,
                         onComposingChange = { composing = it },
                         onResetTarget = { replyTargetId = null },
                         onSend = { pendingId ->
@@ -279,6 +283,7 @@ private fun ReplyBar(
     isThreadPost: Boolean,
     composers: PostComposers?,
     composing: Boolean,
+    onTop: Boolean,
     onComposingChange: (Boolean) -> Unit,
     onResetTarget: () -> Unit,
     /** Called with the pending reply's id as it's sent. */
@@ -287,10 +292,11 @@ private fun ReplyBar(
     val interactions = LocalPostInteractions.current ?: return
     // A failed reply comes back into its composer, unless this view is gone by then (a toast then).
     val alive = remember { booleanArrayOf(true) }
+    val seen by rememberUpdatedState(onTop)
     DisposableEffect(threadId) {
         onDispose {
             alive[0] = false
-            interactions.clearReplyError()
+            interactions.clearReplyError(threadId)
         }
     }
     val background = MaterialTheme.colorScheme.background
@@ -340,14 +346,15 @@ private fun ReplyBar(
         FeedComposer(
             controller = controller,
             viewerId = null,
-            postError = interactions.replyError,
-            onClearPostError = interactions::clearReplyError,
+            postError = interactions.replyError(threadId),
+            onClearPostError = { interactions.clearReplyError(threadId) },
             placeholder = stringResource(R.string.reply_to, target.author.handle),
-            requestFocus = composing,
+            requestFocus = composing && onTop,
             onFocusRequested = { onComposingChange(false) },
             onPublish = { outgoing ->
-                val pendingId = interactions.sendReply(target, outgoing) { failed ->
-                    alive[0] && controller.restore(failed)
+                val pendingId = interactions.sendReply(threadId, target, outgoing) { failed ->
+                    if (!alive[0]) interactions.clearReplyError(threadId)
+                    alive[0] && controller.restore(failed) && seen
                 }
                 if (pendingId != null) onSend(pendingId) else controller.restore(outgoing)
             },

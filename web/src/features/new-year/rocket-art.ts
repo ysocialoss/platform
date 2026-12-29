@@ -547,22 +547,14 @@ export function drawExplosion(
       (age > total * 0.55 ? 0.55 + 0.45 * Math.sin(age * 26 + index * 1.7) : 1);
     const dotX = x + (dot.x * out + (rand(index) - 0.5) * scatter) * radius;
     const dotY = y + (dot.y * out + down) * radius;
-    if (index % 4 === 0 && !figure)
-      stamp(
-        c,
-        sprite("star", tones[dot.tone]),
-        dotX,
-        dotY,
-        size * dot.size * 2.8,
-      );
-    else
-      stamp(
-        c,
-        sprite("dot", tones[dot.tone]),
-        dotX,
-        dotY,
-        size * dot.size * 2.5,
-      );
+    const starry = index % 4 === 0 && !figure;
+    stamp(
+      c,
+      sprite(starry ? "star" : "dot", tones[dot.tone]),
+      dotX,
+      dotY,
+      size * dot.size * (starry ? 2.8 : 2.5),
+    );
   });
   c.globalAlpha = 1;
 }
@@ -574,13 +566,9 @@ export function fitCanvas(canvas: HTMLCanvasElement, most = 2) {
   const ratio = Math.min(most, devicePixelRatio);
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
-  if (
-    canvas.width !== Math.round(w * ratio) ||
-    canvas.height !== Math.round(h * ratio)
-  ) {
-    canvas.width = Math.round(w * ratio);
-    canvas.height = Math.round(h * ratio);
-  }
+  const [width, height] = [Math.round(w * ratio), Math.round(h * ratio)];
+  if (canvas.width !== width || canvas.height !== height)
+    [canvas.width, canvas.height] = [width, height];
   const c = canvas.getContext("2d")!;
   c.setTransform(ratio, 0, 0, ratio, 0, 0);
   c.clearRect(0, 0, w, h);

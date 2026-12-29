@@ -2,7 +2,7 @@ package cc.ysocial.android.settings
 
 import cc.ysocial.android.ui.components.SlidingPage
 import cc.ysocial.android.ui.theme.Corners
-import androidx.activity.compose.BackHandler
+import cc.ysocial.android.ui.components.predictiveBack
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -62,8 +62,7 @@ fun NavigationSettingsOverlay(
     onClose: () -> Unit,
 ) {
     SlidingPage(visible = visible) {
-        BackHandler(onBack = onClose)
-        SettingsPage(title = stringResource(R.string.navigation_customize), onBack = onClose) {
+        SettingsPage(title = stringResource(R.string.navigation_customize), onBack = onClose, modifier = Modifier.predictiveBack(onBack = onClose)) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                 SettingsNote(stringResource(R.string.navigation_customize_hint))
                 SettingsSwitch(
