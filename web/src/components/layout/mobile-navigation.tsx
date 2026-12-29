@@ -2,6 +2,7 @@ import { useEffect, useState, type MouseEventHandler } from "react";
 import { MessageCircle, Plus, UserRound } from "lucide-react";
 import { useLocation } from "react-router";
 import { LegalMenu } from "./legal-menu";
+import { AppDownloadButton } from "@/features/mobile-app/app-download-button";
 import { ProgressiveBlur } from "@/components/ui/progressive-blur";
 import { AccountMenu } from "@/features/auth/account-menu";
 import { requestAccountMenu } from "@/features/auth/account-menu-request";
@@ -98,6 +99,7 @@ export function MobileHeader({
           </SiteLogoLink>
           <div className="flex items-center gap-1">
             <LegalMenu className="size-11" />
+            <AppDownloadButton className="size-11" />
             {signedIn && <NotificationsBell className="size-11" reserveSpace />}
             <AccountMenu auth={auth} />
           </div>

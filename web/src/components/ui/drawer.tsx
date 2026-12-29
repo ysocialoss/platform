@@ -103,8 +103,12 @@ function DrawerContent({
   children,
   ref,
   container,
+  overhang,
   ...props
-}: DrawerPrimitive.Popup.Props & { container?: DrawerPrimitive.Portal.Props["container"] }) {
+}: DrawerPrimitive.Popup.Props & {
+  container?: DrawerPrimitive.Portal.Props["container"]
+  overhang?: React.ReactNode
+}) {
   const { hasSnapPoints, modal, showSwipeHandle, swipeDirection } = useDrawer()
   const swipeAxis =
     swipeDirection === "down" || swipeDirection === "up" ? "y" : "x"
@@ -167,6 +171,7 @@ function DrawerContent({
           >
             {children}
           </DrawerPrimitive.Content>
+          {overhang}
         </DrawerPrimitive.Popup>
       </DrawerPrimitive.Viewport>
     </DrawerPortal>

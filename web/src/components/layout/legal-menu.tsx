@@ -1,8 +1,9 @@
-import { Bug, CodeXml, Equal, FileText, Flag, Mail, Megaphone, Trophy } from "lucide-react";
+import { Bug, CodeXml, Download, Equal, FileText, Flag, Mail, Megaphone, Trophy } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { cn } from "@/lib/utils";
 import { openChangelog } from "@/features/changelog/changelog-store";
+import { APK_URL } from "@/features/mobile-app/app-drawer-store";
 
 /** The two-bar button that holds the legal and project links. */
 export function LegalMenu({ className }: { className?: string }) {
@@ -10,6 +11,7 @@ export function LegalMenu({ className }: { className?: string }) {
     <ActionMenu
       items={[
         { kind: "action", label: "What's new", icon: Megaphone, onClick: openChangelog },
+        { kind: "link", label: "Get the app (APK)", icon: Download, to: APK_URL, reloadDocument: true },
         { kind: "link", label: "Events", icon: Trophy, to: "/events" },
         { kind: "link", label: "Report", icon: Flag, to: "/report" },
         { kind: "link", label: "Found a bug?", icon: Bug, to: "/bug" },

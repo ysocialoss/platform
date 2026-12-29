@@ -5,6 +5,10 @@ export default defineConfig({
   fullyParallel: false,
   use: {
     baseURL: "http://127.0.0.1:3012",
+    storageState: {
+      cookies: [],
+      origins: [{ origin: "http://127.0.0.1:3012", localStorage: [{ name: "ysocial:app-drawer-seen", value: "1" }] }],
+    },
     launchOptions: {
       args: [
         "--use-fake-device-for-media-stream",
