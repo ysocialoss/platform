@@ -1,6 +1,8 @@
 package cc.ysocial.android.update
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UpdateOfferTest {
@@ -30,4 +32,12 @@ class UpdateOfferTest {
 
     @Test
     fun `can't snooze a required update`() = assertEquals(UpdateOffer.Download, offer(snoozed = true, required = true))
+
+    @Test
+    fun `offers again after a hidden failure`() {
+        assertTrue(canOffer(UpdateStep.Failed(UpdateFailure.Network), asking = false))
+        assertFalse(canOffer(UpdateStep.Failed(UpdateFailure.Network), asking = true))
+        assertFalse(canOffer(UpdateStep.Downloading(null), asking = false))
+        assertFalse(canOffer(UpdateStep.Installing, asking = false))
+    }
 }

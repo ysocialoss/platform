@@ -102,7 +102,7 @@ class AppUpdater(
     }
 
     private fun offer(update: AvailableUpdate) {
-        if (asking || (step != UpdateStep.Ready && step != UpdateStep.Downloaded)) return
+        if (!canOffer(step, asking)) return
         val downloaded = apkFile(update).exists()
         step = if (downloaded) UpdateStep.Downloaded else UpdateStep.Ready
         when (updateOffer(downloaded, connectivity.isActiveNetworkMetered, snoozed(update), required)) {
