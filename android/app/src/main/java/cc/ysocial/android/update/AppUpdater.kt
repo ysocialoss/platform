@@ -19,6 +19,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -134,8 +135,11 @@ class AppUpdater(
     }
 
     internal fun download(network: Network?, asked: Boolean, onDone: (retry: Boolean) -> Unit) {
-        downloading?.cancel()
+        val previous = downloading
+        previous?.cancel()
         downloading = scope.launch {
+            withContext(NonCancellable) { previous?.join() }
+            ensureActive()
             val update = available ?: manifest.latest()?.takeIf { it.newerThan(installedVersionCode) }
             if (update == null) {
                 step = UpdateStep.Ready
