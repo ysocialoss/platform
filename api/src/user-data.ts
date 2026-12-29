@@ -67,7 +67,7 @@ export const banDetailsSelection = {
 export const postCountSelection = sql<number>`(select count(*)::int from ${posts} where ${posts.authorId} = ${sql.identifier(getTableName(users))}.${sql.identifier(users.id.name)} and ${posts.parentId} is null and ${posts.hiddenAt} is null)`;
 
 export const defaultBannerNames = ["banner.avif", "banner2.avif", "banner3.avif"] as const;
-export const defaultBannerPath = "/api/banners/default/";
+export const defaultBannerPath = "/banners/";
 
 export const bannerUrlSelection = sql<
   string | null

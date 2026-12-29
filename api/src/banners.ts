@@ -95,15 +95,6 @@ router.delete("/me", async (req, res) => {
     bannerUrl: `${defaultBannerPath}${row?.bannerDefault ?? defaultBannerNames[0]}`,
   });
 });
-router.get("/default/:file", async (req, res) => {
-  const file = defaultBannerNameSchema.safeParse(req.params.file);
-  if (!file.success) throw new AuthError(404, "banner_not_found");
-  const body = await getAvatar(`defaults/${file.data}`);
-  res
-    .set("Cache-Control", "public, max-age=3600")
-    .type("image/avif")
-    .send(Buffer.from(body));
-});
 router.get("/:file", async (req, res) => {
   const file = z
     .string()

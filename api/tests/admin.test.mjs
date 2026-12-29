@@ -437,7 +437,7 @@ test("staff sessions can read admin data and role changes take effect on the nex
     assert.equal(changedProfile.name, "New Name");
     assert.equal(changedProfile.bio, "");
     assert.equal(changedProfile.avatarUrl, null);
-    assert.equal(changedProfile.bannerUrl, "/api/banners/default/banner.avif");
+    assert.equal(changedProfile.bannerUrl, "/banners/banner.avif");
     assert.equal(changedProfile.bannerCrop, null);
     const currentSession = await fetch(base + "/auth/me", { headers }).then(res => res.json());
     assert.equal(currentSession.avatarUrl, null);
