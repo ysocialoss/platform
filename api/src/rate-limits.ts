@@ -23,6 +23,7 @@ export const policies = {
   follow: { limit: 100, windowMs: hour },
   dm_message: { limit: 120, windowMs: minute },
   dm_conversation: { limit: 30, windowMs: hour },
+  new_year_rocket: { limit: 60, windowMs: 10 * minute },
   upload: { limit: 60, windowMs: hour },
   search: { limit: 60, windowMs: minute },
   song_search: { limit: 150, windowMs: 10 * minute, code: "song_search_limit" },

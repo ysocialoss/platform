@@ -6,6 +6,7 @@ import { NotificationsBell } from "@/features/notifications/notifications";
 import { ProfileCardSkeleton } from "@/components/loading-skeletons";
 import { ProfileCard } from "@/components/account/profile-card";
 import { TrendingTopics } from "@/components/account/trending-topics";
+import { Midnight } from "@/features/new-year/new-year";
 import { OngoingEvents } from "@/features/events/ongoing-events";
 
 export function AccountSidebar({ auth }: { auth: AuthState }) {
@@ -51,6 +52,7 @@ export function AccountSidebar({ auth }: { auth: AuthState }) {
           </div>
         </div>
       )}
+      <Midnight place="sidebar" />
       <div ref={setVoiceChatDock} className="hidden shrink-0 lg:block" />
     </aside>
   );

@@ -75,6 +75,7 @@ import { AppDrawerHost } from "@/features/mobile-app/app-drawer-host";
 import { UpdateBanner } from "@/features/changelog/update-banner";
 import { RecoveryBanner } from "@/features/dms/recovery-key";
 import { AdventCalendar } from "@/features/advent/advent-calendar";
+import { Midnight, NewYear } from "@/features/new-year/new-year";
 import { AdventGift } from "@/features/advent/advent-gift";
 import {
   AccountSettingsModal,
@@ -513,6 +514,7 @@ function AppShell() {
         </main>
         <VoiceMiniPlayer />
         <VoiceChatFrame viewerId={viewerId} />
+        <NewYear viewerId={chatEnabled ? viewerId : null} />
         <IncomingRing />
         {!threadView && !fullPage && <MobileNavigation auth={auth} />}
         <LoginPromptDialog />
@@ -567,7 +569,7 @@ function HomeFeedList({
       header={header}
       surface={surface}
       emptyMessage={surface === "following" ? "No posts from people you follow yet." : undefined}
-      floater={feed.canPost && <AdventGift />}
+      floater={feed.canPost && <><AdventGift /><Midnight place="feed" /></>}
     />
   );
 }

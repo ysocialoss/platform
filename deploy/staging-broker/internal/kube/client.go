@@ -214,3 +214,54 @@ func (s *Store) DeleteSecret(ctx context.Context, name string) error {
 	}
 	return err
 }
+
+type ConfigMap struct {
+	APIVersion string            `json:"apiVersion"`
+	Kind       string            `json:"kind"`
+	Metadata   Meta              `json:"metadata"`
+	Data       map[string]string `json:"data,omitempty"`
+}
+
+type State struct {
+	Client    *Client
+	Namespace string
+	Name      string
+
+	version string
+}
+
+func (s *State) configMaps() string {
+	return "/api/v1/namespaces/" + s.Namespace + "/configmaps"
+}
+
+func (s *State) Load(ctx context.Context) (map[string]string, error) {
+	var m ConfigMap
+	err := s.Client.Do(ctx, http.MethodGet, s.configMaps()+"/"+s.Name, "", nil, &m)
+	if errors.Is(err, ErrNotFound) {
+		s.version = ""
+		return map[string]string{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	s.version = m.Metadata.ResourceVersion
+	if m.Data == nil {
+		return map[string]string{}, nil
+	}
+	return m.Data, nil
+}
+
+func (s *State) Save(ctx context.Context, data map[string]string) error {
+	m := ConfigMap{APIVersion: "v1", Kind: "ConfigMap", Data: data,
+		Metadata: Meta{Name: s.Name, Namespace: s.Namespace, ResourceVersion: s.version}}
+	method, path := http.MethodPut, s.configMaps()+"/"+s.Name
+	if s.version == "" {
+		method, path = http.MethodPost, s.configMaps()
+	}
+	var saved ConfigMap
+	if err := s.Client.Do(ctx, method, path, "", m, &saved); err != nil {
+		return err
+	}
+	s.version = saved.Metadata.ResourceVersion
+	return nil
+}

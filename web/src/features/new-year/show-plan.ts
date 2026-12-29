@@ -1,0 +1,108 @@
+import type { ShowCast, ShowRocket } from "./store";
+
+export const explosionSeconds: Record<ShowRocket["explosion"], number> = {
+  burst: 2.6,
+  willow: 4,
+  heart: 3.4,
+  cat: 3.9,
+};
+
+export type Flyer = ShowRocket & {
+  own: boolean;
+  x: number;
+  y: number;
+  scale: number;
+  start: number;
+  travel: number;
+  label: number;
+  boom: number;
+  seed: number;
+};
+
+const OWN_START = 2.4;
+const FIRST_GUEST = 8.5;
+const TRAVEL = 9.5;
+
+export function planShow(
+  { own, others }: ShowCast,
+  w: number,
+  h: number,
+  random = Math.random,
+) {
+  const count = others.length;
+  const unit = Math.min(
+    1.15,
+    Math.max(0.42, Math.sqrt((w * h) / (count + 2)) / 205),
+  );
+  const spots = [{ x: w / 2, y: h * 0.56 }];
+  const edge = Math.max(30, w * 0.06);
+  const room = 0.25 * Math.min(w, h);
+  for (const { explosion } of others) {
+    const figure = explosion === "heart" || explosion === "cat";
+    const left = figure ? room * 1.2 : edge;
+    const top = Math.max(h * 0.2, figure ? room * 1.4 : 0);
+    const bottom = Math.min(h * 0.82, figure ? h - room * 0.8 : h);
+    let best = spots[0];
+    let farthest = -1;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const spot = {
+        x: left + random() * (w - left * 2),
+        y: top + random() * (bottom - top),
+      };
+      const near = Math.min(
+        ...spots.map(
+          (s, index) =>
+            Math.hypot(s.x - spot.x, (s.y - spot.y) * 0.8) * (index ? 1 : 0.72),
+        ),
+      );
+      if (near > farthest) [farthest, best] = [near, spot];
+    }
+    spots.push(best);
+  }
+  const joinGap = count ? Math.min(5, 34 / count) : 0;
+  const boomGap = count ? Math.min(2.3, 25 / count) : 0;
+  const lastArrival = count
+    ? FIRST_GUEST + joinGap * (count - 1) + TRAVEL
+    : OWN_START + 10;
+  const firstBoom = lastArrival + 3;
+  const order = others.map((_, index) => index);
+  for (let index = order.length - 1; index > 0; index--) {
+    const other = Math.floor(random() * (index + 1));
+    [order[index], order[other]] = [order[other], order[index]];
+  }
+  const flyers = others.map((guest, index): Flyer => {
+    const start =
+      FIRST_GUEST +
+      index * joinGap +
+      (index ? (random() - 0.5) * joinGap * 0.7 : 0);
+    return {
+      ...guest,
+      ...spots[index + 1],
+      own: false,
+      scale: unit * (0.8 + random() * 0.25),
+      start,
+      travel: TRAVEL * (0.9 + random() * 0.2),
+      label: start + TRAVEL * 0.45 + random() * 1.8,
+      boom: firstBoom + order[index] * boomGap + random() * boomGap * 0.6,
+      seed: index * 1.7,
+    };
+  });
+  const ownBoom = firstBoom + count * boomGap + 2.4;
+  flyers.push({
+    ...own,
+    ...spots[0],
+    own: true,
+    scale: unit * (count > 12 ? 1.45 : 1.25),
+    start: OWN_START,
+    travel: 6,
+    label: OWN_START + 4,
+    boom: ownBoom,
+    seed: 0.4,
+  });
+  return {
+    flyers,
+    ownStart: OWN_START,
+    ownBoom,
+    end: ownBoom + explosionSeconds[own.explosion] + 1.6,
+  };
+}

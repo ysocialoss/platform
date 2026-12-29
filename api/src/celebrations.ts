@@ -1,9 +1,10 @@
 import { Router } from "express";
 import { and, eq, isNull } from "drizzle-orm";
-import { berlinDate } from "./berlin-time.ts";
+import { berlinDate, celebrationsNow, nextBerlinMidnight } from "./berlin-time.ts";
 import { readViewerId } from "./auth/request.ts";
 import { db } from "./db/index.ts";
 import { users } from "./db/schema.ts";
+import { builderOpen, newYearSeason } from "./new-year-season.ts";
 
 const router = Router();
 router.use((_req, res, next) => {
@@ -21,6 +22,24 @@ const awarenessBranding = (month: number, day: number) => {
   return null;
 };
 
+function newYear(at: Date) {
+  const season = newYearSeason(at);
+  if (!season) return null;
+  return {
+    active: at.getTime() >= season.brandingFrom,
+    builder: builderOpen(season, at),
+    countdownFrom: new Date(season.countdownFrom).toISOString(),
+    midnight: new Date(season.midnight).toISOString(),
+    until: new Date(season.until).toISOString(),
+  };
+}
+
+function nextChange(at: Date) {
+  const season = newYearSeason(at);
+  const midnight = nextBerlinMidnight(at).getTime();
+  return new Date(builderOpen(season, at) ? Math.min(season.builderUntil, midnight) : midnight).toISOString();
+}
+
 export function activeCelebrations(at: Date) {
   const { year, month, day } = berlinDate(at);
   return {
@@ -32,6 +51,8 @@ export function activeCelebrations(at: Date) {
     giftSeason: month === 11 && day <= 26,
     eveStarSince: month >= 1 ? year : year - 1,
     branding: awarenessBranding(month, day),
+    newYear: newYear(at),
+    nextChange: nextChange(at),
   };
 }
 
@@ -51,7 +72,7 @@ async function hatSideOf(userId: string) {
 }
 
 router.get("/", async (req, res) => {
-  const celebrations = activeCelebrations(new Date());
+  const celebrations = activeCelebrations(celebrationsNow());
   const viewerId = celebrations.anniversary ? await readViewerId(req) : null;
   res.json({ ...celebrations, hatSide: viewerId ? await hatSideOf(viewerId) : null });
 });

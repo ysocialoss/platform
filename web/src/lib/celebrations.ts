@@ -11,11 +11,18 @@ const schema = z.object({
   eveStarSince: z._default(z.number(), Infinity),
   branding: z._default(z.nullable(z.string()), null),
   hatSide: z._default(z.nullable(z.enum(["left", "right"])), null),
+  newYear: z._default(z.nullable(z.object({
+    active: z.boolean(),
+    builder: z.boolean(),
+    countdownFrom: z.iso.datetime(),
+    midnight: z.iso.datetime(),
+    until: z.iso.datetime(),
+  })), null),
 });
 
 export type Celebrations = z.infer<typeof schema>;
 
-const responseSchema = z.object({ ...schema.shape, now: z.iso.datetime() });
+const responseSchema = z.object({ ...schema.shape, now: z.iso.datetime(), nextChange: z.optional(z.iso.datetime()) });
 
 const REFRESH_MS = 5 * 60_000;
 const none: Celebrations = {
@@ -27,17 +34,23 @@ const none: Celebrations = {
   eveStarSince: Infinity,
   branding: null,
   hatSide: null,
+  newYear: null,
 };
 
 let current = none;
 let clock: { server: number; local: number } | null = null;
 const listeners = new Set<() => void>();
 let timer: number | undefined;
+let changeTimer: number | undefined;
 
 export async function refreshCelebrations() {
   try {
-    const { now, ...next } = await sendRequest("/api/celebrations", responseSchema);
-    clock = { server: Date.parse(now), local: performance.now() };
+    const asked = performance.now();
+    const { now, nextChange, ...next } = await sendRequest("/api/celebrations", responseSchema);
+    clock = { server: Date.parse(now), local: (asked + performance.now()) / 2 };
+    window.clearTimeout(changeTimer);
+    const wait = nextChange ? Date.parse(nextChange) - serverNow() : Infinity;
+    if (wait < REFRESH_MS) changeTimer = window.setTimeout(refreshCelebrations, Math.max(0, wait) + 100 + Math.random() * 1500);
     if (JSON.stringify(next) === JSON.stringify(current)) return;
     current = next;
     listeners.forEach((listener) => listener());
@@ -61,6 +74,7 @@ function subscribe(listener: () => void) {
     listeners.delete(listener);
     if (listeners.size === 0) {
       window.clearInterval(timer);
+      window.clearTimeout(changeTimer);
       document.removeEventListener("visibilitychange", onVisible);
     }
   };
