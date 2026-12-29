@@ -91,9 +91,13 @@ router.delete("/me", async (req, res) => {
     .from(users)
     .where(eq(users.id, viewer.id))
     .limit(1);
-  res.json({
-    bannerUrl: `${defaultBannerPath}${row?.bannerDefault ?? defaultBannerNames[0]}`,
-  });
+  res
+    .set(
+      "X-Banner-Url",
+      `${defaultBannerPath}${row?.bannerDefault ?? defaultBannerNames[0]}`,
+    )
+    .status(204)
+    .end();
 });
 router.get("/:file", async (req, res) => {
   const file = z

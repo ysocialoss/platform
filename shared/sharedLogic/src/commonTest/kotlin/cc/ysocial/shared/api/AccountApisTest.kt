@@ -114,8 +114,11 @@ class AccountApisTest {
         assertEquals("PUT /api/banners/me/default", requests.last())
         assertEquals("""{"name":"banner2.avif"}""", bodies.last())
 
-        val removed = AccountApi(client("""{"bannerUrl": "/banners/banner2.avif"}""")).removeBanner()
+        val removed = AccountApi(
+            client("", HttpStatusCode.NoContent, "X-Banner-Url" to "/banners/banner2.avif"),
+        ).removeBanner()
         assertEquals("/banners/banner2.avif", removed)
+        assertEquals("DELETE /api/banners/me", requests.last())
     }
 
     @Test

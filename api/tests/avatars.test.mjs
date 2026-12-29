@@ -807,8 +807,8 @@ await test("avatar upload, persistence, access, and failures", async (t) => {
           method: "DELETE",
           headers,
         });
-        assert.equal(removed.status, 200);
-        assert.equal((await removed.json()).bannerUrl, "/banners/banner.avif");
+        assert.equal(removed.status, 204);
+        assert.equal(removed.headers.get("x-banner-url"), "/banners/banner.avif");
         await assertObjectDeleted(animated.data.bannerUrl.replace("/api/", ""));
         await assertObjectDeleted(still.data.bannerUrl.replace("/api/", ""));
         assert.equal(
@@ -884,8 +884,8 @@ await test("avatar upload, persistence, access, and failures", async (t) => {
       assert.equal(uploadedAgain.status, 200);
       const customAgain = (await uploadedAgain.json()).bannerUrl;
       const removed = await fetch(`${origin}/api/banners/me`, { method: "DELETE", headers });
-      assert.equal(removed.status, 200);
-      assert.equal((await removed.json()).bannerUrl, secondUrl);
+      assert.equal(removed.status, 204);
+      assert.equal(removed.headers.get("x-banner-url"), secondUrl);
       await assertObjectDeleted(customAgain.replace("/api/", ""));
       const afterRemove = await fetch(`${origin}/api/profiles/avatar_alice`).then((res) => res.json());
       assert.equal(afterRemove.profile.bannerUrl, secondUrl);

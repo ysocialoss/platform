@@ -1,6 +1,7 @@
 package cc.ysocial.shared.api
 
 import cc.ysocial.shared.contract.BannerCrop
+import cc.ysocial.shared.network.ApiError
 import cc.ysocial.shared.network.HttpClientFactory
 import cc.ysocial.shared.network.decode
 import io.ktor.client.HttpClient
@@ -138,9 +139,16 @@ class AccountApi(private val client: HttpClient) {
             timeout { requestTimeoutMillis = WRITE_TIMEOUT_MS }
         }.decode<BannerResponse>().bannerUrl
 
-    /** `DELETE /api/banners/me`: removes a custom banner and returns the default banner's URL. */
-    suspend fun removeBanner(): String =
-        client.delete("api/banners/me").decode<BannerResponse>().bannerUrl
+    /**
+     * `DELETE /api/banners/me`: removes a custom banner and returns the default banner's URL.
+     * The response stays 204 so older clients that expect no body keep working; the URL is in
+     * `X-Banner-Url`.
+     */
+    suspend fun removeBanner(): String {
+        val response = client.delete("api/banners/me")
+        return response.headers["X-Banner-Url"]
+            ?: throw ApiError(502, "unexpected_response", "DELETE /api/banners/me")
+    }
 
     /**
      * `GET /api/me/export`: everything the server has about the account, as a ZIP. Fails with
