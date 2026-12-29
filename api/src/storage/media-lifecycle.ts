@@ -3,7 +3,7 @@ import { sweepUnusedMedia } from "./media-sweep.ts";
 import { DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { and, desc, eq, gt, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
 import { createDatabase, db, pool } from "../db/index.ts";
-import { avatarHistory, dmAttachments, mediaDeletions, moderationActivity, postImages, posts, users } from "../db/schema.ts";
+import { avatarHistory, dataExportFiles, dmAttachments, mediaDeletions, moderationActivity, postImages, posts, users } from "../db/schema.ts";
 import { AuthError } from "../auth/provider.ts";
 import type { BannerCrop } from "./banner-crop.ts";
 import { avatarStorage, putAvatar } from "./r2.ts";
@@ -248,7 +248,9 @@ export async function flushMediaDeletions(key?: string, database = db) {
         // A sent DM attachment keeps its object; unsent ones are removed when their staging expires.
         const [dmFile] = job.key.startsWith("dm-attachments/") ? await tx.select({ id: dmAttachments.id })
           .from(dmAttachments).where(and(eq(dmAttachments.objectKey, job.key), isNotNull(dmAttachments.messageId))).limit(1) : [];
-        if (!active && !kept && !voicePost && !postImage && !dmFile) {
+        const [exportFile] = job.key.startsWith("data-exports/") ? await tx.select({ part: dataExportFiles.part })
+          .from(dataExportFiles).where(eq(dataExportFiles.objectKey, job.key)).limit(1) : [];
+        if (!active && !kept && !voicePost && !postImage && !dmFile && !exportFile) {
           try {
             // Deleting an already absent key succeeds, including after a crash.
             await client.send(

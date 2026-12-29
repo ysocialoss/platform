@@ -316,8 +316,18 @@ test("events run through their stages with private submissions, review, voting a
 
     const { sweepUnusedMedia } = await import("../src/storage/media-sweep.ts");
     assert.equal(await sweepUnusedMedia(false), 0);
-    const { collectExport } = await import("../src/data-export.ts");
-    const exported = await collectExport(alice.id);
+    const { collectExport } = await import("../src/data-export-collect.ts");
+    const exported = { files: {}, media: {} };
+    await collectExport(alice.id, {
+      async addText(name, chunks) {
+        let text = "";
+        for await (const chunk of chunks) text += chunk;
+        exported.files[name] = name.endsWith(".json") ? JSON.parse(text) : text;
+      },
+      async addFile(name, bytes) {
+        exported.media[name] = bytes;
+      },
+    }, { signal: new AbortController().signal });
     assert.deepEqual(exported.files["events.json"].submissions.map((row) => [row.event, row.status]), [["logo-contest", "approved"]]);
     assert.deepEqual(exported.files["events.json"].votes.map((row) => [row.event, row.submission_id]), [["logo-contest", bobEntry]]);
     assert.ok(Object.keys(exported.media).some((key) => key.startsWith("media/event-images/")));

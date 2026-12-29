@@ -24,6 +24,7 @@ export const retentionRules = [
   { name: "oauth_transactions", sql: "delete from oauth_transactions where expires_at < now()" },
   { name: "post_drafts", sql: "delete from post_drafts where updated_at < now() - interval '365 days'" },
   { name: "cns_webhook_events", sql: "delete from cns_webhook_events where received_at < now() - interval '7 days'" },
+  { name: "data_exports", sql: "delete from data_exports where status in ('failed', 'expired') and requested_at < now() - interval '12 months'" },
   { name: "rate_limits", sql: "delete from rate_limits where window_start < now() - interval '1 day'" },
 ] as const;
 
