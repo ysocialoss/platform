@@ -45,6 +45,21 @@ export function writeFollowingPosition(
   }
 }
 
+export function firstFeedPost(scroller: HTMLElement, matches: (bounds: DOMRect) => boolean) {
+  const posts = scroller.querySelectorAll<HTMLElement>("[data-feed-post]");
+  let low = 0;
+  let high = posts.length - 1;
+  let found = -1;
+  while (low <= high) {
+    const middle = (low + high) >> 1;
+    if (matches(posts[middle].getBoundingClientRect())) {
+      found = middle;
+      high = middle - 1;
+    } else low = middle + 1;
+  }
+  return posts[found] as HTMLElement | undefined;
+}
+
 export function useFollowingPositionSaver(
   anchor: RefObject<Element | null>,
   viewerId: string | null,
@@ -67,18 +82,7 @@ export function useFollowingPositionSaver(
         return;
       }
       const top = scroller.getBoundingClientRect().top;
-      const posts = scroller.querySelectorAll<HTMLElement>("[data-feed-post]");
-      let low = 0;
-      let high = posts.length - 1;
-      let found = -1;
-      while (low <= high) {
-        const middle = (low + high) >> 1;
-        if (posts[middle].getBoundingClientRect().bottom > top + 1) {
-          found = middle;
-          high = middle - 1;
-        } else low = middle + 1;
-      }
-      const element = posts[found];
+      const element = firstFeedPost(scroller, (post) => post.bottom > top + 1);
       if (element?.dataset.feedPost)
         writeFollowingPosition(viewerId, {
           id: element.dataset.feedPost,

@@ -51,9 +51,11 @@ class HomeFeedController(
     var loadMoreError by mutableStateOf<ApiError?>(null)
         private set
 
-    /** How many posts were added above what the viewer is reading. */
-    var unread by mutableIntStateOf(0)
-        private set
+    private var unreadIds by mutableStateOf<Set<String>>(emptySet())
+    private var pendingUnread by mutableIntStateOf(0)
+
+    /** How many posts above what the viewer is reading they haven't seen yet. */
+    val unread: Int get() = maxOf(unreadIds.size, pendingUnread)
 
     /** There are more new posts than [unread]. */
     var unreadMore by mutableStateOf(false)
@@ -71,7 +73,7 @@ class HomeFeedController(
         }
 
     /** The newest post the viewer has seen. */
-    val seenHead: String? get() = (if (pendingPage != null) items.firstOrNull() else items.getOrNull(unread))?.post?.id
+    val seenHead: String? get() = (if (pendingPage != null) items.firstOrNull() else items.getOrNull(items.indexOfLast { it.post.id in unreadIds } + 1))?.post?.id
 
     // The newest posts, when there's a gap between them and the list: shown in its place on reveal.
     private var pendingPage: FeedPage? = null
@@ -124,7 +126,12 @@ class HomeFeedController(
         items = page.toItems()
         nextCursor = page.nextCursor
         pendingPage = null
-        unread = 0
+        clearUnread()
+    }
+
+    private fun clearUnread() {
+        unreadIds = emptySet()
+        pendingUnread = 0
         unreadMore = false
     }
 
@@ -137,8 +144,7 @@ class HomeFeedController(
         pendingPage = null
         restore = null
         lastHead = null
-        unread = 0
-        unreadMore = false
+        clearUnread()
         loading = true
         refreshing = false
         loadingMore = false
@@ -155,8 +161,12 @@ class HomeFeedController(
     /** The viewer goes to the new posts. */
     fun reveal() {
         pendingPage?.let(::show)
-        unread = 0
-        unreadMore = false
+        clearUnread()
+    }
+
+    /** The viewer scrolled up to the post with this [id]. */
+    fun onSeen(id: String) {
+        if (unreadIds.isNotEmpty()) unreadIds = unreadAbove(id, items.map { it.post.id }, unreadIds)
     }
 
     fun loadMore() {
@@ -218,21 +228,20 @@ class HomeFeedController(
             val moved = fresh.filter { it.post.id !in shown || it.repostedBy != null }.mapTo(HashSet()) { it.post.id }
             val newOnTop = fresh.takeWhile { it.post.id in moved || it.post.id !in shown }
             val topIds = newOnTop.mapTo(HashSet()) { it.post.id }
-            val added = newOnTop.count { it.post.id !in shown }
+            val added = newOnTop.map { it.post.id }.filter { it !in shown }
             // Newer than what was seen last time, when continuing there.
             val newer = lastHead?.let { head -> fresh.indexOfFirst { it.post.id == head } }?.takeIf { it >= 0 }
-            val knowsAll = lastHead == null || newer != null
             lastHead = null
             if (fresh.none { it.post.id in shown } && page.nextCursor != null) {
                 // Too much happened to join up with the list.
                 if (atTop) return@launch show(page)
                 pendingPage = page
-                unread = maxOf(unread, newer ?: fresh.size)
+                pendingUnread = maxOf(unread, newer ?: fresh.size)
                 unreadMore = newer == null
                 return@launch
             }
             items = newOnTop + items.filter { it.post.id !in topIds }.map { freshById[it.post.id] ?: it }
-            if (!atTop) unread += if (knowsAll && newer != null) minOf(newer, added) else added
+            if (!atTop) unreadIds = unreadIds + if (newer != null) added.take(newer) else added
         }
     }
 
@@ -251,6 +260,7 @@ class HomeFeedController(
                 val updated = states.posts.associateBy { it.id }
                 // Not in either list: deleted.
                 val gone = chunk.toSet() - updated.keys
+                unreadIds = unreadIds - gone
                 items = items
                     .filter { it.post.id !in gone }
                     .map { item -> updated[item.post.id]?.let { item.copy(post = it.toPost().copy(above = item.post.above, selfReply = item.post.selfReply)) } ?: item }
@@ -263,6 +273,12 @@ class HomeFeedController(
             FeedItem(post = post.toPost(), repostedBy = repost?.by?.toAuthor(), otherReposters = repost?.others ?: 0)
         }
     }
+}
+
+/** The [unread] posts that are still above the post [seen] in the feed [order]. */
+internal fun unreadAbove(seen: String, order: List<String>, unread: Set<String>): Set<String> {
+    val index = order.indexOf(seen)
+    return if (index < 0) unread else order.take(index).filterTo(LinkedHashSet()) { it in unread }
 }
 
 // Posts often come in bursts (a thread, several reposts): fetch the head once for them.

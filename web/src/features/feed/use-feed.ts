@@ -26,6 +26,7 @@ import {
 } from "./optimistic-actions";
 import { projectRepostContext } from "./repost-context";
 import { applyLive } from "./live-insert";
+import { createUnreadPosts } from "./unread-posts";
 import { useLiveUpdates } from "./use-live-updates";
 import { readFollowingPosition, writeFollowingPosition } from "./following-position";
 import { ApiError } from "@ysocialoss/shared";
@@ -81,7 +82,8 @@ export function useFeed(
   );
   const [loading, setLoading] = useState(!seed);
   const [error, setError] = useState("");
-  const [unread, setUnread] = useState(0);
+  const [unreadPosts] = useState(createUnreadPosts);
+  const [pendingUnread, setPendingUnread] = useState(0);
   const [unreadMore, setUnreadMore] = useState(false);
   const catchUpHead = useRef(restore?.head ?? null);
   const pendingPage = useRef<Awaited<ReturnType<typeof api.posts>> | null>(
@@ -286,7 +288,10 @@ export function useFeed(
           }));
           if (atTop)
             setEnteringIds((current) => new Set([...current, ...freshIds]));
-          else setUnread((current) => current + newerThanHead(fresh));
+          else {
+            const newer = fresh.slice(0, newerThanHead(fresh));
+            unreadPosts.add(newer.map((post) => post.id));
+          }
           acknowledgePosts(fresh);
         } else if (atTop) {
           setFeedPosts(page.posts);
@@ -296,7 +301,9 @@ export function useFeed(
         } else {
           pendingPage.current = page;
           const known = head ? page.posts.some((post) => post.id === head) : false;
-          setUnread((current) => Math.max(current, newerThanHead(page.posts)));
+          setPendingUnread((current) =>
+            Math.max(current, newerThanHead(page.posts)),
+          );
           setUnreadMore(!known);
         }
       },
@@ -338,7 +345,11 @@ export function useFeed(
       setRepostedBy(page.repostedBy);
       setNextCursor(page.nextCursor);
     }
-    setUnread(0);
+    clearUnread();
+  }
+  function clearUnread() {
+    unreadPosts.clear();
+    setPendingUnread(0);
     setUnreadMore(false);
   }
   const finishRestore = useCallback(() => {
@@ -417,19 +428,20 @@ export function useFeed(
       onConfirmed,
     });
   }
+  const shownPosts = [
+    ...visibleLocalPosts.map((entry) => {
+      const ancestors = feedPosts.find(
+        (post) => post.id === entry.post.id,
+      )?.ancestors;
+      return ancestors ? { ...entry.post, ancestors } : entry.post;
+    }),
+    ...feedPosts.filter((post) => !localIds.has(post.id)),
+  ]
+    .map((post) => projectPost(post, viewerId))
+    .filter((post) => post !== null)
+    .filter((post) => !topic || post.topics.includes(topic));
   return {
-    feedPosts: [
-      ...visibleLocalPosts.map((entry) => {
-        const ancestors = feedPosts.find(
-          (post) => post.id === entry.post.id,
-        )?.ancestors;
-        return ancestors ? { ...entry.post, ancestors } : entry.post;
-      }),
-      ...feedPosts.filter((post) => !localIds.has(post.id)),
-    ]
-      .map((post) => projectPost(post, viewerId))
-      .filter((post) => post !== null)
-      .filter((post) => !topic || post.topics.includes(topic)),
+    feedPosts: shownPosts,
     resolvePost: (post: Post) => projectPost(post, viewerId),
     /**
      * The "X reposted" label for a post in this list. Pass `base` and turn
@@ -463,17 +475,20 @@ export function useFeed(
     canPost,
     readOnly,
     pending: optimisticPostIds,
-    unread,
+    unreadPosts,
+    pendingUnread,
     unreadMore,
-    seenHead: () => (pendingPage.current ? feedPosts[0] : feedPosts[unread])?.id ?? null,
+    seenHead: () => (pendingPage.current
+        ? feedPosts[0]
+        : feedPosts[feedPosts.findLastIndex((post) => unreadPosts.get().has(post.id)) + 1]
+      )?.id ?? null,
     revealNew,
     restoreTarget: restoring && !loading ? restore : null,
     restoring,
     finishRestore,
     refresh: () => {
       pendingPage.current = null;
-      setUnread(0);
-      setUnreadMore(false);
+      clearUnread();
       return load();
     },
     loadMore: nextCursor
