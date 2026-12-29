@@ -26,10 +26,3 @@ export const personas = [
 export type PersonaName = (typeof personas)[number]["name"];
 
 export const personaNames = personas.map((persona) => persona.name) as [PersonaName, ...PersonaName[]];
-
-export const passwordVariable = (name: string) => `SEED_PASSWORD_${name.toUpperCase().replaceAll("-", "_")}`;
-
-export function personaPassword(name: string) {
-  const value = process.env[passwordVariable(name)];
-  return value && value.length >= 12 ? value : null;
-}

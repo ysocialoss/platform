@@ -1,4 +1,3 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import { Router } from "express";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
@@ -9,39 +8,29 @@ import { AuthError } from "../auth/provider.ts";
 import { requireExactOrigin } from "../auth/request.ts";
 import { encrypt, hash, random } from "../auth/secrets.ts";
 import { cookieOptions } from "../auth.ts";
-import { limitIp } from "../rate-limits.ts";
-import { personaNames, personaPassword, personas, stagingIssuer, stagingScope } from "./personas.ts";
+import { personaNames, personas, stagingIssuer, stagingScope } from "./personas.ts";
 
 const router = Router();
 const duration = 30 * 86400000;
 
-const digest = (value: string) => createHash("sha256").update(value).digest();
-const matches = (given: string, expected: string) => timingSafeEqual(digest(given), digest(expected));
-
 router.get("/staging/personas", (_req, res) => {
   res.set("Cache-Control", "no-store");
   res.json({
-    personas: personas
-      .filter((persona) => personaPassword(persona.name) !== null)
-      .map(({ name, description, role, state }) => ({ name, description, role, state })),
+    personas: personas.map(({ name, description, role, state }) => ({ name, description, role, state })),
   });
 });
 
 router.post("/staging/login", async (req, res) => {
   res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
-  const input = z.strictObject({
+  const input = z.object({
     persona: z.enum(personaNames),
-    password: z.string().min(1).max(256),
     client: z.enum(["web", "admin", "app"]).default("web"),
   }).safeParse(req.body);
   if (!input.success) throw new AuthError(400, "invalid_staging_login");
-  const { persona, password, client } = input.data;
+  const { persona, client } = input.data;
   const origin = client === "admin" ? env.ADMIN_ORIGIN : env.APP_ORIGIN;
   if (!origin) throw new AuthError(503, "admin_login_not_configured");
   if (client !== "app") requireExactOrigin(req, origin);
-  await limitIp("staging_login", req);
-  const expected = personaPassword(persona);
-  if (!expected || !matches(password, expected)) throw new AuthError(401, "invalid_staging_login");
   const [identity] = await db
     .update(authIdentities)
     .set({ lastSignInAt: new Date() })

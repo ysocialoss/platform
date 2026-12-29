@@ -127,11 +127,12 @@ if (
 }
 
 const productionHosts = new Set(["ysocial.cc", "www.ysocial.cc", "admin.ysocial.cc"]);
+const stagingHost = /^(localhost|127\.0\.0\.1|ys-[a-z0-9-]+\.cns-preview\.de)$/;
 if (
   env.STAGING_LOGIN &&
-  [env.APP_ORIGIN, env.ADMIN_ORIGIN].some((origin) => origin && productionHosts.has(new URL(origin).hostname))
+  [env.APP_ORIGIN, env.ADMIN_ORIGIN].some((origin) => origin && !stagingHost.test(new URL(origin).hostname))
 ) {
-  throw new Error("STAGING_LOGIN is not allowed on a production origin");
+  throw new Error("STAGING_LOGIN is only allowed on localhost and staging origins");
 }
 if (
   env.CELEBRATIONS_TEST_NOW &&
