@@ -46,7 +46,7 @@ export function BannerEditor({
         <span className="absolute inset-0 rounded-xl bg-black/40 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
         <span className="relative flex items-center gap-2 text-sm font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
           <Camera className="size-4" aria-hidden="true" />
-          {bannerUrl ? "Change banner" : "Add banner"}
+          Change banner
         </span>
       </DialogTrigger>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
