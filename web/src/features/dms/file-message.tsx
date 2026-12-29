@@ -259,7 +259,7 @@ export function FileMessage({ file, conversationId }: { file: MessageFile; conve
             <img src={url} alt={file.name} className="max-h-72 max-w-full object-contain" />
           )}
         </button>
-        <ImageViewer images={[{ src: url, alt: file.name }]} index={viewing ? 0 : null} onIndexChange={() => {}} onClose={() => setViewing(false)} />
+        <ImageViewer images={[{ src: url, alt: file.name, fileName: file.name }]} index={viewing ? 0 : null} onIndexChange={() => {}} onClose={() => setViewing(false)} />
       </>
     );
   }
