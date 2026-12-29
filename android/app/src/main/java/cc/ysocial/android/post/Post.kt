@@ -31,6 +31,8 @@ data class Post(
     val likes: Int = 0,
     val replies: Int = 0,
     val reposts: Int = 0,
+    val friendLikes: Int = 0,
+    val friendLikers: List<PostAuthor> = emptyList(),
     /** Whether the viewer had already liked / reposted it when it was loaded. */
     val liked: Boolean = false,
     val reposted: Boolean = false,

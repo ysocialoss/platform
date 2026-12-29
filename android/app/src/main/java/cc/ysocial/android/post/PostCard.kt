@@ -163,6 +163,7 @@ private fun TrackedCard(
                 if (showReplyContext) post.replyTo?.let { ReplyContext(it.handle) }
                 PostBody(post = post, textStyle = if (focused) FocusedPostTextStyle else PostTextStyle, modifier = Modifier.padding(top = 4.dp))
                 PostActions(post = post, modifier = Modifier.padding(top = 6.dp))
+                if (post.friendLikes > 0) FriendLikes(post, Modifier.padding(bottom = ActionPadding))
             }
         }
     }
