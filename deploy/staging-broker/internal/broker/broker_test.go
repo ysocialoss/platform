@@ -259,7 +259,7 @@ func TestDispatchCreatesAnEnvironment(t *testing.T) {
 		t.Fatalf("unexpected inputs %v", e.P.Spec.DefaultValues)
 	}
 	creds := h.store.secrets[Credentials(e.Slug())]
-	if len(creds["SESSION_ENCRYPTION_KEY"]) != 64 || len(creds["SEED_PASSWORD_CREATOR"]) != 20 {
+	if len(creds["SESSION_ENCRYPTION_KEY"]) != 64 || len(creds) != 1 {
 		t.Fatalf("credentials missing: %d keys", len(creds))
 	}
 	if e.Time(annExpires).Sub(h.now) != 7*24*time.Hour {
@@ -367,7 +367,7 @@ func TestRedeployMergesAndReseeds(t *testing.T) {
 	h.dispatch("dev", "feat/a", nil)
 	h.intake()
 	first, _ := h.env("feat/a")
-	oldPassword := h.store.secrets[Credentials(first.Slug())]["SEED_PASSWORD_ADMIN"]
+	oldKey := h.store.secrets[Credentials(first.Slug())]["SESSION_ENCRYPTION_KEY"]
 	h.now = h.now.Add(time.Hour)
 	h.dispatch("other", "feat/a", func(r map[string]any) {
 		r["services"] = map[string]any{}
@@ -383,8 +383,8 @@ func TestRedeployMergesAndReseeds(t *testing.T) {
 	if e.Input("api") != first.Input("api") || e.Input("seedNonce") != "2" || e.Input("seedProfile") != "bulk" || e.Owner() != "other" {
 		t.Fatalf("unexpected inputs %v", e.P.Spec.DefaultValues)
 	}
-	if h.store.secrets[Credentials(e.Slug())]["SEED_PASSWORD_ADMIN"] == oldPassword {
-		t.Fatal("reseed kept the persona passwords")
+	if h.store.secrets[Credentials(e.Slug())]["SESSION_ENCRYPTION_KEY"] != oldKey {
+		t.Fatal("reseed changed the session key")
 	}
 	if got := e.Time(annExpires).Sub(h.now); got != 72*time.Hour {
 		t.Fatalf("ttl not reset: %v", got)

@@ -22,26 +22,21 @@ type Portal struct {
 
 type envView struct {
 	Env
-	Status    string
-	Hosts     map[string]string
-	Expires   string
-	DrainAt   string
-	RunURL    string
-	PRURL     string
-	APK       bool
-	Passwords []persona
-	Work      []workItem
+	Status  string
+	Hosts   map[string]string
+	Expires string
+	DrainAt string
+	RunURL  string
+	PRURL   string
+	APK     bool
+	Work    []workItem
 }
 
 type workItem struct {
 	Key, State string
 }
 
-type persona struct {
-	Name, Password string
-}
-
-func (p *Portal) view(ctx context.Context, e Env, secrets bool) envView {
+func (p *Portal) view(e Env) envView {
 	v := envView{Env: e, Status: status(e), Hosts: map[string]string{}}
 	for _, part := range hostParts {
 		if (part == "admin" || part == "web") && e.Input(part) == "" {
@@ -68,14 +63,6 @@ func (p *Portal) view(ctx context.Context, e Env, secrets bool) envView {
 			}
 		}
 		v.Work = append(v.Work, w)
-	}
-	if secrets {
-		values, err := p.Broker.Store.Secret(ctx, Credentials(e.Slug()))
-		if err == nil {
-			for _, name := range Personas {
-				v.Passwords = append(v.Passwords, persona{name, values[PasswordKey(name)]})
-			}
-		}
 	}
 	return v
 }
@@ -132,7 +119,7 @@ func (p *Portal) portal(w http.ResponseWriter, r *http.Request) {
 		}
 		views := make([]envView, 0, len(envs))
 		for _, e := range envs {
-			views = append(views, p.view(ctx, e, true))
+			views = append(views, p.view(e))
 		}
 		render(w, portalPage, map[string]any{"Envs": views, "Repo": p.Repo})
 	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/apk/"):
@@ -194,7 +181,7 @@ func (p *Portal) wakePage(w http.ResponseWriter, r *http.Request, slug string) {
 		return
 	}
 	w.WriteHeader(http.StatusServiceUnavailable)
-	render(w, wakePage, map[string]any{"Env": p.view(ctx, e, false), "Waking": e.Awake(), "Portal": "https://" + p.Hosts.Portal() + "/#" + slug})
+	render(w, wakePage, map[string]any{"Env": p.view(e), "Waking": e.Awake(), "Portal": "https://" + p.Hosts.Portal() + "/#" + slug})
 }
 
 func (p *Portal) apk(w http.ResponseWriter, r *http.Request, slug string) {
@@ -298,7 +285,6 @@ var portalPage = template.Must(template.New("portal").Parse(`<!doctype html><htm
 <div class="muted">Plane: {{range .Work}}<code>{{.Key}}</code>{{if .State}} ({{.State}}){{end}} {{else}}no linked work item{{end}}</div>
 {{with .Ann "staging.ysocial.dev/message"}}<p>{{.}}</p>{{end}}
 <p>{{range $k, $v := .Hosts}}<a href="{{$v}}">{{$k}}</a> &nbsp; {{end}}{{if .APK}}<a href="/apk/{{.Slug}}">Android APK</a>{{end}}</p>
-{{if .Passwords}}<details><summary>Test accounts</summary><table>{{range .Passwords}}<tr><td>{{.Name}}</td><td><code>{{.Password}}</code></td></tr>{{end}}</table></details>{{end}}
 <form method="post" action="/action"><input type="hidden" name="slug" value="{{.Slug}}">
 {{if .Awake}}<button name="action" value="sleep">Sleep</button>{{else}}<button name="action" value="wake">Wake</button>{{end}}
 {{if .Pinned}}<button name="action" value="unpin">Unpin</button>{{else}}<button name="action" value="pin">Pin</button>{{end}}

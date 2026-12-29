@@ -312,17 +312,6 @@ func (b *Broker) deploy(ctx context.Context, run github.Run, req request.Request
 			return err
 		}
 	} else {
-		if reseed {
-			values, err := b.Store.Secret(ctx, Credentials(req.Slug))
-			if err != nil {
-				return err
-			}
-			rotatePasswords(values)
-			labels := map[string]string{"ysocial.dev/staging": "credentials", "ysocial.dev/slug": req.Slug}
-			if err := b.Store.PutSecret(ctx, Credentials(req.Slug), labels, values); err != nil {
-				return err
-			}
-		}
 		if err := b.save(ctx, e); err != nil {
 			return err
 		}

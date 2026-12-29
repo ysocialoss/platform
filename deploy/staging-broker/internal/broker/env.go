@@ -163,41 +163,8 @@ func randomHex(n int) string {
 	return hex.EncodeToString(b)
 }
 
-const passwordAlphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-
-func password() string {
-	limit := byte(256 - 256%len(passwordAlphabet))
-	out := make([]byte, 0, 20)
-	buf := make([]byte, 32)
-	for len(out) < 20 {
-		if _, err := rand.Read(buf); err != nil {
-			panic(err)
-		}
-		for _, b := range buf {
-			if b < limit && len(out) < 20 {
-				out = append(out, passwordAlphabet[int(b)%len(passwordAlphabet)])
-			}
-		}
-	}
-	return string(out)
-}
-
-var Personas = []string{"newbie", "waiting", "creator", "popular", "blocker", "blocked", "moderator", "admin", "suspended"}
-
-func PasswordKey(persona string) string {
-	return "SEED_PASSWORD_" + strings.ToUpper(persona)
-}
-
 func newCredentials() map[string]string {
-	values := map[string]string{"SESSION_ENCRYPTION_KEY": randomHex(32)}
-	rotatePasswords(values)
-	return values
-}
-
-func rotatePasswords(values map[string]string) {
-	for _, p := range Personas {
-		values[PasswordKey(p)] = password()
-	}
+	return map[string]string{"SESSION_ENCRYPTION_KEY": randomHex(32)}
 }
 
 func byLastUse(envs []Env) []Env {
