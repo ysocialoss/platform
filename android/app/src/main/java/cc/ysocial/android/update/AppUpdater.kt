@@ -140,7 +140,12 @@ class AppUpdater(
         downloading = scope.launch {
             withContext(NonCancellable) { previous?.join() }
             ensureActive()
-            val update = available ?: manifest.latest()?.takeIf { it.newerThan(installedVersionCode) }
+            val latest = available ?: manifest.latest()
+            if (latest == null) {
+                onDone(true)
+                return@launch
+            }
+            val update = latest.takeIf { available != null || it.newerThan(installedVersionCode) }
             if (update == null) {
                 step = UpdateStep.Ready
                 onDone(false)
