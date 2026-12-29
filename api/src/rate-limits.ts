@@ -34,7 +34,6 @@ export const policies = {
   export_download: { limit: 30, windowMs: hour, code: "export_download_rate_limited" },
   appeal: { limit: 5, windowMs: 24 * hour },
   voice_state: { limit: 120, windowMs: minute },
-  staging_login: { limit: 20, windowMs: 10 * minute, code: "staging_login_rate_limited" },
 } satisfies Record<string, Policy>;
 
 export type PolicyName = keyof typeof policies;

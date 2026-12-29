@@ -10,16 +10,25 @@ import pg from "pg";
 
 config({ path: new URL("../.env", import.meta.url), quiet: true });
 
-const password = "staging-persona-password";
-
-test("staging refuses production origins", () => {
-  const result = spawnSync(process.execPath, ["-e", "await import('./src/config.ts')"], {
+test("staging login only starts on staging origins", () => {
+  const start = (origins) => spawnSync(process.execPath, ["-e", "await import('./src/config.ts')"], {
     cwd: fileURLToPath(new URL("..", import.meta.url)),
-    env: { ...process.env, STAGING_LOGIN: "true", NODE_ENV: "production", APP_ORIGIN: "https://ysocial.cc", SESSION_ENCRYPTION_KEY: "a".repeat(64) },
+    env: { ...process.env, STAGING_LOGIN: "true", NODE_ENV: "production", SESSION_ENCRYPTION_KEY: "a".repeat(64), ...origins },
     encoding: "utf8",
   });
-  assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /STAGING_LOGIN is not allowed on a production origin/);
+  const web = "https://ys-feat-a-1234-web.cns-preview.de";
+  for (const origins of [
+    { APP_ORIGIN: "https://ysocial.cc" },
+    { APP_ORIGIN: "https://ysocial.cns-preview.de" },
+    { APP_ORIGIN: "https://ys-a.cns-preview.de.evil.test" },
+    { APP_ORIGIN: web, ADMIN_ORIGIN: "https://admin.ysocial.cc" },
+  ]) {
+    const result = start(origins);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /STAGING_LOGIN is only allowed on localhost and staging origins/);
+  }
+  const allowed = start({ APP_ORIGIN: web, ADMIN_ORIGIN: "https://ys-feat-a-1234-admin.cns-preview.de" });
+  assert.equal(allowed.status, 0, allowed.stderr);
 });
 
 test("staging seed and persona login", async (t) => {
@@ -38,10 +47,6 @@ test("staging seed and persona login", async (t) => {
       ADMIN_ORIGIN: "http://localhost:3200",
       SESSION_ENCRYPTION_KEY: "a".repeat(64),
       STAGING_LOGIN: "true",
-      SEED_PASSWORD_CREATOR: password,
-      SEED_PASSWORD_NEWBIE: password,
-      SEED_PASSWORD_ADMIN: password,
-      SEED_PASSWORD_SUSPENDED: password,
     });
     database = await import("../src/db/index.ts");
     const { app } = await import("../src/app.ts");
@@ -94,30 +99,29 @@ test("staging seed and persona login", async (t) => {
     });
 
     const listed = await (await fetch(`${base}/auth/staging/personas`)).json();
-    assert.deepEqual(listed.personas.map((persona) => persona.name), ["newbie", "creator", "admin", "suspended"]);
-    assert.ok(listed.personas.every((persona) => !("password" in persona)));
+    assert.deepEqual(listed.personas.map((persona) => persona.name), ["newbie", "waiting", "creator", "popular", "blocker", "blocked", "moderator", "admin", "suspended"]);
 
-    assert.equal((await login({ persona: "creator", password: "wrong" })).status, 401);
-    assert.equal((await login({ persona: "popular", password })).status, 401);
-    assert.equal((await login({ persona: "creator", password }, "https://evil.test")).status, 403);
+    assert.equal((await login({ persona: "nobody" })).status, 400);
+    assert.equal((await login({ persona: "creator" }, "https://evil.test")).status, 403);
+    assert.equal((await login({ persona: "creator", password: "from an older client" })).status, 200);
 
-    const web = await login({ persona: "creator", password });
+    const web = await login({ persona: "creator" });
     assert.equal(web.status, 200);
     const cookie = web.headers.get("set-cookie").split(";")[0];
     const me = await (await fetch(`${base}/auth/me`, { headers: { Cookie: cookie } })).json();
     assert.equal(me.authenticated, true);
     assert.equal(me.user.handle, "creator");
 
-    const newbie = await (await login({ persona: "newbie", password })).json();
+    const newbie = await (await login({ persona: "newbie" })).json();
     assert.equal(newbie.needsOnboarding, true);
 
-    const admin = await login({ persona: "admin", password, client: "admin" }, "http://localhost:3200");
+    const admin = await login({ persona: "admin", client: "admin" }, "http://localhost:3200");
     assert.equal(admin.status, 200);
     const adminCookie = admin.headers.get("set-cookie").split(";")[0];
     const adminMe = await (await fetch(`${base}/auth/me`, { headers: { Cookie: adminCookie } })).json();
     assert.equal(adminMe.user.role, "admin");
 
-    const app_ = await login({ persona: "suspended", password, client: "app" }, null);
+    const app_ = await login({ persona: "suspended", client: "app" }, null);
     assert.equal(app_.status, 200);
     const { token } = await app_.json();
     const appMe = await (await fetch(`${base}/auth/me`, { headers: { Authorization: `Bearer ${token}` } })).json();

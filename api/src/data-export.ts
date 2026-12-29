@@ -3,6 +3,7 @@ import { pipeline } from "node:stream/promises";
 import { Router, type Request, type Response } from "express";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
+import { env } from "./config.ts";
 import { requireOrigin, requireSessionUser } from "./auth/request.ts";
 import { AuthError } from "./auth/provider.ts";
 import { expectedStart, expireExports, exportsAvailable } from "./data-export-jobs.ts";
@@ -11,8 +12,8 @@ import type { dataExportStatuses } from "./db/schema.ts";
 import { limitUser, RateLimitError } from "./rate-limits.ts";
 import { readArchive, unwrapArchiveKey } from "./storage/export-archive.ts";
 
-const cooldownSeconds = 24 * 60 * 60;
-const cooldownEnd = sql`u.last_export_at + ${cooldownSeconds}::int * interval '1 second'`;
+const cooldownSeconds = () => env.STAGING_LOGIN ? 60 : 24 * 60 * 60;
+const cooldownEnd = () => sql`u.last_export_at + ${cooldownSeconds()}::int * interval '1 second'`;
 
 type Executor = Pick<typeof db, "execute">;
 type StateRow = {
@@ -28,7 +29,7 @@ async function readState(userId: string, database: Executor = db) {
   const { rows: [row] } = await database.execute<StateRow>(sql`
     select e.status, e.requested_at,
       case when e.status = 'queued' then ${expectedStart()} end as expected_at,
-      case when ${cooldownEnd} > now() then ${cooldownEnd} end as next_request_at,
+      case when ${cooldownEnd()} > now() then ${cooldownEnd()} end as next_request_at,
       (select json_build_object('id', d.id, 'readyAt', d.ready_at, 'expiresAt', d.expires_at, 'files',
           (select json_agg(json_build_object('part', f.part, 'bytes', f.bytes) order by f.part) from data_export_files f where f.export_id = d.id))
         from data_exports d where d.user_id = u.id and d.status = 'ready' and d.expires_at > now()
@@ -58,12 +59,12 @@ async function requestExport(userId: string) {
   if (!exportsAvailable()) throw new AuthError(503, "export_unavailable");
   return db.transaction(async (tx) => {
     const { rows: [user] } = await tx.execute<{ wait: number | null }>(sql`
-      select ceil(extract(epoch from ${cooldownEnd} - now()))::int as wait from users u where u.id = ${userId}::uuid for update`);
+      select ceil(extract(epoch from ${cooldownEnd()} - now()))::int as wait from users u where u.id = ${userId}::uuid for update`);
     if (!user) throw new AuthError(404, "user_not_found");
     const { rows: active } = await tx.execute(
       sql`select id from data_exports where user_id = ${userId}::uuid and status in ('queued', 'running')`);
     if (!active.length) {
-      if (user.wait !== null && user.wait > 0) throw new RateLimitError("export_rate_limited", user.wait, 1, cooldownSeconds);
+      if (user.wait !== null && user.wait > 0) throw new RateLimitError("export_rate_limited", user.wait, 1, cooldownSeconds());
       await tx.execute(sql`insert into data_exports (user_id) values (${userId}::uuid)`);
       await tx.execute(sql`update users set last_export_at = now() where id = ${userId}::uuid`);
     }

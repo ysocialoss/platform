@@ -103,6 +103,7 @@ func main() {
 			MaxTotal:       number("MAX_ENVIRONMENTS", 8),
 			MaxAwake:       number("MAX_AWAKE", 3),
 			MaxPerPerson:   number("MAX_PER_PERSON", 3),
+			PushSubject:    "https://" + hosts.Portal(),
 			IdleAfter:      duration("IDLE_AFTER", 2*time.Hour),
 			IntakeWindow:   duration("INTAKE_WINDOW", 3*time.Hour),
 			DryRunDelete:   env("DRY_RUN_DELETE", "true") != "false",

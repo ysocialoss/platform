@@ -239,6 +239,21 @@ test("data exports queue, collect at night, and stay private, encrypted and comp
       assert.notEqual(archives()[0], old);
     });
 
+    await t.test("staging only waits a minute between requests", async () => {
+      env.STAGING_LOGIN = true;
+      try {
+        const refused = await call(alice, "POST", "exports");
+        assert.equal(refused.status, 429);
+        assert.ok(Number(refused.headers.get("retry-after")) <= 60);
+        await query("UPDATE users SET last_export_at = now() - interval '1 minute' WHERE id = $1", [alice.id]);
+        assert.equal((await request(alice)).status, "queued");
+        assert.equal(await processDataExport(), true);
+        await flushMediaDeletions();
+      } finally {
+        env.STAGING_LOGIN = false;
+      }
+    });
+
     await t.test("large accounts get several archives that are complete together", async () => {
       await again(alice);
       await request(alice);
