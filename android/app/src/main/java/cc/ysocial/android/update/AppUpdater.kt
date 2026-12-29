@@ -80,6 +80,7 @@ class AppUpdater(
         if (busy) return
         step = UpdateStep.Ready
         snooze(update)
+        UpdateDownloadJob.cancel(app)
     }
 
     fun onResume() {
