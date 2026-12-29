@@ -109,7 +109,7 @@ class AppLoginTest {
                 )
                 "/auth/staging/login" -> {
                     assertEquals(
-                        """{"persona":"creator","password":"secret","client":"app"}""",
+                        """{"persona":"creator","client":"app"}""",
                         request.body.toByteArray().decodeToString(),
                     )
                     respond(
@@ -123,7 +123,7 @@ class AppLoginTest {
         }
 
         assertEquals(listOf("creator"), api.stagingPersonas().map { it.name })
-        api.stagingLogin("creator", "secret")
+        api.stagingLogin("creator")
         assertEquals("st4g3", store.get())
     }
 

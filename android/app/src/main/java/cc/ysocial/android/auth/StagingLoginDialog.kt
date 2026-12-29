@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -25,13 +24,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import cc.ysocial.android.R
 import cc.ysocial.android.ui.components.AlertDialog
-import cc.ysocial.android.ui.components.AppTextField
 import cc.ysocial.android.ui.components.Button
 import cc.ysocial.android.ui.components.TextButton
 import cc.ysocial.shared.contract.StagingPersona
@@ -42,13 +37,12 @@ internal fun StagingLoginDialog(
     loadPersonas: suspend () -> List<StagingPersona>,
     busy: Boolean,
     error: AuthError?,
-    onSignIn: (persona: String, password: String) -> Unit,
+    onSignIn: (persona: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var personas by remember { mutableStateOf<List<StagingPersona>?>(null) }
     var unavailable by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf<String?>(null) }
-    var password by remember { mutableStateOf(TextFieldValue()) }
     LaunchedEffect(Unit) {
         try {
             personas = loadPersonas().also { picked = it.firstOrNull()?.name }
@@ -82,16 +76,6 @@ internal fun StagingLoginDialog(
                                 }
                             }
                         }
-                        AppTextField(
-                            value = password,
-                            onValueChange = { password = it },
-                            label = { Text(stringResource(R.string.staging_login_password)) },
-                            visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            singleLine = true,
-                            enabled = !busy,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
                         ErrorText(error)
                     }
                 }
@@ -99,8 +83,8 @@ internal fun StagingLoginDialog(
         },
         confirmButton = {
             Button(
-                onClick = { picked?.let { onSignIn(it, password.text) } },
-                enabled = !busy && picked != null && password.text.isNotEmpty(),
+                onClick = { picked?.let(onSignIn) },
+                enabled = !busy && picked != null,
             ) {
                 if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.continue_label))
             }

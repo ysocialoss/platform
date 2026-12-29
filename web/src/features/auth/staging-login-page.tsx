@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { AuthShell, InitialAvatar } from "./auth-shell";
 
@@ -11,7 +10,6 @@ export function StagingLoginPage() {
   usePageTitle("Staging login");
   const [personas, setPersonas] = useState<Persona[] | null | undefined>(undefined);
   const [persona, setPersona] = useState("");
-  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -38,10 +36,10 @@ export function StagingLoginPage() {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ persona, password }),
+        body: JSON.stringify({ persona }),
       });
       if (!response.ok) {
-        setError(response.status === 429 ? "Too many tries, wait a few minutes." : "Wrong persona or password.");
+        setError("That didn't work. Give it another try.");
         return;
       }
       const { needsOnboarding } = (await response.json()) as { needsOnboarding: boolean };
@@ -83,17 +81,8 @@ export function StagingLoginPage() {
               </li>
             ))}
           </ul>
-          <label className="ap-text" htmlFor="staging-password">Persona password</label>
-          <Input
-            id="staging-password"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            required
-          />
           {error && <p role="alert" className="ap-error">{error}</p>}
-          <Button type="submit" className="mt-3 w-full" disabled={busy || !persona || !password}>
+          <Button type="submit" className="mt-3 w-full" disabled={busy || !persona}>
             {busy ? "Signing in..." : `Continue as @${persona}`}
           </Button>
         </form>

@@ -1,4 +1,4 @@
-import { Button, FormGroup, HTMLSelect, InputGroup } from '@blueprintjs/core'
+import { Button, FormGroup, HTMLSelect } from '@blueprintjs/core'
 import { useEffect, useState, type FormEvent } from 'react'
 
 type Persona = { name: string; description: string; role: string }
@@ -6,7 +6,6 @@ type Persona = { name: string; description: string; role: string }
 export function StagingSignIn({ onSignedIn }: { onSignedIn: () => void }) {
   const [personas, setPersonas] = useState<Persona[]>([])
   const [persona, setPersona] = useState('')
-  const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -32,12 +31,12 @@ export function StagingSignIn({ onSignedIn }: { onSignedIn: () => void }) {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ persona, password, client: 'admin' }),
+        body: JSON.stringify({ persona, client: 'admin' }),
       })
       if (!response.ok) throw new Error()
       onSignedIn()
     } catch {
-      setError('Wrong persona or password.')
+      setError('Sign in failed. Try again.')
     } finally {
       setBusy(false)
     }
@@ -49,10 +48,7 @@ export function StagingSignIn({ onSignedIn }: { onSignedIn: () => void }) {
       <HTMLSelect id="staging-persona" value={persona} onChange={event => setPersona(event.target.value)} fill
         options={personas.map(item => ({ value: item.name, label: `@${item.name} - ${item.description}` }))} />
     </FormGroup>
-    <FormGroup label="Persona password" labelFor="staging-password">
-      <InputGroup id="staging-password" type="password" value={password} onChange={event => setPassword(event.target.value)} />
-    </FormGroup>
     {error && <p role="alert">{error}</p>}
-    <Button type="submit" loading={busy} disabled={!password}>Sign in as @{persona}</Button>
+    <Button type="submit" loading={busy}>Sign in as @{persona}</Button>
   </form>
 }

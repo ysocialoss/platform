@@ -151,8 +151,8 @@ class SessionController(
 
     suspend fun stagingPersonas() = authApi.stagingPersonas()
 
-    fun signInAsPersona(persona: String, password: String) = action {
-        authApi.stagingLogin(persona, password)
+    fun signInAsPersona(persona: String) = action {
+        authApi.stagingLogin(persona)
         personaPicker = false
         state = AuthState.Loading
         loadSession()

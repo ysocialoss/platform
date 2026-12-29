@@ -153,11 +153,11 @@ class AuthApi(
     suspend fun stagingPersonas(): List<StagingPersona> =
         client.get("auth/staging/personas").decode<StagingPersonas>().personas
 
-    suspend fun stagingLogin(persona: String, password: String) {
+    suspend fun stagingLogin(persona: String) {
         val tokenStore = checkNotNull(tokenStore) { "stagingLogin needs a tokenStore" }
         val response = client.post("auth/staging/login") {
             contentType(ContentType.Application.Json)
-            setBody(StagingLoginRequest(persona, password, "app"))
+            setBody(StagingLoginRequest(persona, "app"))
         }.decode<AppTokenResponse>()
         tokenStore.set(response.token)
     }
@@ -184,7 +184,7 @@ private data class OnboardRequest(
 private data class AppTokenRequest(val code: String, val codeVerifier: String)
 
 @Serializable
-private data class StagingLoginRequest(val persona: String, val password: String, val client: String)
+private data class StagingLoginRequest(val persona: String, val client: String)
 
 @Serializable
 private data class AcceptTermsRequest(
