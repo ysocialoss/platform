@@ -12,14 +12,35 @@ config({ path: new URL("../.env", import.meta.url), quiet: true });
 
 const password = "staging-persona-password";
 
+const loadConfig = (env) => spawnSync(process.execPath, ["-e", "await import('./src/config.ts')"], {
+  cwd: fileURLToPath(new URL("..", import.meta.url)),
+  env: { ...process.env, NODE_ENV: "production", SESSION_ENCRYPTION_KEY: "a".repeat(64), ...env },
+  encoding: "utf8",
+});
+
 test("staging refuses production origins", () => {
-  const result = spawnSync(process.execPath, ["-e", "await import('./src/config.ts')"], {
-    cwd: fileURLToPath(new URL("..", import.meta.url)),
-    env: { ...process.env, STAGING_LOGIN: "true", NODE_ENV: "production", APP_ORIGIN: "https://ysocial.cc", SESSION_ENCRYPTION_KEY: "a".repeat(64) },
-    encoding: "utf8",
-  });
+  const result = loadConfig({ STAGING_LOGIN: "true", APP_ORIGIN: "https://ysocial.cc" });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /STAGING_LOGIN is not allowed on a production origin/);
+});
+
+test("a custom R2 endpoint is refused on production origins", () => {
+  const storage = {
+    STAGING_LOGIN: "false",
+    R2_ACCOUNT_ID: "0".repeat(32),
+    R2_BUCKET: "local-media",
+    R2_ACCESS_KEY_ID: "key",
+    R2_SECRET_ACCESS_KEY: "secret",
+    R2_ENDPOINT: "http://localhost:9000",
+  };
+  const elsewhere = { APP_ORIGIN: "https://web.staging.test", ADMIN_ORIGIN: "https://admin.staging.test" };
+  for (const production of [{ APP_ORIGIN: "https://ysocial.cc" }, { ADMIN_ORIGIN: "https://admin.ysocial.cc" }]) {
+    const result = loadConfig({ ...storage, ...elsewhere, ...production });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /R2_ENDPOINT is not allowed on a production origin/);
+  }
+  const allowed = loadConfig({ ...storage, ...elsewhere });
+  assert.equal(allowed.status, 0, allowed.stderr);
 });
 
 test("staging seed and persona login", async (t) => {

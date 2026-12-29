@@ -436,6 +436,23 @@ await test("avatar upload, persistence, access, and failures", async (t) => {
           env.R2.endpoint,
           /^https:\/\/[a-f0-9]{32}\.eu\.r2\.cloudflarestorage\.com$/,
         );
+        assert.equal(env.R2.forcePathStyle, false);
+      },
+    );
+    await t.test(
+      "R2_ENDPOINT replaces the address but not the four settings",
+      () => {
+        const endpoint = { R2_ENDPOINT: "http://localhost:9000" };
+        const local = r2ConfigSchema.parse({
+          R2_ACCOUNT_ID: "0".repeat(32),
+          R2_BUCKET: "local-media",
+          R2_ACCESS_KEY_ID: "key",
+          R2_SECRET_ACCESS_KEY: "secret",
+          ...endpoint,
+        });
+        assert.equal(local.endpoint, "http://localhost:9000");
+        assert.equal(local.forcePathStyle, true);
+        assert.equal(r2ConfigSchema.safeParse(endpoint).success, false);
       },
     );
     await t.test(

@@ -123,17 +123,17 @@ if (
 }
 
 const productionHosts = new Set(["ysocial.cc", "www.ysocial.cc", "admin.ysocial.cc"]);
-if (
-  env.STAGING_LOGIN &&
-  [env.APP_ORIGIN, env.ADMIN_ORIGIN].some((origin) => origin && productionHosts.has(new URL(origin).hostname))
-) {
+const onProductionOrigin = [env.APP_ORIGIN, env.ADMIN_ORIGIN].some(
+  (origin) => origin && productionHosts.has(new URL(origin).hostname),
+);
+if (env.STAGING_LOGIN && onProductionOrigin) {
   throw new Error("STAGING_LOGIN is not allowed on a production origin");
 }
-if (
-  env.CELEBRATIONS_TEST_NOW &&
-  [env.APP_ORIGIN, env.ADMIN_ORIGIN].some((origin) => origin && productionHosts.has(new URL(origin).hostname))
-) {
+if (env.CELEBRATIONS_TEST_NOW && onProductionOrigin) {
   throw new Error("CELEBRATIONS_TEST_NOW is not allowed on a production origin");
+}
+if (process.env.R2_ENDPOINT && onProductionOrigin) {
+  throw new Error("R2_ENDPOINT is not allowed on a production origin");
 }
 
 if (env.LIVEKIT_URL && (!env.LIVEKIT_API_KEY || !env.LIVEKIT_API_SECRET)) {
