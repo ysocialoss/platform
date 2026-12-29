@@ -74,9 +74,16 @@ type BannerSelection =
   | { kind: "upload"; file: Blob; id: number }
   | { kind: "gif"; url: string; token: string };
 
+const defaultBannerDescriptions = new Map([
+  ["banner.avif", "Green ysocial hats with different faces"],
+  ["banner2.avif", "Cats with the text No banner!?"],
+  ["banner3.avif", "Glowing green hat on a dark green hat pattern"],
+]);
+
 const defaultBannerPresets = defaultBannerNames().map((name) => ({
   name,
   url: defaultBannerUrl(name),
+  description: defaultBannerDescriptions.get(name) ?? "Default banner",
 }));
 
 function getBannerCrop(
@@ -286,14 +293,14 @@ function BannerPicker({
         <div className="grid gap-2">
           <span className="text-sm font-medium">Default banners</span>
           <div className="grid grid-cols-3 gap-3">
-            {defaultBannerPresets.map((preset, index) => {
+            {defaultBannerPresets.map((preset) => {
               const active = current === preset.url;
               return (
                 <button
                   key={preset.name}
                   type="button"
                   disabled={busy}
-                  aria-label={`Default banner ${index + 1}`}
+                  aria-label={`Default banner: ${preset.description}`}
                   aria-pressed={active}
                   onClick={() => void chooseDefault(preset.name)}
                   className={`relative aspect-3/1 cursor-pointer overflow-hidden rounded-lg border-2 bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? "border-primary" : "border-border hover:border-muted-foreground/40"}`}

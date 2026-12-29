@@ -258,8 +258,18 @@ private sealed interface BannerChoice {
     class Gif(val item: GifItem) : BannerChoice
 }
 
-private val defaultBannerPresets: List<Pair<String, String>> =
-    defaultBannerNames().map { it to defaultBannerUrl(it) }
+private data class DefaultBannerPreset(val name: String, val path: String, val description: Int)
+
+private val defaultBannerPresets: List<DefaultBannerPreset> =
+    defaultBannerNames().map { name ->
+        val description = when (name) {
+            "banner.avif" -> R.string.banner_default_faces
+            "banner2.avif" -> R.string.banner_default_no_banner
+            "banner3.avif" -> R.string.banner_default_glowing_hat
+            else -> R.string.banner_defaults
+        }
+        DefaultBannerPreset(name, defaultBannerUrl(name), description)
+    }
 
 /** The web's "Profile banner": an image or GIF from the phone, or a GIF found on Klipy, cropped to 3:1. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -306,8 +316,8 @@ internal fun BannerEditor(
             Text(stringResource(R.string.banner), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(stringResource(R.string.banner_defaults), style = MaterialTheme.typography.labelLarge)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                defaultBannerPresets.forEach { (name, path) ->
-                    val selected = current == path
+                defaultBannerPresets.forEach { preset ->
+                    val selected = current == preset.path
                     Box(
                         Modifier
                             .weight(1f)
@@ -320,14 +330,14 @@ internal fun BannerEditor(
                             )
                             .clickable(enabled = !busy, role = Role.Button) {
                                 run {
-                                    val url = api.setDefaultBanner(name)
+                                    val url = api.setDefaultBanner(preset.name)
                                     onChanged(url, null)
                                 }
                             },
                     ) {
                         AsyncImage(
-                            model = MediaUrl.resolve(BuildConfig.API_URL, path),
-                            contentDescription = stringResource(R.string.banner_defaults),
+                            model = MediaUrl.resolve(BuildConfig.API_URL, preset.path),
+                            contentDescription = stringResource(preset.description),
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize().clip(Corners.md),
                         )
