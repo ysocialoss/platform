@@ -84,7 +84,11 @@ fun FeedComposer(
         }
     }
     val keyboard = WindowInsets.isImeVisible
-    LaunchedEffect(keyboard) { if (!keyboard && focused) focusManager.clearFocus() }
+    var keyboardShown by remember { mutableStateOf(false) }
+    LaunchedEffect(keyboard) {
+        if (!keyboard && keyboardShown && focused) focusManager.clearFocus()
+        keyboardShown = keyboard
+    }
 
     val haptics = LocalHapticFeedback.current
     fun publish() {

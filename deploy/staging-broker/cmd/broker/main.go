@@ -18,6 +18,8 @@ import (
 	"github.com/ysocialoss/platform/deploy/staging-broker/internal/github"
 	"github.com/ysocialoss/platform/deploy/staging-broker/internal/kube"
 	"github.com/ysocialoss/platform/deploy/staging-broker/internal/plane"
+	"github.com/ysocialoss/platform/deploy/staging-broker/internal/req"
+	"github.com/ysocialoss/platform/deploy/staging-broker/internal/ysocial"
 )
 
 func env(key, fallback string) string {
@@ -133,9 +135,32 @@ func main() {
 		}
 		w.WriteHeader(http.StatusOK)
 	})
+	var requests *req.Sync
 	if base := os.Getenv("PLANE_URL"); base != "" {
+		tracker := &plane.Client{Base: strings.TrimRight(base, "/"), Workspace: env("PLANE_WORKSPACE", ""), Key: secret("PLANE_API_KEY_FILE"), HTTP: client}
+		if public := strings.TrimRight(os.Getenv("YSOCIAL_URL"), "/"); public != "" {
+			requests = &req.Sync{
+				Config: req.Config{
+					Topic:       env("REQ_TOPIC", "req"),
+					Project:     env("PLANE_PROJECT", "YS"),
+					Label:       env("REQ_LABEL", "User-Request"),
+					PublicURL:   public,
+					AuthorLimit: number("REQ_AUTHOR_DAILY_LIMIT", 10),
+					DeleteLimit: number("REQ_DELETE_LIMIT", 20),
+					Settle:      16 * time.Minute,
+					Interval:    duration("REQ_INTERVAL", 5*time.Minute),
+					FullEvery:   time.Hour,
+					Confirm:     30 * time.Minute,
+					Pace:        3 * time.Second,
+				},
+				Source: &ysocial.Client{Base: public, HTTP: client},
+				Plane:  tracker,
+				Store:  &kube.State{Client: cluster, Namespace: namespace, Name: "staging-broker-intake"},
+				Log:    log,
+			}
+		}
 		b.Plane = &broker.PlaneSync{
-			API:      &plane.Client{Base: strings.TrimRight(base, "/"), Workspace: env("PLANE_WORKSPACE", ""), Key: secret("PLANE_API_KEY_FILE"), HTTP: client},
+			API:      tracker,
 			Project:  env("PLANE_PROJECT", "YS"),
 			Testing:  env("PLANE_TESTING_STATE", "Testing"),
 			Ready:    env("PLANE_READY_STATE", "Ready to merge"),
@@ -161,7 +186,10 @@ func main() {
 			}
 		}()
 	}
-	log.Info("broker started", "namespace", namespace, "portal", hosts.Portal(), "dryRunDelete", b.Config.DryRunDelete, "plane", b.Plane != nil)
+	log.Info("broker started", "namespace", namespace, "portal", hosts.Portal(), "dryRunDelete", b.Config.DryRunDelete, "plane", b.Plane != nil, "requests", requests != nil)
+	if requests != nil {
+		go requests.Run(ctx)
+	}
 	b.Run(ctx)
 	shutdown, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()

@@ -3,7 +3,7 @@ package cc.ysocial.android.moderation
 import cc.ysocial.android.ui.components.SlidingPage
 import cc.ysocial.android.ui.components.AppTextField
 import cc.ysocial.android.ui.theme.Corners
-import androidx.activity.compose.BackHandler
+import cc.ysocial.android.ui.components.PredictiveBackPage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -72,8 +72,9 @@ import kotlinx.coroutines.launch
 @Composable
 fun ModerationOverlay(visible: Boolean, api: ModerationApi, onSeen: () -> Unit, onClose: () -> Unit) {
     SlidingPage(visible = visible) {
-        BackHandler(onBack = onClose)
-        SettingsPage(title = stringResource(R.string.moderation_notices), onBack = onClose) { Notices(api, onSeen) }
+        PredictiveBackPage(onBack = onClose) {
+            SettingsPage(title = stringResource(R.string.moderation_notices), onBack = onClose) { Notices(api, onSeen) }
+        }
     }
 }
 

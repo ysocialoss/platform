@@ -31,6 +31,8 @@ private fun errorText(error: ApiError): Int = when (error.code) {
     "report_rate_limited" -> R.string.error_report_rate_limited
     "handle_taken" -> R.string.error_handle_taken
     "invalid_profile" -> R.string.error_check_profile
+    "rocket_locked" -> R.string.error_rocket_locked
+    "new_year_show_closed" -> R.string.error_new_year_show_closed
     "paint_not_owned" -> R.string.error_paint_not_owned
     "paint_not_found", "invalid_paint" -> R.string.error_paint_gone
     "invalid_banner" -> R.string.error_invalid_banner

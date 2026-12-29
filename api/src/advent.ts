@@ -3,7 +3,7 @@ import { and, asc, eq, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { AuthError } from "./auth/provider.ts";
 import { requireApprovedUser, requireUser } from "./auth/request.ts";
-import { berlinDate } from "./berlin-time.ts";
+import { berlinDate, celebrationsNow } from "./berlin-time.ts";
 import { db } from "./db/index.ts";
 import { adventDoors, adventRewards } from "./db/schema.ts";
 
@@ -77,7 +77,7 @@ router.post("/:year/:day", async (req, res) => {
   const year = yearSchema.safeParse(req.params.year);
   const day = daySchema.safeParse(req.params.day);
   if (!year.success || !day.success) throw new AuthError(400, "invalid_advent_door");
-  if (!doorIsOpenable(year.data, day.data, new Date())) throw new AuthError(409, "advent_door_closed");
+  if (!doorIsOpenable(year.data, day.data, celebrationsNow())) throw new AuthError(409, "advent_door_closed");
   await db.transaction(async (tx) => {
     await tx
       .insert(adventDoors)
