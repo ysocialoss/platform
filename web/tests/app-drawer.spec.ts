@@ -28,6 +28,15 @@ test.describe("on a phone", () => {
     await page.getByRole("button", { name: "Get the app", exact: true }).tap();
     await expect(drawer(page)).toBeVisible();
   });
+
+  test("fits the app drawer on a sideways phone without scrolling", async ({ page }) => {
+    await visitAsGuest(page);
+    await expect(drawer(page)).toBeVisible();
+    await page.setViewportSize({ width: 667, height: 375 });
+    await expect(drawer(page).getByRole("link", { name: "Get APK (Android)" })).toBeInViewport({ ratio: 1 });
+    await expect(drawer(page).getByRole("button", { name: "Dismiss" })).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => drawer(page).locator(".app-drawer-body").evaluate((body) => body.scrollHeight - body.clientHeight)).toBe(0);
+  });
 });
 
 test("desktop visitors get neither the drawer nor the header button", async ({ page }) => {
