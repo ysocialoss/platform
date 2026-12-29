@@ -55,6 +55,7 @@ type Config struct {
 	MaxTotal       int
 	MaxAwake       int
 	MaxPerPerson   int
+	PushSubject    string
 	IdleAfter      time.Duration
 	IntakeWindow   time.Duration
 	DryRunDelete   bool

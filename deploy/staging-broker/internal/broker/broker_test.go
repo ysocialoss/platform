@@ -2,10 +2,13 @@ package broker
 
 import (
 	"context"
+	"crypto/ecdh"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
+	"maps"
 	"strconv"
 	"strings"
 	"sync"
@@ -190,7 +193,8 @@ func newHarness(t *testing.T) *harness {
 			Repo: "ysocialoss/platform", Registry: "ghcr.io/ysocialoss", Namespace: "staging-system",
 			DeployWorkflow: "staging.yml", TeardownFile: "staging-teardown.yml", BuildWorkflow: "staging-build.yml",
 			Allowed: map[string]bool{"dev": true, "other": true}, MaxTotal: 8, MaxAwake: 3, MaxPerPerson: 3,
-			IdleAfter: 2 * time.Hour, IntakeWindow: 3 * time.Hour, DryRunDelete: false, DeleteBudget: 3, DeleteWindow: 10 * time.Minute,
+			PushSubject: "https://ys-staging.cns-preview.de",
+			IdleAfter:   2 * time.Hour, IntakeWindow: 3 * time.Hour, DryRunDelete: false, DeleteBudget: 3, DeleteWindow: 10 * time.Minute,
 		},
 		GitHub: h.gh, Store: h.store, Verifier: fakeVerifier{h.signed}, Prober: h.prober,
 		Log: slog.New(slog.NewTextHandler(testOut(), nil)),
@@ -259,11 +263,54 @@ func TestDispatchCreatesAnEnvironment(t *testing.T) {
 		t.Fatalf("unexpected inputs %v", e.P.Spec.DefaultValues)
 	}
 	creds := h.store.secrets[Credentials(e.Slug())]
-	if len(creds["SESSION_ENCRYPTION_KEY"]) != 64 || len(creds) != 1 {
+	if len(creds["SESSION_ENCRYPTION_KEY"]) != 64 || len(creds) != 4 {
 		t.Fatalf("credentials missing: %d keys", len(creds))
 	}
 	if e.Time(annExpires).Sub(h.now) != 7*24*time.Hour {
 		t.Fatalf("expiry %v", e.Time(annExpires))
+	}
+}
+
+func TestPushKeysAreAPairAndStayTheSame(t *testing.T) {
+	h := newHarness(t)
+	h.dispatch("dev", "feat/a", nil)
+	h.intake()
+	name := Credentials(slug.FromBranch("feat/a"))
+	first, _ := h.store.Secret(context.Background(), name)
+	raw, err := base64.RawURLEncoding.DecodeString(first["VAPID_PRIVATE_KEY"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := ecdh.P256().NewPrivateKey(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if public := base64.RawURLEncoding.EncodeToString(key.PublicKey().Bytes()); public != first["VAPID_PUBLIC_KEY"] || len(public) != 87 {
+		t.Fatalf("public key %q does not match the private key", first["VAPID_PUBLIC_KEY"])
+	}
+	if first["VAPID_SUBJECT"] != h.b.Config.PushSubject {
+		t.Fatalf("subject %q", first["VAPID_SUBJECT"])
+	}
+	h.now = h.now.Add(time.Hour)
+	h.dispatch("dev", "feat/a", nil)
+	h.intake()
+	if again, _ := h.store.Secret(context.Background(), name); !maps.Equal(first, again) {
+		t.Fatal("a redeploy changed the credentials")
+	}
+}
+
+func TestRedeployAddsPushKeysToOlderEnvironments(t *testing.T) {
+	h := newHarness(t)
+	h.dispatch("dev", "feat/a", nil)
+	h.intake()
+	name := Credentials(slug.FromBranch("feat/a"))
+	h.store.secrets[name] = map[string]string{"SESSION_ENCRYPTION_KEY": "old", "SEED_PASSWORD_ADMIN": "kept"}
+	h.now = h.now.Add(time.Hour)
+	h.dispatch("dev", "feat/a", nil)
+	h.intake()
+	creds := h.store.secrets[name]
+	if creds["SESSION_ENCRYPTION_KEY"] != "old" || creds["SEED_PASSWORD_ADMIN"] != "kept" || creds["VAPID_PUBLIC_KEY"] == "" || len(creds) != 5 {
+		t.Fatalf("unexpected credentials: %d keys", len(creds))
 	}
 }
 

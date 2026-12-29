@@ -303,11 +303,10 @@ func (b *Broker) deploy(ctx context.Context, run github.Run, req request.Request
 		e.SetPhase(Asleep)
 	}
 
+	if err := b.putCredentials(ctx, req.Slug, exists); err != nil {
+		return err
+	}
 	if !exists {
-		labels := map[string]string{"ysocial.dev/staging": "credentials", "ysocial.dev/slug": req.Slug}
-		if err := b.Store.PutSecret(ctx, Credentials(req.Slug), labels, newCredentials()); err != nil {
-			return err
-		}
 		if err := b.Store.Create(ctx, e.P); err != nil {
 			return err
 		}
@@ -319,6 +318,25 @@ func (b *Broker) deploy(ctx context.Context, run github.Run, req request.Request
 	b.Log.Info("environment deployed", "slug", req.Slug, "branch", run.HeadBranch, "sha", run.HeadSHA, "owner", owner, "run", run.ID, "new", !exists, "reseed", reseed)
 	b.bind(ctx, e.Slug())
 	return nil
+}
+
+func (b *Broker) putCredentials(ctx context.Context, name string, exists bool) error {
+	values := newCredentials()
+	if exists {
+		var err error
+		if values, err = b.Store.Secret(ctx, Credentials(name)); err != nil {
+			return err
+		}
+	}
+	added, err := addPushKeys(values, b.Config.PushSubject)
+	if err != nil {
+		return err
+	}
+	if exists && !added {
+		return nil
+	}
+	labels := map[string]string{"ysocial.dev/staging": "credentials", "ysocial.dev/slug": name}
+	return b.Store.PutSecret(ctx, Credentials(name), labels, values)
 }
 
 func (b *Broker) allowed(actor string) bool {

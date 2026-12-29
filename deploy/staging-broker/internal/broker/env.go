@@ -1,7 +1,9 @@
 package broker
 
 import (
+	"crypto/ecdh"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/hex"
 	"sort"
 	"strconv"
@@ -165,6 +167,20 @@ func randomHex(n int) string {
 
 func newCredentials() map[string]string {
 	return map[string]string{"SESSION_ENCRYPTION_KEY": randomHex(32)}
+}
+
+func addPushKeys(values map[string]string, subject string) (bool, error) {
+	if values["VAPID_PUBLIC_KEY"] != "" && values["VAPID_PRIVATE_KEY"] != "" && values["VAPID_SUBJECT"] != "" {
+		return false, nil
+	}
+	key, err := ecdh.P256().GenerateKey(rand.Reader)
+	if err != nil {
+		return false, err
+	}
+	values["VAPID_PUBLIC_KEY"] = base64.RawURLEncoding.EncodeToString(key.PublicKey().Bytes())
+	values["VAPID_PRIVATE_KEY"] = base64.RawURLEncoding.EncodeToString(key.Bytes())
+	values["VAPID_SUBJECT"] = subject
+	return true, nil
 }
 
 func byLastUse(envs []Env) []Env {
