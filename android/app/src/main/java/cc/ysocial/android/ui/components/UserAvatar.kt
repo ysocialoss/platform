@@ -7,11 +7,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -46,12 +49,17 @@ fun UserAvatar(
     val initials = name?.trim()?.take(2)?.takeIf { it.isNotEmpty() }
     BoxWithConstraints(modifier = (if (wearsHat) modifier.festiveHat() else modifier).clip(shape)) {
         if (initials != null) {
-            val side = maxWidth
+            val fontSize = with(LocalDensity.current) { (maxWidth * 0.42f).toSp() }
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
                 Text(
                     text = initials,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = with(LocalDensity.current) { (side * 0.42f).toSp() },
+                    style = LocalTextStyle.current.copy(
+                        fontSize = fontSize,
+                        lineHeight = fontSize,
+                        letterSpacing = 0.sp,
+                        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+                    ),
                     maxLines = 1,
                 )
             }
