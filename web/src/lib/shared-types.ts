@@ -23,8 +23,8 @@ export type GifSearchItem = {
   title: string;
   previewUrl: string;
   url: string;
-  width: number | null;
-  height: number | null;
+  width?: number;
+  height?: number;
   token: string;
 };
 
