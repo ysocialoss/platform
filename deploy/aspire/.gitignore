@@ -1,2 +1,3 @@
 node_modules/
 .aspire/
+vapid-keys.json

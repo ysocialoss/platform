@@ -39,6 +39,12 @@ Voice chats and calls run through a local LiveKit server. To talk to yourself, s
 
 It only works in browsers on this PC, not from a phone in the same network. Sound travels over TCP, because WSL does not pass UDP from Windows on to containers.
 
+## Push notifications
+
+Push is on. The first start generates a key pair and keeps it in `vapid-keys.json`, which Git ignores. If you delete that file, turn push off and on again in every browser and app.
+
+Messages go through the push service of the browser or of Google, so this needs internet access. The Android app needs an emulator or phone with Google Play services.
+
 ## NSFW check
 
 The API re-encodes every image before the check, so the mock cannot decide by file name. You choose the answer with the buttons on `nsfw-mock`:

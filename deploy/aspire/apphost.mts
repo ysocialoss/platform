@@ -2,7 +2,8 @@
 // storage, LiveKit and a mocked NSFW check, seeded with the test accounts of the shared staging.
 // See README.md.
 
-import { createHash } from "node:crypto";
+import { createECDH, createHash } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import {
   createBuilder,
   EndpointProperty,
@@ -42,6 +43,18 @@ const sessionKey = await generated("session-encryption-key", 64, { lower: false,
 const livekitSecret = await generated("livekit-secret", 40);
 const storageAccessKey = await generated("storage-access-key", 20);
 const storageSecretKey = await generated("storage-secret-key", 40);
+
+// Web Push needs a matching key pair, which Aspire cannot generate. Subscriptions only work with the pair
+// they were made with, so it is kept in this checkout like the database.
+const vapidFile = new URL("vapid-keys.json", import.meta.url);
+if (!existsSync(vapidFile)) {
+  const pair = createECDH("prime256v1");
+  const publicKey = pair.generateKeys("base64url");
+  // Leading zeros are dropped, but the API wants all 32 bytes.
+  const privateKey = Buffer.from(pair.getPrivateKey("hex").padStart(64, "0"), "hex").toString("base64url");
+  writeFileSync(vapidFile, `${JSON.stringify({ publicKey, privateKey }, null, 2)}\n`, { mode: 0o600 });
+}
+const vapid = JSON.parse(readFileSync(vapidFile, "utf8")) as { publicKey: string; privateKey: string };
 
 const postgres = await builder.addPostgres("postgres").withDataVolume(volume("postgres"));
 const database = await postgres.addDatabase("ysocial");
@@ -148,6 +161,9 @@ await api
   .withEnvironment("LIVEKIT_API_URL", livekitEndpoint)
   .withEnvironment("LIVEKIT_API_KEY", livekitKey)
   .withEnvironment("LIVEKIT_API_SECRET", livekitSecret)
+  .withEnvironment("VAPID_PUBLIC_KEY", vapid.publicKey)
+  .withEnvironment("VAPID_PRIVATE_KEY", vapid.privateKey)
+  .withEnvironment("VAPID_SUBJECT", "https://ysocial.cc")
   // All test accounts share this PC's address, so the default of 600 would lock them out together.
   .withEnvironment("RATE_LIMIT_IP_PER_MINUTE", "6000")
   // The defaults point at the production CNS.
