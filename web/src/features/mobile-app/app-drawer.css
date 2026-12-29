@@ -142,3 +142,32 @@
   .app-drawer-stage { height: 1.75rem; }
   .app-drawer-art { display: none; }
 }
+
+@media (orientation: landscape) and (max-height: 600px) {
+  .app-drawer[data-swipe-axis="y"] {
+    --app-drawer-side: 13rem;
+    max-width: 44rem;
+    max-height: calc(100dvh - 0.75rem);
+    margin-inline: auto;
+  }
+  .app-drawer [data-slot="drawer-content"] { flex-direction: row; }
+  .app-drawer-stage { flex: 0 0 var(--app-drawer-side); height: auto; }
+  .app-drawer-art {
+    display: flex;
+    top: 1.5rem;
+    right: auto;
+    bottom: 0;
+    width: var(--app-drawer-side);
+    height: auto;
+    clip-path: inset(-1.5rem 0 0 0);
+  }
+  .app-drawer-phone { font-size: 0.8rem; }
+  .app-drawer-body { flex: 1; padding-block-start: 0.9rem; }
+  .app-drawer-title { font-size: 1.75rem; }
+  .app-drawer-text { margin-top: 0.3rem; }
+  .app-drawer-stores { margin-top: 0.7rem; }
+  .app-drawer-store { min-height: 2.75rem; }
+  .sticker-button.app-drawer-apk { height: 2.75rem; margin-top: 0.5rem; }
+  .app-drawer-dismiss { height: 2.25rem; margin-top: 0.25rem; }
+  .app-drawer-legal { margin-top: 0.15rem; font-size: 0.6rem; }
+}
