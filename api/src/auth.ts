@@ -8,6 +8,7 @@ import { termsVersion } from "./legal.ts";
 import { z } from "zod";
 import { pronounsSchema } from "./pronouns.ts";
 import { displayNameOr } from "./display-name.ts";
+import { isBlockedHandle } from "./blocked-handles.ts";
 import { db } from "./db/index.ts";
 import {
   appLoginCodes,
@@ -352,6 +353,7 @@ router.post("/profile", async (req, res) => {
     if (!identity || identity.deletedAt || identity.sessionVersion !== active.sessionVersion)
       throw new AuthError(401, "sign_in_required");
     if (identity.userId) throw new AuthError(409, "already_onboarded");
+    if (isBlockedHandle(input.data.handle)) throw new AuthError(409, "Handle is already taken");
     const [created] = await tx
       .insert(users)
       .values({
