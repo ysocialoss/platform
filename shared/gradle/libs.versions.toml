@@ -10,6 +10,8 @@ ktor = "3.6.2"
 kotlincrypto-hash = "0.8.0"
 kotlincrypto-random = "0.6.0"
 cryptography = "0.6.0"
+# Each release supports specific Kotlin versions: check https://skie.touchlab.co before raising kotlin.
+skie = "0.10.16"
 
 [libraries]
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
@@ -35,3 +37,4 @@ cryptography-provider-openssl3-prebuilt = { module = "dev.whyoleg.cryptography:c
 androidMultiplatformLibrary = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
 kotlinSerialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+skie = { id = "co.touchlab.skie", version.ref = "skie" }

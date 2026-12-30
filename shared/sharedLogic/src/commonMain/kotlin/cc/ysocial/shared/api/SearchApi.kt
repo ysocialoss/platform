@@ -59,10 +59,12 @@ data class PostSearchFilters(
 class SearchApi(private val client: HttpClient) {
 
     /** `GET /api/search?q=`: the best three people and topics. */
+    @Throws(Exception::class)
     suspend fun overview(query: String): SearchOverview =
         client.get("api/search") { parameter("q", query) }.decode()
 
     /** `GET /api/search?type=users&q=`: 20 people per page, best matches first. */
+    @Throws(Exception::class)
     suspend fun users(query: String, cursor: String? = null): SearchUsersPage =
         client.get("api/search") {
             parameter("type", "users")
@@ -71,6 +73,7 @@ class SearchApi(private val client: HttpClient) {
         }.decode()
 
     /** `GET /api/search?type=topics&q=`: 20 topics per page, best matches first. */
+    @Throws(Exception::class)
     suspend fun topics(query: String, cursor: String? = null): SearchTopicsPage =
         client.get("api/search") {
             parameter("type", "topics")
@@ -82,6 +85,7 @@ class SearchApi(private val client: HttpClient) {
      * `GET /api/posts?q=`: posts and replies matching [query] and [filters]. Leave [query] null to
      * search by filters alone. Fails with `ApiError(400, "invalid_search")` for an impossible search.
      */
+    @Throws(Exception::class)
     suspend fun posts(query: String?, filters: PostSearchFilters = PostSearchFilters(), cursor: String? = null): FeedPage =
         client.get("api/posts") {
             query?.let { parameter("q", it) }

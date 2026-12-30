@@ -19,10 +19,12 @@ import kotlinx.serialization.json.put
 class PaintsApi(private val client: HttpClient) {
 
     /** `GET /api/paints`. */
+    @Throws(Exception::class)
     suspend fun paints(): List<CatalogPaint> =
         client.get("api/paints").decode<PaintCatalogResponse>().paints
 
     /** `PUT /api/paints/me`. Pass `null` to remove the paint. Returns the selected paint id. */
+    @Throws(Exception::class)
     suspend fun setPaint(paintId: String?): String? =
         client.put("api/paints/me") {
             contentType(ContentType.Application.Json)

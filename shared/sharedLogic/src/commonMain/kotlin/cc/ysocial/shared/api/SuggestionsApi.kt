@@ -19,14 +19,17 @@ data class TopicCount(val name: String, val count: Int)
 class SuggestionsApi(private val client: HttpClient) {
 
     /** `GET /api/topics?prefix=`: existing topics starting with [prefix] (lowercase, without `#`). */
+    @Throws(Exception::class)
     suspend fun topics(prefix: String): List<TopicCount> =
         client.get("api/topics") { parameter("prefix", prefix) }.decode<Topics>().topics
 
     /** `GET /api/profiles/suggestions?q=`: up to three accounts whose handle contains [query], best matches first. */
+    @Throws(Exception::class)
     suspend fun mentions(query: String): List<User> =
         client.get("api/profiles/suggestions") { parameter("q", query) }.decode<Users>().users
 
     /** `GET /api/search?type=users&q=`: up to 20 accounts whose name or handle matches [query], best matches first. */
+    @Throws(Exception::class)
     suspend fun people(query: String): List<FoundUser> =
         client.get("api/search") {
             parameter("type", "users")

@@ -36,6 +36,7 @@ data class DmCall(
 class DmCallsApi(private val client: HttpClient) {
 
     /** `GET /api/dms/calls`: the calls going on in the viewer's chats. */
+    @Throws(Exception::class)
     suspend fun calls(): List<DmCall> = client.get("api/dms/calls").decode<Calls>().calls
 
     /**
@@ -43,25 +44,30 @@ class DmCallsApi(private val client: HttpClient) {
      * the others. Fails with `dm_call_ended`, `dm_call_nobody`, `dm_blocked`, `dm_opted_out`,
      * `dm_recipient_opted_out` or `voice_chats_unavailable`.
      */
+    @Throws(Exception::class)
     suspend fun join(conversationId: String, start: Boolean): VoiceChatTicket =
         client.post(path(conversationId)) { json(Start(start)) }.decode()
 
     /** Stops it ringing for the viewer. */
+    @Throws(Exception::class)
     suspend fun decline(conversationId: String) {
         client.post("${path(conversationId)}/decline")
     }
 
     /** Tells the server the viewer hung up, so the others see it at once. */
+    @Throws(Exception::class)
     suspend fun left(conversationId: String) {
         client.post("${path(conversationId)}/left")
     }
 
     /** Shows the others that the viewer hears nobody. */
+    @Throws(Exception::class)
     suspend fun setDeafened(conversationId: String, deafened: Boolean) {
         client.post("${path(conversationId)}/deafen") { json(Deafen(deafened)) }
     }
 
     /** Shows the others whose screens the viewer watches, by user id. */
+    @Throws(Exception::class)
     suspend fun setWatching(conversationId: String, userIds: List<String>) {
         client.post("${path(conversationId)}/watching") { json(Watching(userIds)) }
     }

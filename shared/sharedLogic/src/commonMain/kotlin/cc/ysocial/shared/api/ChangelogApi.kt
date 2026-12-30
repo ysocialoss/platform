@@ -16,6 +16,7 @@ class ChangelogApi(private val client: HttpClient) {
      * `nextCursor` as [before] for older ones, and add them with [ChangelogPage.plus]. Works
      * signed out.
      */
+    @Throws(Exception::class)
     suspend fun page(before: String? = null): ChangelogPage =
         client.get("api/changelog") { before?.let { parameter("before", it) } }.decode()
 
@@ -23,9 +24,11 @@ class ChangelogApi(private val client: HttpClient) {
      * `GET /api/changelog/unseen`: whether a release came out since the viewer last called
      * [markSeen]. Always `false` signed out.
      */
+    @Throws(Exception::class)
     suspend fun unseen(): Boolean = client.get("api/changelog/unseen").decode<Unseen>().unseen
 
     /** `PUT /api/changelog/seen`: the viewer has seen everything released so far. Needs a session. */
+    @Throws(Exception::class)
     suspend fun markSeen() {
         client.put("api/changelog/seen")
     }

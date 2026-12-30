@@ -22,9 +22,11 @@ class ReportsApi(private val client: HttpClient) {
      * Fails with `ApiError(404, "post_not_found")`, `ApiError(409, "own_content")` for the viewer's
      * own posts, and `ApiError(429, "report_rate_limited")` after too many reports.
      */
+    @Throws(Exception::class)
     suspend fun reportPost(postId: String, input: ReportInput): ReportResult = report(ReportTarget.post(postId), input)
 
     /** `POST /api/reports` for anything that can be reported; see [reportPost]. */
+    @Throws(Exception::class)
     suspend fun report(target: ReportTarget, input: ReportInput): ReportResult {
         require(input.isComplete) { "The report is incomplete" }
         val illegal = input.reason == ReportReason.Illegal

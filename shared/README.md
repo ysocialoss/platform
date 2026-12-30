@@ -1,15 +1,15 @@
 # ysocial shared
 
-> *The shared Kotlin Multiplatform core of ysocial for Android, iOS and the web.*
+> *The shared Kotlin Multiplatform core of ysocial for Android, iOS, macOS and the web.*
 
-This library holds the code every ysocial client needs, so it is written once: API calls, API contracts (request and response models) and authentication. It contains no UI. The Android app and the web client build it from source.
+This library holds the code every ysocial client needs, so it is written once: API calls, API contracts (request and response models) and authentication. It contains no UI. The Android app, the Apple app and the web client build it from source.
 
 Full documentation lives at [docs.ysocial.cc](https://docs.ysocial.cc).
 
 
 ## Highlights
 
-- One API client and one set of models for Android, iOS and JavaScript
+- One API client and one set of models for Android, iOS, macOS and JavaScript
 - TypeScript definitions are generated for the web build
 - The `YS-xxxx` trace code table shared by all clients (`TraceCodes.kt`)
 - Published to GitHub Packages (npm and Maven) and as a Swift Package from a single release workflow
@@ -21,7 +21,8 @@ Full documentation lives at [docs.ysocial.cc](https://docs.ysocial.cc).
 | --- | --- |
 | [`sharedLogic/src/commonMain`](./sharedLogic/src/commonMain/kotlin) | Shared code for all platforms |
 | `sharedLogic/src/androidMain` | Android implementations |
-| `sharedLogic/src/iosMain` | iOS implementations |
+| `sharedLogic/src/appleMain` | iOS and macOS implementations, and `YsocialClient` for Swift |
+| `sharedLogic/src/iosMain`, `macosMain` | What differs between iOS and macOS |
 | `sharedLogic/src/jsMain` | Web implementations |
 | `sharedLogic/src/commonTest` | Tests for shared code |
 
@@ -50,9 +51,24 @@ implementation("cc.ysocial.shared:sharedlogic-android:<version>")
 
 The Android app in this project family uses `includeBuild("../shared")` instead, so it always builds against your local checkout.
 
-### iOS
+### iOS and macOS
 
-Add `https://github.com/ysocialoss/shared` as a Swift Package and import `SharedLogic`.
+```swift
+import SharedLogic
+
+let client = YsocialClient(baseUrl: "https://ysocial.cc", tokenStore: nil)
+let page = try await client.changelog.page(before: nil)
+```
+
+The [Apple app](../apple) builds the framework from your local checkout: its "Compile Kotlin Framework" build phase runs `embedAndSignAppleFrameworkForXcode`. Other projects can add `https://github.com/ysocialoss/shared` as a Swift Package. Only Apple Silicon Macs are supported.
+
+[SKIE](https://skie.touchlab.co) generates the Swift API: suspend functions are `async`, flows are `AsyncSequence`s. Each SKIE release supports specific Kotlin versions, so raise them together.
+
+Rules for code that Swift calls:
+
+- **Mark every public `suspend` function with `@Throws(Exception::class)`**, and other functions that throw. Without it, an exception terminates the app instead of reaching Swift's `catch`.
+- A flow must not fail. Give it a variant in `appleMain` that ends normally (see `SwiftStreams.kt`) and hide the original with `@HiddenFromObjC`.
+- Add new API classes to `YsocialClient`.
 
 
 ## Installation
@@ -63,6 +79,7 @@ Build each artifact with Gradle:
 | --- | --- |
 | Android | `./gradlew :sharedLogic:assemble` |
 | iOS framework (`SharedLogic`) | `./gradlew :sharedLogic:linkReleaseFrameworkIosArm64` |
+| macOS framework (`SharedLogic`) | `./gradlew :sharedLogic:linkReleaseFrameworkMacosArm64` |
 | JS library with TypeScript definitions | `./gradlew :sharedLogic:jsBrowserProductionLibraryDistribution` |
 
 Run the tests:
@@ -72,6 +89,7 @@ Run the tests:
 | Common and Android | `./gradlew :sharedLogic:testAndroidHostTest` |
 | Web | `./gradlew :sharedLogic:jsTest` |
 | iOS | `./gradlew :sharedLogic:iosSimulatorArm64Test` |
+| macOS | `./gradlew :sharedLogic:macosArm64Test` |
 
 
 ## Releasing

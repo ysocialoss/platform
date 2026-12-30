@@ -16,18 +16,22 @@ import kotlinx.serialization.Serializable
 class AdventApi(private val client: HttpClient) {
 
     /** `GET /api/advent/:year` */
+    @Throws(Exception::class)
     suspend fun year(year: Int): AdventYear = client.get("api/advent/$year").decode<AdventYear>()
 
     /**
      * `POST /api/advent/:year/:day` opens a door, on its own day only; fails with
      * `ApiError(409, "advent_door_closed")` otherwise. Opening it again is fine.
      */
+    @Throws(Exception::class)
     suspend fun open(year: Int, day: Int): AdventYear = client.post("api/advent/$year/$day").decode<AdventYear>()
 
     /** `GET /api/advent/rewards`, of all years. */
+    @Throws(Exception::class)
     suspend fun rewards(): List<AdventReward> = client.get("api/advent/rewards").decode<Rewards>().rewards
 
     /** `PUT /api/advent/rewards/:year/:day`: whether others see it. */
+    @Throws(Exception::class)
     suspend fun show(reward: AdventReward, enabled: Boolean): List<AdventReward> =
         client.put("api/advent/rewards/${reward.year}/${reward.day}") {
             contentType(ContentType.Application.Json)

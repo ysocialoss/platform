@@ -12,10 +12,13 @@ import kotlinx.serialization.json.Json
  * at rest (Android: Keystore-backed). Values are opaque strings.
  */
 interface DmStore {
+    @Throws(Exception::class)
     suspend fun get(key: String): String?
 
+    @Throws(Exception::class)
     suspend fun put(key: String, value: String)
 
+    @Throws(Exception::class)
     suspend fun remove(key: String)
 }
 
@@ -38,6 +41,7 @@ class DmTrust(private val store: DmStore) {
     private val mutex = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
 
+    @Throws(Exception::class)
     suspend fun localDevice(userId: String): LocalDevice? {
         val stored = store.get(deviceKey(userId)) ?: return null
         val device = try {
@@ -50,6 +54,7 @@ class DmTrust(private val store: DmStore) {
     }
 
     /** Returns the stored device, or creates and stores a new one. */
+    @Throws(Exception::class)
     suspend fun createLocalDevice(userId: String): LocalDevice = mutex.withLock {
         store.get(deviceKey(userId))?.let { return@withLock DmCrypto.importRecovery(it) }
         val device = DmCrypto.generateDevice(userId)
@@ -58,11 +63,13 @@ class DmTrust(private val store: DmStore) {
     }
 
     /** Replaces this device's keys, e.g. from a recovery file. */
+    @Throws(Exception::class)
     suspend fun saveLocalDevice(device: LocalDevice) = mutex.withLock {
         store.put(deviceKey(device.userId), DmCrypto.exportRecovery(device))
     }
 
     /** Forgets this device's keys if they are still [device] (after it was removed). */
+    @Throws(Exception::class)
     suspend fun clearDevice(device: LocalDevice) = mutex.withLock {
         val stored = store.get(deviceKey(device.userId)) ?: return@withLock
         if (runCatching { DmCrypto.importRecovery(stored).id }.getOrNull() == device.id) store.remove(deviceKey(device.userId))
@@ -77,6 +84,7 @@ class DmTrust(private val store: DmStore) {
         }
     }
 
+    @Throws(Exception::class)
     suspend fun rootStatus(ownerId: String, root: DeviceKeys): RootStatus {
         val known = identityPin(ownerId, root.userId)
         val code = DmCrypto.fingerprint(root)
@@ -84,6 +92,7 @@ class DmTrust(private val store: DmStore) {
     }
 
     /** Whether [root] is the pinned identity; pins it if nothing is pinned and [allowFirstUse]. */
+    @Throws(Exception::class)
     suspend fun trustedRoot(ownerId: String, root: DeviceKeys, allowFirstUse: Boolean): Boolean = mutex.withLock {
         val status = rootStatus(ownerId, root)
         if (status.trusted) return@withLock true
@@ -98,6 +107,7 @@ class DmTrust(private val store: DmStore) {
      * code changed. A code that was replaced before is refused since it can only come back by
      * replaying old keys.
      */
+    @Throws(Exception::class)
     suspend fun acceptRoot(ownerId: String, root: DeviceKeys): Boolean {
         if (trustedRoot(ownerId, root, true)) return true
         val status = rootStatus(ownerId, root)
@@ -114,6 +124,7 @@ class DmTrust(private val store: DmStore) {
      * The user compared and accepted [root]'s security code. [expected] is the pinned code they saw
      * replaced; if it changed meanwhile, or [root] is a code replaced before, nothing is saved.
      */
+    @Throws(Exception::class)
     suspend fun confirmRoot(ownerId: String, root: DeviceKeys, expected: String?) = mutex.withLock {
         val known = identityPin(ownerId, root.userId)
         val code = DmCrypto.fingerprint(root)
@@ -125,6 +136,7 @@ class DmTrust(private val store: DmStore) {
     }
 
     /** Devices of [current]'s owner from earlier, trusted identities, so their old messages still open. */
+    @Throws(Exception::class)
     suspend fun historicalSenderKeys(ownerId: String, current: VerifiedDirectory, devices: List<DirectoryDevice>): Map<String, DeviceKeys> {
         val known = identityPin(ownerId, current.root.userId) ?: return emptyMap()
         val keys = mutableMapOf<String, DeviceKeys>()
@@ -138,6 +150,7 @@ class DmTrust(private val store: DmStore) {
     }
 
     /** Pins the peer of a direct chat; false if nothing was pinned yet and [allowFirstUse] is off. */
+    @Throws(Exception::class)
     suspend fun pinConversation(ownerId: String, conversationId: String, peerId: String): Boolean = mutex.withLock {
         val key = "conversation:$ownerId:$conversationId"
         when (store.get(key)) {
@@ -151,6 +164,7 @@ class DmTrust(private val store: DmStore) {
     }
 
     /** Remembers removed devices and fails if one of them is active again. */
+    @Throws(Exception::class)
     suspend fun rememberRemovals(ownerId: String, directory: VerifiedDirectory) = mutex.withLock {
         val key = "removed:$ownerId:${directory.root.userId}"
         val list = ListSerializer(String.serializer())
@@ -162,10 +176,13 @@ class DmTrust(private val store: DmStore) {
     }
 
     /** Set when this device started the account's chat identity: it must save a recovery key. */
+    @Throws(Exception::class)
     suspend fun requireRecovery(userId: String) = store.put("recovery-required:$userId", "1")
 
+    @Throws(Exception::class)
     suspend fun recoveryRequired(userId: String): Boolean = store.get("recovery-required:$userId") == "1"
 
+    @Throws(Exception::class)
     suspend fun clearRecoveryRequired(userId: String) = store.remove("recovery-required:$userId")
 
     private fun deviceKey(userId: String) = "device:$userId"

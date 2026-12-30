@@ -20,6 +20,7 @@ import kotlinx.serialization.Serializable
 class FeedApi(private val client: HttpClient) {
 
     /** `GET /api/posts`: everyone's posts, plus replies someone reposted. Works signed out. */
+    @Throws(Exception::class)
     suspend fun latest(cursor: String? = null): FeedPage =
         client.get("api/posts") { cursor?.let { parameter("cursor", it) } }.decode<FeedPage>()
 
@@ -31,6 +32,7 @@ class FeedApi(private val client: HttpClient) {
      * With [anchor], the id of a post in this feed, the page starts at that post, to continue where
      * someone stopped reading. Fails with `ApiError(404, "feed_anchor_not_found")` once it's gone.
      */
+    @Throws(Exception::class)
     suspend fun following(cursor: String? = null, anchor: String? = null): FeedPage =
         client.get("api/feed/following") {
             cursor?.let { parameter("cursor", it) }
@@ -38,12 +40,14 @@ class FeedApi(private val client: HttpClient) {
         }.decode<FeedPage>()
 
     /** `GET /api/topics`: the most used topics of the last 24 hours, most used first. */
+    @Throws(Exception::class)
     suspend fun trendingTopics(): List<TopicCount> = client.get("api/topics").decode<TrendingTopics>().topics
 
     /**
      * `POST /api/feed/events`: what the viewer looked at, at most 50 [events] at a time. Only counted
      * for people who chose a personalised feed. [sessionId] is a UUID for this run of the app.
      */
+    @Throws(Exception::class)
     suspend fun sendEvents(sessionId: String, events: List<FeedEvent>) {
         require(events.size in 1..MAX_FEED_EVENTS) { "a batch holds 1..$MAX_FEED_EVENTS events" }
         client.post("api/feed/events") {
@@ -59,6 +63,7 @@ class FeedApi(private val client: HttpClient) {
      * `GET /api/posts?topic=`: the posts and replies that use a topic, newest first. [topic] is its
      * name without `#`; an impossible one fails with `ApiError(400, "invalid_topic")`. Works signed out.
      */
+    @Throws(Exception::class)
     suspend fun topic(topic: String, cursor: String? = null): FeedPage =
         client.get("api/posts") {
             parameter("topic", topic)
@@ -66,22 +71,27 @@ class FeedApi(private val client: HttpClient) {
         }.decode<FeedPage>()
 
     /** `GET /api/topics/:name`: how many posts and replies use [topic]; 0 for one nobody has used. */
+    @Throws(Exception::class)
     suspend fun topicPostCount(topic: String): Int =
         client.get("api/topics/${topic.encodeURLPathPart()}").decode<TopicResponse>().topic.posts
 
     /** `GET /api/feed/preferences`: whether the viewer's activity is used to suggest posts. */
+    @Throws(Exception::class)
     suspend fun personalized(): Boolean = preferences().personalize
 
     /** `GET /api/feed/preferences`, with whether the viewer has answered the feed choice yet. */
+    @Throws(Exception::class)
     suspend fun preferences(): FeedPreferences = client.get("api/feed/preferences").decode<FeedPreferences>()
 
     /** `PATCH /api/feed/preferences`. Returns the setting as saved. */
+    @Throws(Exception::class)
     suspend fun setPersonalized(personalize: Boolean): Boolean = updatePreferences(personalize).personalize
 
     /**
      * `PATCH /api/feed/preferences`: answers the feed choice, or changes it. Turning it off deletes
      * the recorded activity; [FeedPreferences.cleared] says how much.
      */
+    @Throws(Exception::class)
     suspend fun updatePreferences(personalize: Boolean): FeedPreferences =
         client.patch("api/feed/preferences") {
             contentType(ContentType.Application.Json)
@@ -90,6 +100,7 @@ class FeedApi(private val client: HttpClient) {
         }.decode<FeedPreferences>()
 
     /** `POST /api/feed/reset`: forgets what the viewer looked at. Returns how many records were deleted. */
+    @Throws(Exception::class)
     suspend fun clearActivity(): Int =
         client.post("api/feed/reset") { timeout { requestTimeoutMillis = 15_000 } }.decode<Cleared>().cleared
 }

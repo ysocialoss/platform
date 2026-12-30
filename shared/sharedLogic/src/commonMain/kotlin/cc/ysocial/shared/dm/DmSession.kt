@@ -127,6 +127,7 @@ class DmSession(val api: DmApi, val trust: DmTrust, val userId: String) {
      * Finds or creates this app's device and registers it. The account's first device becomes its
      * root right away; later ones are [DeviceState.Pending] until another device approves them.
      */
+    @Throws(Exception::class)
     suspend fun deviceState(label: String, kind: String): DeviceState {
         val device = trust.localDevice(userId) ?: trust.createLocalDevice(userId)
         var devices = api.devices()
@@ -167,17 +168,22 @@ class DmSession(val api: DmApi, val trust: DmTrust, val userId: String) {
     }
 
     /** The user checked that the codes match on both devices. */
+    @Throws(Exception::class)
     suspend fun confirmOwnIdentity(state: DeviceState.Confirm) = trust.confirmRoot(userId, state.root, state.expected)
 
     /** Approves another device of this account after the user compared [request]'s code. */
+    @Throws(Exception::class)
     suspend fun approve(device: LocalDevice, request: ApprovalRequest) = api.approve(device, request.device)
 
     /** Drops this device's keys after it was removed, so a new one can be set up. */
+    @Throws(Exception::class)
     suspend fun forgetDevice(device: LocalDevice) = trust.clearDevice(device)
 
+    @Throws(Exception::class)
     suspend fun conversations(device: LocalDevice): List<Conversation> = api.conversations(device)
 
     /** Opens the direct chat with [handle] and pins its peer. */
+    @Throws(Exception::class)
     suspend fun open(device: LocalDevice, handle: String): String {
         val (id, peerId) = api.open(handle, device)
         if (peerId != null && !trust.pinConversation(userId, id, peerId))
@@ -186,10 +192,12 @@ class DmSession(val api: DmApi, val trust: DmTrust, val userId: String) {
     }
 
     /** [recentContacts] from freshly loaded conversations. */
+    @Throws(Exception::class)
     suspend fun recentContacts(device: LocalDevice, limit: Int = 6): List<User> =
         recentContacts(conversations(device), userId, limit)
 
     /** Opens the direct chat with [handle] and sends it [text], e.g. a shared link. Returns the chat's id. */
+    @Throws(Exception::class)
     suspend fun sendText(device: LocalDevice, handle: String, text: String): String {
         val id = open(device, handle)
         send(id, device, DmPayload(text))
@@ -197,6 +205,7 @@ class DmSession(val api: DmApi, val trust: DmTrust, val userId: String) {
     }
 
     /** Loads and verifies a conversation's members and devices. */
+    @Throws(Exception::class)
     suspend fun context(id: String, device: LocalDevice): ConversationContext {
         val response = api.context(id, device)
         val self = response.members.find { it.id == device.userId }
@@ -251,6 +260,7 @@ class DmSession(val api: DmApi, val trust: DmTrust, val userId: String) {
     }
 
     /** Decrypts what this device can; the rest come back with a null payload. */
+    @Throws(Exception::class)
     suspend fun decrypt(context: ConversationContext, device: LocalDevice, messages: List<WireMessage>): List<DmMessage> =
         messages.map { message ->
             val sender = context.senderKeys[message.senderDeviceId]
@@ -273,6 +283,7 @@ class DmSession(val api: DmApi, val trust: DmTrust, val userId: String) {
      * Encrypts [payload] for every current device in the conversation and sends it, re-reading the
      * devices once if they changed meanwhile. Returns the context it was sent with.
      */
+    @Throws(Exception::class)
     suspend fun send(conversationId: String, device: LocalDevice, payload: DmPayload, messageId: String = Uuid.random().toString()): ConversationContext {
         require(payload.hasContent) { "The message is empty." }
         val encoded = payload.encode()
@@ -302,21 +313,25 @@ class DmSession(val api: DmApi, val trust: DmTrust, val userId: String) {
     // ---- Devices, recovery and reset ----
 
     /** Renames this or another of the account's devices. */
+    @Throws(Exception::class)
     suspend fun renameDevice(device: LocalDevice, targetId: String, label: String) = api.updateDevice(device, targetId, label = label)
 
     /** Removes another device (or an old recovery key) from the account. */
+    @Throws(Exception::class)
     suspend fun revokeDevice(device: LocalDevice, targetId: String) = api.revoke(device, targetId)
 
     /**
      * Makes a new recovery key: a device whose private keys live only in [RecoveryKey.file]. Have
      * the user save the file, then [activateRecovery]; nothing is sent before that.
      */
+    @Throws(Exception::class)
     suspend fun prepareRecovery(): RecoveryKey {
         val recovery = DmCrypto.generateDevice(userId)
         return RecoveryKey(recovery, DmCrypto.exportRecovery(recovery))
     }
 
     /** Registers the saved key, approved by [device]; [replacing] (the previous key) is removed. */
+    @Throws(Exception::class)
     suspend fun activateRecovery(device: LocalDevice, key: RecoveryKey, replacing: DirectoryDevice?) {
         api.registerRecovery(key.device)
         api.approve(device, key.device)
@@ -329,6 +344,7 @@ class DmSession(val api: DmApi, val trust: DmTrust, val userId: String) {
      * Approves this (pending) device with a recovery key file, then copies the messages the key
      * can open to it. Throws [RecoveryFileException] with a sentence for the user.
      */
+    @Throws(Exception::class)
     suspend fun restoreFromRecovery(device: LocalDevice, fileText: String) {
         if (fileText.length > 20_000) throw RecoveryFileException("This is not a recovery key file.")
         val recovery = DmCrypto.importRecovery(fileText)
@@ -347,6 +363,7 @@ class DmSession(val api: DmApi, val trust: DmTrust, val userId: String) {
      * Starts over when every verified device is lost: [device] becomes the root of a new chat
      * identity, earlier devices and history stop working, and contacts see a new security code.
      */
+    @Throws(Exception::class)
     suspend fun resetIdentity(device: LocalDevice, label: String, kind: String, previousRoot: DirectoryDevice) {
         val previous = trust.rootStatus(userId, previousRoot)
         api.reset(device, label, kind, previousRoot.id)
@@ -358,6 +375,7 @@ class DmSession(val api: DmApi, val trust: DmTrust, val userId: String) {
      * Shares every message [actor] can open with [target] (another device of the account), so it
      * sees the history from before it joined. Returns how many were shared.
      */
+    @Throws(Exception::class)
     suspend fun backfill(actor: LocalDevice, target: DeviceKeys, onShared: (Int) -> Unit = {}): Int {
         var after: String? = null
         var shared = 0
@@ -384,6 +402,7 @@ class DmSession(val api: DmApi, val trust: DmTrust, val userId: String) {
      * Shares the messages of a group that [actor] can open with [target], a device of someone who
      * joined later. Returns how many were shared.
      */
+    @Throws(Exception::class)
     suspend fun shareGroupHistory(actor: LocalDevice, conversationId: String, target: DeviceKeys): Int {
         var after: String? = null
         var shared = 0
@@ -410,6 +429,7 @@ class DmSession(val api: DmApi, val trust: DmTrust, val userId: String) {
     // ---- Messages ----
 
     /** Re-encrypts [payload] under the same message id: an edit. */
+    @Throws(Exception::class)
     suspend fun edit(conversationId: String, device: LocalDevice, messageId: String, payload: String) {
         val context = context(conversationId, device)
         if (context.focus?.changedIdentity != null) throw DeviceTrustException("The contact's security code could not be verified.")
@@ -424,6 +444,7 @@ class DmSession(val api: DmApi, val trust: DmTrust, val userId: String) {
     }
 
     /** Loads one message again (after an edit, reaction or vote). */
+    @Throws(Exception::class)
     suspend fun reload(context: ConversationContext, device: LocalDevice, messageId: String): DmMessage =
         decrypt(context, device, listOf(api.message(context.id, messageId, device))).single()
 
@@ -431,6 +452,7 @@ class DmSession(val api: DmApi, val trust: DmTrust, val userId: String) {
      * Encrypts and uploads a file; put the returned [MessageFile] into the message's payload and
      * send it with [send]'s `attachmentId`.
      */
+    @Throws(Exception::class)
     suspend fun uploadFile(
         conversationId: String,
         device: LocalDevice,
@@ -449,6 +471,7 @@ class DmSession(val api: DmApi, val trust: DmTrust, val userId: String) {
     }
 
     /** Encrypts and uploads a recording (without a binding, like the web client). */
+    @Throws(Exception::class)
     suspend fun uploadVoice(
         conversationId: String,
         device: LocalDevice,
@@ -464,13 +487,16 @@ class DmSession(val api: DmApi, val trust: DmTrust, val userId: String) {
         return MessageVoice(id, encrypted.key, encrypted.iv, mime, seconds, wave)
     }
 
+    @Throws(Exception::class)
     suspend fun downloadFile(conversationId: String, file: MessageFile): ByteArray =
         DmCrypto.decryptFile(api.download(conversationId, file.id), file.key, file.iv, DmCrypto.fileBinding(conversationId, file.id))
 
+    @Throws(Exception::class)
     suspend fun downloadVoice(conversationId: String, voice: MessageVoice): ByteArray =
         DmCrypto.decryptFile(api.download(conversationId, voice.id), voice.key, voice.iv)
 
     /** Decrypts a notification's message, if this device can and the sender verifies. */
+    @Throws(Exception::class)
     suspend fun openNotification(notificationId: String, device: LocalDevice): OpenedNotification? {
         val preview = api.notificationPreview(notificationId, device) ?: return null
         val message = preview.message

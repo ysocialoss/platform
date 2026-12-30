@@ -34,12 +34,14 @@ class SongsApi(private val client: HttpClient) {
      * [FIRST_POLL_MS], then doubling the wait up to [LAST_POLL_MS].
      * Fails with `ApiError(404, "song_not_found")`.
      */
+    @Throws(Exception::class)
     suspend fun song(id: Long): PostSong = client.get("api/songs/$id").decode<SongResponse>().song
 
     /**
      * `GET /api/songs/search`: songs on Deezer matching [query], from [index]. Rate limited
      * (`ApiError(429, "song_search_limit")`).
      */
+    @Throws(Exception::class)
     suspend fun search(query: String, index: Int = 0): SongSearchPage =
         client.get("api/songs/search") {
             parameter("q", query.trim())
@@ -50,6 +52,7 @@ class SongsApi(private val client: HttpClient) {
      * `POST /api/songs/:id/select`: picks a search result for a post or draft and returns the full
      * song; attach it with [PostInput.songId]. Fails with `ApiError(404, "song_not_found")`.
      */
+    @Throws(Exception::class)
     suspend fun select(id: Long): PostSong = client.post("api/songs/$id/select").decode<SongResponse>().song
 
     companion object {

@@ -9,5 +9,6 @@ import io.ktor.client.request.get
 class CelebrationsApi(private val client: HttpClient) {
 
     /** `GET /api/celebrations` */
+    @Throws(Exception::class)
     suspend fun today(): Celebrations = client.get("api/celebrations").decode<Celebrations>()
 }

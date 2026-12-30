@@ -16,9 +16,11 @@ import kotlinx.serialization.Serializable
 class ModerationApi(private val client: HttpClient) {
 
     /** `GET /api/moderation/notices`, the latest first. */
+    @Throws(Exception::class)
     suspend fun notices(): ModerationNotices = client.get("api/moderation/notices").decode()
 
     /** `POST /api/moderation/notices/seen`: nothing is new anymore. */
+    @Throws(Exception::class)
     suspend fun markSeen() {
         client.post("api/moderation/notices/seen")
     }
@@ -28,6 +30,7 @@ class ModerationApi(private val client: HttpClient) {
      * [ModerationDecision.APPEAL_LENGTH]. Fails with `already_appealed`, `decision_reversed` or
      * `appeal_window_closed`.
      */
+    @Throws(Exception::class)
     suspend fun appeal(decisionId: String, text: String) {
         client.post("api/moderation/decisions/${decisionId.encodeURLPathPart()}/appeal") {
             contentType(ContentType.Application.Json)

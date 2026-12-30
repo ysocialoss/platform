@@ -50,12 +50,15 @@ class PostsApi(
 
 
     /** `PUT /api/posts/:id/like` */
+    @Throws(Exception::class)
     suspend fun like(postId: String): LikeState = client.put(path(postId, "like")) { seen(postId) }.decode()
 
     /** `DELETE /api/posts/:id/like` */
+    @Throws(Exception::class)
     suspend fun unlike(postId: String): LikeState = client.delete(path(postId, "like")) { seen(postId) }.decode()
 
     /** `PUT /api/posts/:id/repost`, visible to everyone. */
+    @Throws(Exception::class)
     suspend fun repost(postId: String): RepostState =
         client.put(path(postId, "repost")) {
             seen(postId)
@@ -64,18 +67,22 @@ class PostsApi(
         }.decode()
 
     /** `DELETE /api/posts/:id/repost` */
+    @Throws(Exception::class)
     suspend fun unrepost(postId: String): RepostState = client.delete(path(postId, "repost")) { seen(postId) }.decode()
 
     /** `PUT /api/posts/:id/save`: keeps the post in the viewer's [saved] posts. */
+    @Throws(Exception::class)
     suspend fun save(postId: String): SaveState = client.put(path(postId, "save")) { seen(postId) }.decode()
 
     /** `DELETE /api/posts/:id/save` */
+    @Throws(Exception::class)
     suspend fun unsave(postId: String): SaveState = client.delete(path(postId, "save")) { seen(postId) }.decode()
 
     /**
      * `GET /api/posts/saved`: the viewer's saved posts, last saved first, 20 per page. Pass a page's
      * `nextCursor` to get the one after it.
      */
+    @Throws(Exception::class)
     suspend fun saved(cursor: String? = null): FeedPage =
         client.get("api/posts/saved") { cursor?.let { parameter("cursor", it) } }.decode()
 
@@ -83,9 +90,11 @@ class PostsApi(
      * `PUT /api/posts/:id/pin`: pins one of the viewer's own posts to their profile, in place of the
      * one pinned before. Replies can't be pinned: `ApiError(400, "invalid_pin")`.
      */
+    @Throws(Exception::class)
     suspend fun pin(postId: String): PinState = client.put(path(postId, "pin")).decode()
 
     /** `DELETE /api/posts/:id/pin` */
+    @Throws(Exception::class)
     suspend fun unpin(postId: String): PinState = client.delete(path(postId, "pin")).decode()
 
     /**
@@ -93,6 +102,7 @@ class PostsApi(
      * as it is now. Only possible until [Post.editExpiresAt]; later it fails with
      * `ApiError(409, "edit_window_expired")`. See [cc.ysocial.shared.composer.PostComposer.canSaveEdit].
      */
+    @Throws(Exception::class)
     suspend fun edit(postId: String, content: String): Post =
         client.patch("api/posts/${postId.encodeURLPathPart()}") {
             contentType(ContentType.Application.Json)
@@ -103,6 +113,7 @@ class PostsApi(
      * `DELETE /api/posts/:id`: permanently deletes one of the viewer's own posts and every reply in
      * its thread.
      */
+    @Throws(Exception::class)
     suspend fun delete(postId: String) {
         client.delete("api/posts/${postId.encodeURLPathPart()}")
     }
@@ -113,6 +124,7 @@ class PostsApi(
      * `ApiError(400, "invalid_content")`. Pass the same [clientId] (a UUID) when retrying so the
      * post isn't created twice.
      */
+    @Throws(Exception::class)
     suspend fun create(content: String, clientId: String? = null): Post =
         client.post("api/posts") {
             contentType(ContentType.Application.Json)
@@ -131,6 +143,7 @@ class PostsApi(
      * `ApiError(409, "voice_chat_already_live")`, `ApiError(400, "invalid_voice_chat_invitees")` or
      * `ApiError(503, "voice_chats_unavailable")`.
      */
+    @Throws(Exception::class)
     suspend fun publish(input: PostInput): Post =
         client.post("api/posts") {
             contentType(ContentType.Application.Json)
@@ -143,6 +156,7 @@ class PostsApi(
      * at most 2000 characters; an empty or invalid one fails with `ApiError(400, "invalid_content")`.
      * Pass the same [clientId] (a UUID) when retrying so the reply isn't posted twice.
      */
+    @Throws(Exception::class)
     suspend fun reply(postId: String, content: String, clientId: String? = null): Post =
         publishReply(postId, PostInput(content = content, clientId = clientId))
 
@@ -150,6 +164,7 @@ class PostsApi(
      * `POST /api/posts/:id/replies` with everything a reply can carry: the same as [publish], except
      * a quote, since quotes are always top-level posts. Fails like [publish].
      */
+    @Throws(Exception::class)
     suspend fun publishReply(postId: String, input: PostInput): Post {
         require(input.quotedPostId == null) { "A reply can't quote a post" }
         return client.post(path(postId, "replies")) {
@@ -166,6 +181,7 @@ class PostsApi(
      * first, then oldest first; build the tree from their `parentId`.
      * Fails with `ApiError(404, "post_not_found")` when it was deleted or hidden.
      */
+    @Throws(Exception::class)
     suspend fun thread(postId: String): PostThread = client.get(path(postId, "thread")).decode()
 
     /**
@@ -173,6 +189,7 @@ class PostsApi(
      * event. Posts that were hidden or whose author was banned come back in [PostStates.hiddenIds];
      * deleted ones are in neither list.
      */
+    @Throws(Exception::class)
     suspend fun states(ids: List<String>): PostStates {
         require(ids.size in 1..50) { "states takes 1 to 50 ids" }
         return client.get("api/posts/states") { parameter("ids", ids.joinToString(",")) }.decode()
@@ -182,10 +199,12 @@ class PostsApi(
      * `GET /api/posts/:id`: one post, e.g. to preview a link to it. Works signed out.
      * Fails with `ApiError(404, "post_not_found")` when it was deleted or hidden.
      */
+    @Throws(Exception::class)
     suspend fun post(postId: String): Post =
         client.get("api/posts/${postId.encodeURLPathPart()}").decode<SinglePost>().post
 
     /** `GET /api/posts/:id/edits`: every version of the post's text, the current one first. */
+    @Throws(Exception::class)
     suspend fun edits(postId: String): PostEdits = client.get(path(postId, "edits")).decode()
 
     /**
@@ -193,6 +212,7 @@ class PostsApi(
      * post's text, four links per page from [offset]. Works signed out. Posts without website links
      * get an empty result.
      */
+    @Throws(Exception::class)
     suspend fun linkPreviews(postId: String, offset: Int = 0): PostLinkPreviews {
         require(offset >= 0) { "offset must not be negative" }
         return client.get(path(postId, "link-previews")) { if (offset > 0) parameter("offset", offset) }.decode()
@@ -203,6 +223,7 @@ class PostsApi(
      * new results. Voting again moves the vote; it can't be taken back. Fails with
      * `ApiError(404, "poll_not_found")` or `ApiError(400, "invalid_poll_option")`.
      */
+    @Throws(Exception::class)
     suspend fun vote(postId: String, optionIndex: Int): PostPoll =
         client.put(path(postId, "poll/vote")) {
             seen(postId)
@@ -214,6 +235,7 @@ class PostsApi(
      * `GET /api/posts/:id/activity`: who liked, reposted or quoted the post, 50 per page. Pass a
      * page's `nextCursor` to get the one after it. Works signed out.
      */
+    @Throws(Exception::class)
     suspend fun activity(postId: String, type: PostActivityType, cursor: String? = null): PostActivityPage =
         client.get(path(postId, "activity")) {
             parameter("type", type.path)
@@ -224,6 +246,7 @@ class PostsApi(
      * `GET /api/posts/:id/poll/voters`: who voted for what, 50 per page; with [options] only those
      * who picked one of them. Anonymous polls don't tell: `ApiError(403, "poll_is_anonymous")`.
      */
+    @Throws(Exception::class)
     suspend fun voters(postId: String, options: Collection<Int> = emptyList(), cursor: String? = null): PostActivityPage =
         client.get(path(postId, "poll/voters")) {
             options.forEach { parameter("option", it) }
@@ -237,6 +260,7 @@ class PostsApi(
      * "translate_unsupported")` for a language the server can't translate to or from, and
      * `ApiError(429, "translate_limit")`.
      */
+    @Throws(Exception::class)
     suspend fun translate(postId: String, target: String): PostTranslation =
         client.post(path(postId, "translate")) {
             contentType(ContentType.Application.Json)

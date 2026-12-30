@@ -23,6 +23,7 @@ class BuildChangelogApi(private val client: HttpClient, private val url: String)
      * every minute ([nowMillis]) to get past it. Each attempt gives up after 10 s. Throws `ApiError` on failure, also
      * `unexpected_response` when the file isn't valid.
      */
+    @Throws(Exception::class)
     suspend fun fetch(nowMillis: Long): BuildChangelog {
         val separator = if ('?' in url) '&' else '?'
         val response = client.get("$url${separator}t=${nowMillis / 60_000}") {

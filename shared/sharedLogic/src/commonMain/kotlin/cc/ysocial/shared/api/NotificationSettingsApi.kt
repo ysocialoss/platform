@@ -75,29 +75,35 @@ data class PushKeys(val p256dh: String, val auth: String)
 class NotificationSettingsApi(private val client: HttpClient) {
 
     /** `GET /api/notifications/preferences`: the kinds that are turned off. */
+    @Throws(Exception::class)
     suspend fun muted(): Set<NotificationSetting> =
         client.get("api/notifications/preferences").decode<Preferences>().mutedKinds.toSet()
 
     /** `PATCH /api/notifications/preferences`. Returns the kinds that are off afterwards. */
+    @Throws(Exception::class)
     suspend fun setEnabled(kind: NotificationSetting, enabled: Boolean): Set<NotificationSetting> =
         client.patch("api/notifications/preferences") { json(PreferenceChange(kind, enabled)) }
             .decode<Preferences>().mutedKinds.toSet()
 
     /** `PATCH /api/notifications/previews`: hides what notifications are about, on every device. */
+    @Throws(Exception::class)
     suspend fun setContentHidden(hidden: Boolean) {
         client.patch("api/notifications/previews") { json(Previews(hidden)) }
     }
 
     /** `GET /api/notifications/push`, for this device's [endpoint] if it has one. */
+    @Throws(Exception::class)
     suspend fun pushConfig(endpoint: String? = null): PushConfig =
         client.get("api/notifications/push") { endpoint?.let { parameter("endpoint", it) } }.decode()
 
     /** `PUT /api/notifications/push`: sends this device's notifications to [subscription]. */
+    @Throws(Exception::class)
     suspend fun subscribe(subscription: PushSubscription) {
         client.put("api/notifications/push") { json(subscription) }
     }
 
     /** `DELETE /api/notifications/push`: stops sending to [endpoint]. */
+    @Throws(Exception::class)
     suspend fun unsubscribe(endpoint: String) {
         client.delete("api/notifications/push") { json(Endpoint(endpoint)) }
     }

@@ -11,6 +11,7 @@ Full documentation lives at [docs.ysocial.cc](https://docs.ysocial.cc).
 | [`web-admin`](./web-admin) | Staff dashboard (React, Vite) | `pnpm install && pnpm dev` |
 | [`shared`](./shared) | Shared Kotlin Multiplatform core: API client, contracts, auth | `./gradlew build` |
 | [`android`](./android) | Android app (Kotlin, Jetpack Compose); builds `../shared` from source | `./gradlew assembleDebug` |
+| [`apple`](./apple) | iOS and macOS app (Swift, SwiftUI); builds `../shared` from source | Open `apple.xcodeproj` in Xcode |
 | [`desktop`](./desktop) | Desktop client (Rust) | `cargo build` |
 
 Run commands from inside the project's folder.

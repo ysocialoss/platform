@@ -89,9 +89,11 @@ data class OwnedDomains(val domains: List<OwnedDomain> = emptyList(), val max: I
 class LinkedAccountsApi(private val client: HttpClient) {
 
     /** `GET /api/connections`. Providers this version doesn't know are left out. */
+    @Throws(Exception::class)
     suspend fun providers(): List<ProviderState> = client.get("api/connections").decode<Providers>().providers
 
     /** `POST /api/connections/:provider/connect`: where to sign in to [provider]. */
+    @Throws(Exception::class)
     suspend fun connect(provider: ConnectionProvider): String =
         client.post("${path(provider)}/connect") { json(ReturnTo("settings")) }.decode<SignInPage>().url
 
@@ -99,45 +101,55 @@ class LinkedAccountsApi(private val client: HttpClient) {
      * `POST /api/connections/:provider/link`, for [ConnectionProvider.byLink]. Fails with
      * `ApiError(400, "invalid_profile_link")` when [url] isn't a profile there.
      */
+    @Throws(Exception::class)
     suspend fun link(provider: ConnectionProvider, url: String): LinkedAccount =
         client.post("${path(provider)}/link") { json(ProfileLink(url)) }.decode<Connection>().connection
 
     /** `PATCH /api/connections/:provider`. */
+    @Throws(Exception::class)
     suspend fun setVisible(provider: ConnectionProvider, visible: Boolean): LinkedAccount =
         client.patch(path(provider)) { json(Visibility(visible)) }.decode<Connection>().connection
 
     /** `DELETE /api/connections/:provider`. */
+    @Throws(Exception::class)
     suspend fun disconnect(provider: ConnectionProvider) {
         client.delete(path(provider))
     }
 
     /** `GET /api/github`. */
+    @Throws(Exception::class)
     suspend fun github(): GithubState = client.get("api/github").decode()
 
     /** `POST /api/github/connect`: where to sign in to GitHub. */
+    @Throws(Exception::class)
     suspend fun connectGithub(): String =
         client.post("api/github/connect") { json(ReturnTo("settings")) }.decode<SignInPage>().url
 
     /** `PATCH /api/github`. */
+    @Throws(Exception::class)
     suspend fun setGithubVisible(visible: Boolean): GithubAccount? =
         client.patch("api/github") { json(Visibility(visible)) }.decode<GithubOnly>().github
 
     /** `DELETE /api/github`. */
+    @Throws(Exception::class)
     suspend fun disconnectGithub() {
         client.delete("api/github")
     }
 
     /** `GET /api/domains`. */
+    @Throws(Exception::class)
     suspend fun domains(): OwnedDomains = client.get("api/domains").decode()
 
     /**
      * `POST /api/domains`: adds a domain, to be verified with its [OwnedDomain.record]. Fails with
      * `invalid_domain`, `domain_taken`, `domain_exists` or `domain_limit`.
      */
+    @Throws(Exception::class)
     suspend fun addDomain(domain: String): OwnedDomain =
         client.post("api/domains") { json(NewDomain(domain)) }.decode<DomainOnly>().domain
 
     /** `POST /api/domains/:id/verify`. Fails with `domain_record_missing` until the record is found. */
+    @Throws(Exception::class)
     suspend fun verifyDomain(id: String): OwnedDomain =
         client.post("${domainPath(id)}/verify") { timeout { requestTimeoutMillis = 20_000 } }.decode<DomainOnly>().domain
 
@@ -145,14 +157,17 @@ class LinkedAccountsApi(private val client: HttpClient) {
      * `POST /api/domains/:id/domain-connect`: a page at the DNS provider that adds the record.
      * Fails with `domain_connect_unsupported` when the provider has none.
      */
+    @Throws(Exception::class)
     suspend fun domainConnect(id: String): String =
         client.post("${domainPath(id)}/domain-connect") { timeout { requestTimeoutMillis = 20_000 } }.decode<SignInPage>().url
 
     /** `PATCH /api/domains/:id`. */
+    @Throws(Exception::class)
     suspend fun setDomainVisible(id: String, visible: Boolean): OwnedDomain =
         client.patch(domainPath(id)) { json(Visibility(visible)) }.decode<DomainOnly>().domain
 
     /** `DELETE /api/domains/:id`. */
+    @Throws(Exception::class)
     suspend fun removeDomain(id: String) {
         client.delete(domainPath(id))
     }

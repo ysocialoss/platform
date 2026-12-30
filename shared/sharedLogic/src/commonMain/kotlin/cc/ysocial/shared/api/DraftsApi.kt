@@ -86,6 +86,7 @@ data class PostDraftInput(
 class DraftsApi(private val client: HttpClient) {
 
     /** `GET /api/drafts`: every draft, most recently saved first. */
+    @Throws(Exception::class)
     suspend fun list(): List<PostDraft> = client.get("api/drafts").decode<DraftList>().drafts
 
     /**
@@ -93,6 +94,7 @@ class DraftsApi(private val client: HttpClient) {
      * `ApiError(429, ...)` when there are too many drafts, or `"invalid_draft_song"` when the song
      * is gone.
      */
+    @Throws(Exception::class)
     suspend fun save(input: PostDraftInput, id: String? = null): PostDraft {
         val body = input.copy(gif = input.gif?.copy(token = null))
         return if (id == null) {
@@ -111,6 +113,7 @@ class DraftsApi(private val client: HttpClient) {
     }
 
     /** `DELETE /api/drafts/:id`. */
+    @Throws(Exception::class)
     suspend fun delete(id: String) {
         client.delete(path(id)) { timeout { requestTimeoutMillis = 10_000 } }
     }

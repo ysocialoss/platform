@@ -22,6 +22,7 @@ import kotlinx.serialization.Serializable
 class NotificationsApi(private val client: HttpClient) {
 
     /** `GET /api/notifications`: newest first. Pass a page's `nextCursor` to get the one after it. */
+    @Throws(Exception::class)
     suspend fun list(cursor: String? = null): NotificationsPage =
         client.get("api/notifications") {
             // Without these the API turns newer kinds into ones older apps know.
@@ -31,6 +32,7 @@ class NotificationsApi(private val client: HttpClient) {
         }.decode()
 
     /** `PUT /api/notifications/:id/read`. Marking one that's already read changes nothing. */
+    @Throws(Exception::class)
     suspend fun markRead(id: String) {
         client.put("api/notifications/${id.encodeURLPathPart()}/read")
     }
@@ -39,6 +41,7 @@ class NotificationsApi(private val client: HttpClient) {
      * `PUT /api/notifications/read`: marks everything up to and including [through] as read. Pass
      * the newest shown notification's `createdAt`, so ones that just arrived stay unread.
      */
+    @Throws(Exception::class)
     suspend fun markAllRead(through: String) {
         client.put("api/notifications/read") {
             contentType(ContentType.Application.Json)

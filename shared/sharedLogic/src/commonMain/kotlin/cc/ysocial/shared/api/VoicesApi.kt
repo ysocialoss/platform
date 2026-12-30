@@ -71,6 +71,7 @@ class VoicesApi(
      * MP4/M4A or WAV ([contentType], e.g. `audio/mp4`). [jobId] is a UUID; pass the same one when
      * retrying. Fails with e.g. `ApiError(400, "voice_too_short")` or `"voice_too_long"`.
      */
+    @Throws(Exception::class)
     suspend fun uploadVoice(bytes: ByteArray, contentType: String, jobId: String): VoiceDraft {
         val first = client.post("api/voices") {
             setBody(ByteArrayContent(bytes, ContentType.parse(contentType)))
@@ -84,6 +85,7 @@ class VoicesApi(
      * `POST /api/voices/audio`: an MP3, WAV, FLAC or M4A file of at most [MAX_AUDIO_BYTES], shown
      * with [fileName] (its extension is dropped). [jobId] is a UUID; pass the same one when retrying.
      */
+    @Throws(Exception::class)
     suspend fun uploadAudio(bytes: ByteArray, contentType: String?, fileName: String, jobId: String): VoiceDraft {
         val first = client.post("api/voices/audio") {
             setBody(
@@ -100,11 +102,13 @@ class VoicesApi(
     }
 
     /** `DELETE /api/voices/jobs/:id`: stops processing an upload that's no longer wanted. */
+    @Throws(Exception::class)
     suspend fun cancelJob(jobId: String) {
         client.delete("api/voices/jobs/${jobId.encodeURLPathPart()}") { timeout { requestTimeoutMillis = 10_000 } }
     }
 
     /** `DELETE /api/voices`: drops a processed voice that won't be posted. */
+    @Throws(Exception::class)
     suspend fun discard(token: String) {
         client.delete("api/voices") {
             contentType(ContentType.Application.Json)

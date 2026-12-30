@@ -21,6 +21,8 @@ import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
+import kotlin.experimental.ExperimentalObjCRefinement
+import kotlin.native.HiddenFromObjC
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -46,17 +48,20 @@ class AuthApi(
 ) {
 
     /** `GET /auth/me` */
+    @Throws(Exception::class)
     suspend fun session(): Session = client.get("auth/me").decode<Session>()
 
     /**
      * `GET /auth/me
      */
+    @Throws(Exception::class)
     suspend fun sessionOnce(): Session =
         client.get("auth/me") {
             retry { noRetry() }
             timeout { requestTimeoutMillis = SESSION_ONCE_TIMEOUT_MS }
         }.decode<Session>()
 
+    @Throws(Exception::class)
     suspend fun onboard(handle: String, pronouns: String, displayName: String): User =
         client.post("auth/profile") {
             contentType(ContentType.Application.Json)
@@ -67,11 +72,13 @@ class AuthApi(
      * `DELETE /auth/me`: deletes a sign-up that wasn't finished, with everything the sign-in
      * brought along. Accounts with a profile are deleted with [AccountApi.deleteAccount].
      */
+    @Throws(Exception::class)
     suspend fun discardSignup() {
         client.delete("auth/me") { timeout { requestTimeoutMillis = SETTING_TIMEOUT_MS } }
         tokenStore?.set(null)
     }
 
+    @Throws(Exception::class)
     suspend fun acceptTerms(version: String) {
         client.post("auth/terms") {
             contentType(ContentType.Application.Json)
@@ -83,6 +90,7 @@ class AuthApi(
     /**
      * `PUT /auth/navigation`.
      */
+    @Throws(Exception::class)
     suspend fun setNavigationItems(userId: String, items: List<NavigationItem>?) {
         client.put("auth/navigation") {
             contentType(ContentType.Application.Json)
@@ -99,6 +107,7 @@ class AuthApi(
      * `PUT /auth/name-paints`
      * [userId] as in [setNavigationItems].
      */
+    @Throws(Exception::class)
     suspend fun setNamePaintsDisabled(userId: String, disabled: Boolean) {
         client.put("auth/name-paints") {
             contentType(ContentType.Application.Json)
@@ -110,6 +119,7 @@ class AuthApi(
     /**
      * `PUT /auth/name-paint-animations`
      */
+    @Throws(Exception::class)
     suspend fun setNamePaintAnimationsDisabled(userId: String, disabled: Boolean) {
         client.put("auth/name-paint-animations") {
             contentType(ContentType.Application.Json)
@@ -126,10 +136,14 @@ class AuthApi(
      * the account), [LiveEvent.Account] (e.g. banned) and [LiveEvent.Resync] (events may have been
      * missed). 
      */
+    // An error can't cross a flow into Swift and would crash the app; Swift uses `approvalStream()` (appleMain).
+    @OptIn(ExperimentalObjCRefinement::class)
+    @HiddenFromObjC
     fun approvalEvents(): Flow<LiveEvent> =
         client.liveEvents("auth/approval/live", reconnect) { it.status == 401 || it.status == 403 }
 
     /** `POST /auth/logout`. */
+    @Throws(Exception::class)
     suspend fun logout() {
         client.post("auth/logout")
         tokenStore?.set(null)
@@ -141,6 +155,7 @@ class AuthApi(
      * Throws `ApiError(400, "invalid_login_code")` when the code is used, expired or doesn't
      * match [verifier]; start a new [AppLogin] then.
      */
+    @Throws(Exception::class)
     suspend fun exchangeLoginCode(code: String, verifier: String) {
         val tokenStore = checkNotNull(tokenStore) { "exchangeLoginCode needs a tokenStore" }
         val response = client.post("auth/app/token") {
@@ -150,9 +165,11 @@ class AuthApi(
         tokenStore.set(response.token)
     }
 
+    @Throws(Exception::class)
     suspend fun stagingPersonas(): List<StagingPersona> =
         client.get("auth/staging/personas").decode<StagingPersonas>().personas
 
+    @Throws(Exception::class)
     suspend fun stagingLogin(persona: String, password: String) {
         val tokenStore = checkNotNull(tokenStore) { "stagingLogin needs a tokenStore" }
         val response = client.post("auth/staging/login") {

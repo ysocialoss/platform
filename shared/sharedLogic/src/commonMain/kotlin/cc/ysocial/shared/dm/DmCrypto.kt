@@ -98,6 +98,7 @@ object DmCrypto {
     }
 
     /** A new device for [userId], with its keys and the signed proof that binds them to the account. */
+    @Throws(Exception::class)
     suspend fun generateDevice(userId: String): LocalDevice {
         val encryption = rsa.keyPairGenerator(2048.bits, SHA256).generateKey()
         val signing = ecdsa.keyPairGenerator(EC.Curve.P256).generateKey()
@@ -112,6 +113,7 @@ object DmCrypto {
     }
 
     /** The recovery file format, also used to keep this device's keys in local storage. */
+    @Throws(Exception::class)
     suspend fun exportRecovery(device: LocalDevice): String =
         recoveryJson.encodeToString(
             RecoveryFile.serializer(),
@@ -130,6 +132,7 @@ object DmCrypto {
      * Opens a recovery file (or stored keys), checking that the keys match each other and the
      * signed proof. Throws [RecoveryFileException] otherwise.
      */
+    @Throws(Exception::class)
     suspend fun importRecovery(text: String): LocalDevice {
         val file = try {
             recoveryJson.decodeFromString(RecoveryFile.serializer(), text)
@@ -156,11 +159,14 @@ object DmCrypto {
         return device
     }
 
+    @Throws(Exception::class)
     suspend fun signApproval(actor: LocalDevice, target: DeviceKeys): String = sign(actor, approvalProof(actor.id, target))
 
+    @Throws(Exception::class)
     suspend fun signRevocation(actor: LocalDevice, targetId: String): String = sign(actor, revocationProof(actor, targetId))
 
     /** Headers for a device-authenticated request. [path] is the exact path and query sent. */
+    @Throws(Exception::class)
     suspend fun deviceAccess(device: LocalDevice, method: String, path: String, binding: String = "", now: Long): Map<String, String> {
         val timestamp = now.toString()
         return mapOf(
@@ -193,6 +199,7 @@ object DmCrypto {
      * through a signed chain back to it, and every removal signed by a verified device.
      * Returns null when the account has no devices of [generation] (default: the newest).
      */
+    @Throws(Exception::class)
     suspend fun verifyDirectory(userId: String, directory: List<DirectoryDevice>, generation: Int? = null): VerifiedDirectory? {
         val certified = directory.filter { it.userId == userId && (it.root || it.approvedBy != null) }
         val current = generation ?: certified.maxOfOrNull { it.generation } ?: 0
@@ -247,6 +254,7 @@ object DmCrypto {
     private fun envelopeLabel(context: Array<Any>, deviceId: String) = transcript("ysocial.dm.envelope", *context, deviceId)
 
     /** Encrypts [text] once and wraps its key for each of [recipients] (include the sender's own devices). */
+    @Throws(Exception::class)
     suspend fun encryptMessage(
         conversationId: String,
         id: String,
@@ -275,6 +283,7 @@ object DmCrypto {
     }
 
     /** Checks the sender's signature and opens the message with this device's envelope. */
+    @Throws(Exception::class)
     suspend fun decryptMessage(conversationId: String, recipient: LocalDevice, sender: DeviceKeys, message: WireMessage): String {
         val envelope = message.envelope
         if (message.version != VERSION || message.senderId != sender.userId || message.senderDeviceId != sender.id || envelope == null)
@@ -298,12 +307,14 @@ object DmCrypto {
      * Re-wraps a message key that [actor] can open for [target], another device of the same
      * account (backfill). The body stays as it is; only a new envelope is made.
      */
+    @Throws(Exception::class)
     suspend fun rewrapEnvelope(actor: LocalDevice, target: DeviceKeys, message: BackfillMessage): String {
         if (target.userId != actor.userId) throw DeviceTrustException("The message could not be shared with this device.")
         return rewrapForMember(actor, target, message)
     }
 
     /** [rewrapEnvelope] for another member's device: a group's history for someone who joined later. */
+    @Throws(Exception::class)
     suspend fun rewrapForMember(actor: LocalDevice, target: DeviceKeys, message: BackfillMessage): String {
         if (message.version != VERSION || target.id == actor.id)
             throw DeviceTrustException("The message could not be shared with this device.")
@@ -333,6 +344,7 @@ object DmCrypto {
      * body (encrypted with it); only [EncryptedFile.data] is uploaded. Files pass [binding]
      * ([fileBinding]); voice messages are sent without one.
      */
+    @Throws(Exception::class)
     suspend fun encryptFile(bytes: ByteArray, binding: ByteArray? = null): EncryptedFile {
         val rawKey = CryptoRand.Default.nextBytes(ByteArray(32))
         val iv = CryptoRand.Default.nextBytes(ByteArray(12))
@@ -346,6 +358,7 @@ object DmCrypto {
     }
 
     /** Opens an attachment from [encryptFile]. Throws [DmCryptoException] if it was altered or the key is wrong. */
+    @Throws(Exception::class)
     suspend fun decryptFile(data: ByteArray, key: String, iv: String, binding: ByteArray? = null): ByteArray =
         cryptoOperation("The file could not be decrypted.") {
             val rawKey = decode(key)

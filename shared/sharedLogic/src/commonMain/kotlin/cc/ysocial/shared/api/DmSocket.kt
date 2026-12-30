@@ -9,6 +9,8 @@ import io.ktor.http.URLProtocol
 import io.ktor.http.appendPathSegments
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
+import kotlin.experimental.ExperimentalObjCRefinement
+import kotlin.native.HiddenFromObjC
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
@@ -66,6 +68,9 @@ class DmSocket(
      * Connects while collected and reconnects after drops, with backoff. Fails with an
      * [ApiError] (401 or 403) when the account may not connect; collect again after signing in.
      */
+    // An error can't cross a flow into Swift and would crash the app; Swift uses `stream()` (appleMain).
+    @OptIn(ExperimentalObjCRefinement::class)
+    @HiddenFromObjC
     fun events(): Flow<DmEvent> = channelFlow {
         var failures = 0
         while (true) {

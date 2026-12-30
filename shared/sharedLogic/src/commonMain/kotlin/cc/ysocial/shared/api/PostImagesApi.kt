@@ -33,6 +33,7 @@ class PostImagesApi(private val client: HttpClient) {
      * checks it before answering, which takes a moment. Fails with e.g.
      * `ApiError(429, "post_image_draft_limit")` (too many unsent images) or `"upload_rejected"`.
      */
+    @Throws(Exception::class)
     suspend fun upload(bytes: ByteArray, fileName: String?): UploadedImage =
         client.post("api/post-images") {
             setBody(ByteArrayContent(bytes, ContentType.Application.OctetStream))
@@ -41,6 +42,7 @@ class PostImagesApi(private val client: HttpClient) {
         }.decode()
 
     /** `DELETE /api/post-images/:id`: drops an image that won't be posted. Errors throw [cc.ysocial.shared.network.ApiError]. */
+    @Throws(Exception::class)
     suspend fun discard(id: String) {
         client.delete("api/post-images/${id.encodeURLPathPart()}") {
             timeout { requestTimeoutMillis = 10_000 }

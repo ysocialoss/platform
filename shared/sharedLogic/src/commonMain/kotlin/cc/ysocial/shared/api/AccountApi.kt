@@ -70,6 +70,7 @@ class AccountApi(private val client: HttpClient) {
      * `PATCH /api/profiles/me`. Only fields that differ from [before] are sent. Fails with
      * `ApiError(409, "handle_taken")` or `ApiError(400, "invalid_profile")`.
      */
+    @Throws(Exception::class)
     suspend fun updateProfile(before: ProfileDetails, after: ProfileDetails): ProfileDetails =
         client.patch("api/profiles/me") {
             contentType(ContentType.Application.Json)
@@ -85,14 +86,17 @@ class AccountApi(private val client: HttpClient) {
         }.decode()
 
     /** `GET /api/profiles/:handle/availability`: whether nobody uses [handle] yet. */
+    @Throws(Exception::class)
     suspend fun handleAvailable(handle: String): Boolean =
         client.get("api/profiles/${handle.encodeURLPathPart()}/availability").decode<Availability>().available
 
     /** `GET /api/profiles/pronouns/recommendations`. */
+    @Throws(Exception::class)
     suspend fun pronounSuggestions(): PronounSuggestions =
         client.get("api/profiles/pronouns/recommendations").decode()
 
     /** `PUT /api/avatars/me`: the new profile picture, as a square PNG of up to 512 pixels. Returns its URL. */
+    @Throws(Exception::class)
     suspend fun uploadAvatar(png: ByteArray): String =
         client.put("api/avatars/me") {
             setBody(ByteArrayContent(png, ContentType.Image.PNG))
@@ -100,13 +104,16 @@ class AccountApi(private val client: HttpClient) {
         }.decode<AvatarResponse>().avatarUrl
 
     /** `GET /api/avatars/recent`: earlier profile pictures, newest first. */
+    @Throws(Exception::class)
     suspend fun recentAvatars(): List<RecentAvatar> = client.get("api/avatars/recent").decode<RecentAvatars>().avatars
 
     /** `POST /api/avatars/recent/:id`: uses an earlier picture again. Returns its URL. */
+    @Throws(Exception::class)
     suspend fun useRecentAvatar(id: String): String =
         client.post("api/avatars/recent/${id.encodeURLPathPart()}").decode<AvatarResponse>().avatarUrl
 
     /** `DELETE /api/avatars/recent/:id`. */
+    @Throws(Exception::class)
     suspend fun deleteRecentAvatar(id: String) {
         client.delete("api/avatars/recent/${id.encodeURLPathPart()}")
     }
@@ -115,6 +122,7 @@ class AccountApi(private val client: HttpClient) {
      * `PUT /api/banners/me`: an image or GIF of at most [MAX_BANNER_BYTES], and the part of it to
      * show, as fractions of its size. Returns the banner's URL.
      */
+    @Throws(Exception::class)
     suspend fun uploadBanner(image: ByteArray, mimeType: String, crop: BannerCrop): String =
         client.put("api/banners/me") {
             parameter("crop", HttpClientFactory.json.encodeToString(BannerCrop.serializer(), crop))
@@ -123,6 +131,7 @@ class AccountApi(private val client: HttpClient) {
         }.decode<BannerResponse>().bannerUrl
 
     /** `POST /api/banners/gifs`: uses a GIF found with [GifsApi], by its token. Returns the banner's URL. */
+    @Throws(Exception::class)
     suspend fun setBannerGif(token: String, crop: BannerCrop): String =
         client.post("api/banners/gifs") {
             contentType(ContentType.Application.Json)
@@ -131,6 +140,7 @@ class AccountApi(private val client: HttpClient) {
         }.decode<BannerResponse>().bannerUrl
 
     /** `DELETE /api/banners/me`. */
+    @Throws(Exception::class)
     suspend fun removeBanner() {
         client.delete("api/banners/me")
     }
@@ -139,6 +149,7 @@ class AccountApi(private val client: HttpClient) {
      * `GET /api/me/export`: everything the server has about the account, as a ZIP. Fails with
      * `ApiError(429, "export_rate_limited")` when asked again within 15 minutes.
      */
+    @Throws(Exception::class)
     suspend fun exportData(): DataExport {
         val response = client.get("api/me/export") {
             // Each try counts against the limit.
@@ -153,6 +164,7 @@ class AccountApi(private val client: HttpClient) {
      * `DELETE /api/profiles/me`: deletes the account for good. [handle] must be the account's own,
      * as a confirmation: `ApiError(400, "invalid_confirmation")` otherwise.
      */
+    @Throws(Exception::class)
     suspend fun deleteAccount(handle: String) {
         client.delete("api/profiles/me") {
             contentType(ContentType.Application.Json)

@@ -42,14 +42,17 @@ class DmApi(private val client: HttpClient, private val clock: () -> Long = { Cl
     // ---- Devices ----
 
     /** The account's devices, including pending ones from the last 15 minutes. */
+    @Throws(Exception::class)
     suspend fun devices(): List<DirectoryDevice> = call(HttpMethod.Get, "/devices").decode<DeviceList>().devices
 
     /** Registers this device: the account's first becomes its root, later ones wait for approval. */
+    @Throws(Exception::class)
     suspend fun register(device: LocalDevice, label: String, kind: String) {
         call(HttpMethod.Post, "/devices", registration(device, label, kind).toString())
     }
 
     /** Registers a recovery key's device; an active device then approves it ([approve]). */
+    @Throws(Exception::class)
     suspend fun registerRecovery(device: LocalDevice) {
         val body = buildJsonObject {
             put("id", device.id)
@@ -66,12 +69,14 @@ class DmApi(private val client: HttpClient, private val clock: () -> Long = { Cl
      * Starts a new chat identity with [device] as its root, retiring every earlier device. Only
      * for when every verified device is lost; [previousRootId] is the root being replaced.
      */
+    @Throws(Exception::class)
     suspend fun reset(device: LocalDevice, label: String, kind: String, previousRootId: String) {
         val body = JsonObject(registration(device, label, kind) + ("previousRootId" to JsonPrimitive(previousRootId)))
         call(HttpMethod.Post, "/devices/reset", body.toString())
     }
 
     /** Renames or re-types one of the account's devices, signed by [actor]. */
+    @Throws(Exception::class)
     suspend fun updateDevice(actor: LocalDevice, targetId: String, label: String? = null, kind: String? = null) {
         require(label != null || kind != null)
         signed(HttpMethod.Patch, "/devices/$targetId", actor) {
@@ -81,26 +86,31 @@ class DmApi(private val client: HttpClient, private val clock: () -> Long = { Cl
     }
 
     /** Approves another device of this account, signed by [actor]. */
+    @Throws(Exception::class)
     suspend fun approve(actor: LocalDevice, target: DeviceKeys) {
         call(HttpMethod.Post, "/devices/${target.id}/approve", deviceAction(actor.id, DmCrypto.signApproval(actor, target)))
     }
 
     /** Removes one of the account's devices, signed by [actor]. */
+    @Throws(Exception::class)
     suspend fun revoke(actor: LocalDevice, targetId: String) {
         call(HttpMethod.Post, "/devices/$targetId/revoke", deviceAction(actor.id, DmCrypto.signRevocation(actor, targetId)))
     }
 
     /** Messages [actor] can open that [targetId] can't yet, 100 at a time, oldest first. */
+    @Throws(Exception::class)
     suspend fun backfill(actor: LocalDevice, targetId: String, after: String? = null): BackfillPage =
         call(HttpMethod.Get, "/devices/$targetId/backfill?device=${actor.id}" + (after?.let { "&after=$it" } ?: ""), device = actor).decode()
 
     /** Stores re-wrapped envelopes for [targetId]; returns how many were new. */
+    @Throws(Exception::class)
     suspend fun uploadEnvelopes(actor: LocalDevice, targetId: String, items: List<EnvelopeItem>): Int {
         return call(HttpMethod.Post, "/devices/$targetId/envelopes", envelopes(actor, items), actor, DmCrypto.envelopeBinding(items))
             .decode<Stored>().stored
     }
 
     /** Like [backfill], for a group member's device: the group's messages from before they joined. */
+    @Throws(Exception::class)
     suspend fun groupBackfill(actor: LocalDevice, conversationId: String, targetId: String, after: String? = null): BackfillPage =
         call(
             HttpMethod.Get,
@@ -109,6 +119,7 @@ class DmApi(private val client: HttpClient, private val clock: () -> Long = { Cl
         ).decode()
 
     /** Like [uploadEnvelopes], for a group member's device. */
+    @Throws(Exception::class)
     suspend fun uploadGroupEnvelopes(actor: LocalDevice, conversationId: String, targetId: String, items: List<EnvelopeItem>): Int =
         call(
             HttpMethod.Post,
@@ -127,14 +138,17 @@ class DmApi(private val client: HttpClient, private val clock: () -> Long = { Cl
 
     // ---- Preferences ----
 
+    @Throws(Exception::class)
     suspend fun preferences(): DmPreferences = call(HttpMethod.Get, "/preferences").decode()
 
     /** Read receipts both ways: off hides yours from others and theirs from you. */
+    @Throws(Exception::class)
     suspend fun setReadReceipts(enabled: Boolean) {
         call(HttpMethod.Put, "/preferences/read-receipts", buildJsonObject { put("enabled", enabled) }.toString())
     }
 
     /** Turns Messages on or off for the account. Off, nobody can message it. */
+    @Throws(Exception::class)
     suspend fun setMessaging(device: LocalDevice, enabled: Boolean) {
         val body = buildJsonObject { put("deviceId", device.id); put("enabled", enabled) }
         call(HttpMethod.Put, "/preferences", body.toString(), device, if (enabled) "on" else "off")
@@ -142,29 +156,36 @@ class DmApi(private val client: HttpClient, private val clock: () -> Long = { Cl
 
     // ---- Conversations ----
 
+    @Throws(Exception::class)
     suspend fun conversations(device: LocalDevice): List<Conversation> =
         call(HttpMethod.Get, "/conversations?device=${device.id}", device = device).decode<ConversationList>().conversations
 
+    @Throws(Exception::class)
     suspend fun unread(): DmUnread = call(HttpMethod.Get, "/unread").decode()
 
     /** The messages of a conversation that haven't been read yet, by id. */
+    @Throws(Exception::class)
     suspend fun unreadMessages(conversationId: String): List<String> =
         call(HttpMethod.Get, "/conversations/$conversationId/unread-messages").decode<Ids>().ids
 
     /** Marks everything read, in the chats the viewer is in. Requests stay. Sends no receipts. */
+    @Throws(Exception::class)
     suspend fun readAll(device: LocalDevice) {
         signed(HttpMethod.Put, "/read", device) {}
     }
 
     /** The conversations the viewer muted, by id. */
+    @Throws(Exception::class)
     suspend fun muted(): List<String> = call(HttpMethod.Get, "/muted").decode<Ids>().ids
 
     /** Muted, a conversation sends no notifications and doesn't ring. */
+    @Throws(Exception::class)
     suspend fun setMuted(conversationId: String, muted: Boolean) {
         call(HttpMethod.Put, "/conversations/$conversationId/mute", buildJsonObject { put("muted", muted) }.toString())
     }
 
     /** Opens (or finds) the direct chat with [handle]; returns its id and the peer's user id. */
+    @Throws(Exception::class)
     suspend fun open(handle: String, device: LocalDevice): Pair<String, String?> {
         val normalized = normalizeHandle(handle)
         val body = buildJsonObject { put("handle", normalized); put("deviceId", device.id) }
@@ -173,16 +194,19 @@ class DmApi(private val client: HttpClient, private val clock: () -> Long = { Cl
     }
 
     /** Starts a group with up to 9 others (they're invited); returns its id. */
+    @Throws(Exception::class)
     suspend fun createGroup(handles: List<String>, name: String?, device: LocalDevice): String =
         signed(HttpMethod.Post, "/conversations", device) {
             putJsonArray("handles") { handles.map(::normalizeHandle).distinct().forEach { add(JsonPrimitive(it)) } }
             put("name", name?.trim()?.takeIf { it.isNotEmpty() }?.let(::JsonPrimitive) ?: JsonNull)
         }.decode<OpenedConversation>().id
 
+    @Throws(Exception::class)
     suspend fun context(conversationId: String, device: LocalDevice): ConversationContextResponse =
         call(HttpMethod.Get, "/conversations/$conversationId?device=${device.id}", device = device).decode()
 
     /** Accepts or declines a message request or group invite. Declining a direct chat blocks it. */
+    @Throws(Exception::class)
     suspend fun respondToInvite(conversationId: String, device: LocalDevice, accept: Boolean) {
         val response = if (accept) "accepted" else "declined"
         val body = buildJsonObject { put("deviceId", device.id); put("response", response) }
@@ -190,38 +214,45 @@ class DmApi(private val client: HttpClient, private val clock: () -> Long = { Cl
     }
 
     /** Hides a conversation from the list until a new message arrives. */
+    @Throws(Exception::class)
     suspend fun close(conversationId: String, device: LocalDevice) {
         call(HttpMethod.Post, "/conversations/$conversationId/close", deviceOnly(device), device, binding = "close")
     }
 
     /** Undoes declining a direct chat (only the person who declined can). */
+    @Throws(Exception::class)
     suspend fun unblock(conversationId: String, device: LocalDevice) {
         call(HttpMethod.Post, "/conversations/$conversationId/unblock", deviceOnly(device), device, binding = "unblock")
     }
 
     // ---- Groups (owners) ----
 
+    @Throws(Exception::class)
     suspend fun rename(conversationId: String, name: String?, device: LocalDevice) {
         signed(HttpMethod.Put, "/conversations/$conversationId", device) {
             put("name", name?.trim()?.takeIf { it.isNotEmpty() }?.let(::JsonPrimitive) ?: JsonNull)
         }
     }
 
+    @Throws(Exception::class)
     suspend fun addMembers(conversationId: String, handles: List<String>, device: LocalDevice) {
         signed(HttpMethod.Post, "/conversations/$conversationId/members", device) {
             putJsonArray("handles") { handles.map(::normalizeHandle).distinct().forEach { add(JsonPrimitive(it)) } }
         }
     }
 
+    @Throws(Exception::class)
     suspend fun removeMember(conversationId: String, userId: String, device: LocalDevice) {
         signed(HttpMethod.Delete, "/conversations/$conversationId/members/$userId", device) {}
     }
 
     /** Makes [userId] an owner too. Groups can have several owners; this can't be undone by another owner. */
+    @Throws(Exception::class)
     suspend fun makeOwner(conversationId: String, userId: String, device: LocalDevice) {
         signed(HttpMethod.Put, "/conversations/$conversationId/members/$userId/role", device) { put("role", "owner") }
     }
 
+    @Throws(Exception::class)
     suspend fun leave(conversationId: String, device: LocalDevice) {
         signed(HttpMethod.Post, "/conversations/$conversationId/leave", device) {}
     }
@@ -229,6 +260,7 @@ class DmApi(private val client: HttpClient, private val clock: () -> Long = { Cl
     // ---- Messages ----
 
     /** The newest page, or the page [before] / [after] a sequence number. Oldest first. */
+    @Throws(Exception::class)
     suspend fun messages(conversationId: String, device: LocalDevice, before: String? = null, after: String? = null): MessagePage {
         val cursor = when {
             before != null -> "&before=$before"
@@ -238,11 +270,13 @@ class DmApi(private val client: HttpClient, private val clock: () -> Long = { Cl
         return call(HttpMethod.Get, "/conversations/$conversationId/messages?device=${device.id}$cursor", device = device).decode()
     }
 
+    @Throws(Exception::class)
     suspend fun message(conversationId: String, messageId: String, device: LocalDevice): WireMessage =
         call(HttpMethod.Get, "/conversations/$conversationId/messages/$messageId?device=${device.id}", device = device)
             .decode<SingleMessage>().message
 
     /** Marks up to 40 messages read (clears notifications, sends receipts). */
+    @Throws(Exception::class)
     suspend fun read(conversationId: String, device: LocalDevice, messageIds: List<String>) {
         if (messageIds.isEmpty()) return
         val ids = messageIds.takeLast(40)
@@ -254,28 +288,33 @@ class DmApi(private val client: HttpClient, private val clock: () -> Long = { Cl
     }
 
     /** Sends an encrypted message; the signature inside authenticates it. Retrying the same message is safe. */
+    @Throws(Exception::class)
     suspend fun send(conversationId: String, message: EncryptedMessage) {
         call(HttpMethod.Post, "/conversations/$conversationId/messages", bodyJson.encodeToString(EncryptedMessage.serializer(), message))
     }
 
     /** Replaces one of the viewer's messages with a new encryption under the same id. */
+    @Throws(Exception::class)
     suspend fun edit(conversationId: String, message: EncryptedMessage) {
         val body = bodyJson.encodeToString(EncryptedMessage.serializer(), message.copy(attachmentId = null))
         call(HttpMethod.Put, "/conversations/$conversationId/messages/${message.id}", body)
     }
 
     /** Deletes a message for everyone (the sender's own; group owners can delete any). */
+    @Throws(Exception::class)
     suspend fun remove(conversationId: String, messageId: String) {
         call(HttpMethod.Delete, "/conversations/$conversationId/messages/$messageId")
     }
 
     /** Sets the viewer's reaction (one emoji), or removes it with null. */
+    @Throws(Exception::class)
     suspend fun react(conversationId: String, messageId: String, emoji: String?) {
         val body = buildJsonObject { put("emoji", emoji?.let(::JsonPrimitive) ?: JsonNull) }
         call(HttpMethod.Put, "/conversations/$conversationId/messages/$messageId/reaction", body.toString())
     }
 
     /** Votes for a poll option (0-based), or removes the vote with null. */
+    @Throws(Exception::class)
     suspend fun vote(conversationId: String, messageId: String, option: Int?) {
         val body = buildJsonObject { put("option", option?.let(::JsonPrimitive) ?: JsonNull) }
         call(HttpMethod.Put, "/conversations/$conversationId/messages/$messageId/vote", body.toString())
@@ -287,6 +326,7 @@ class DmApi(private val client: HttpClient, private val clock: () -> Long = { Cl
      * Uploads an encrypted attachment ([DmCrypto.encryptFile]) under [attachmentId]; send the
      * message with that id within 50 minutes. [onProgress] gets 0..1.
      */
+    @Throws(Exception::class)
     suspend fun upload(
         conversationId: String,
         device: LocalDevice,
@@ -310,6 +350,7 @@ class DmApi(private val client: HttpClient, private val clock: () -> Long = { Cl
     }
 
     /** The encrypted bytes of an attachment; open them with [DmCrypto.decryptFile]. */
+    @Throws(Exception::class)
     suspend fun download(conversationId: String, attachmentId: String): ByteArray =
         client.request("api/dms/conversations/$conversationId/attachments/$attachmentId") {
             method = HttpMethod.Get
@@ -319,22 +360,26 @@ class DmApi(private val client: HttpClient, private val clock: () -> Long = { Cl
     // ---- Link previews ----
 
     /** A preview card for an https link, or null when the site has none. */
+    @Throws(Exception::class)
     suspend fun linkPreview(url: String): LinkPreview? =
         call(HttpMethod.Get, "/link-preview?url=${url.encodeURLParameter()}").decode<LinkPreviewList>().previews.firstOrNull()
 
     /** The API path of a preview's image or icon (needs the session, like the other calls). */
+    @Throws(Exception::class)
     fun linkPreviewAssetPath(kind: String, url: String, key: String): String {
         require(kind == "image" || kind == "icon")
         return "/api/dms/link-preview-$kind?url=${url.encodeURLParameter()}&key=${key.encodeURLParameter()}"
     }
 
     /** A preview's image or icon bytes (the request carries the session). */
+    @Throws(Exception::class)
     suspend fun linkPreviewAsset(kind: String, url: String, key: String): ByteArray =
         client.request(linkPreviewAssetPath(kind, url, key).removePrefix("/")) { method = HttpMethod.Get }.readRawBytes()
 
     // ---- Notifications ----
 
     /** The message a `dm_message` notification is about, or null if it can't be previewed. */
+    @Throws(Exception::class)
     suspend fun notificationPreview(notificationId: String, device: LocalDevice): NotificationPreview? {
         val response = call(HttpMethod.Get, "/notification-previews/$notificationId?device=${device.id}", device = device)
         return if (response.status == HttpStatusCode.NoContent) null else response.decode()

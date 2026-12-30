@@ -22,6 +22,7 @@ class ProfilesApi(private val client: HttpClient) {
     /**
      * `GET /api/profiles/:handle`. Throws `ApiError(404, "profile_not_found")` for unknown handles.
      */
+    @Throws(Exception::class)
     suspend fun profile(handle: String): ProfilePage =
         client.get(path(handle)).decode<ProfilePage>()
 
@@ -29,12 +30,14 @@ class ProfilesApi(private val client: HttpClient) {
      * `GET /api/profiles/:handle/card`: the profile without its tabs, e.g. for a link to it.
      * Throws `ApiError(404, "profile_not_found")` for unknown handles.
      */
+    @Throws(Exception::class)
     suspend fun card(handle: String): ProfileCard = client.get(path(handle) + "/card").decode()
 
     /**
      * `GET /api/profiles/:handle/followers` or `.../following`: one page of up to 50 people, most
      * recently followed first. Pass the previous page's `nextCursor` for the next one.
      */
+    @Throws(Exception::class)
     suspend fun connections(handle: String, list: ConnectionList, cursor: String? = null): ConnectionsPage =
         client.get(path(handle) + "/" + list.path) { cursor?.let { parameter("cursor", it) } }.decode()
 
@@ -42,6 +45,7 @@ class ProfilesApi(private val client: HttpClient) {
      * `GET /api/profiles/:handle/timeline`: the next page of [tab], from the [cursor] in
      * [ProfilePage.nextCursors]. Add it with [ProfilePage.plus].
      */
+    @Throws(Exception::class)
     suspend fun timeline(handle: String, tab: ProfileTimelineTab, cursor: String): ProfileTimelinePage =
         client.get(path(handle) + "/timeline") {
             parameter("tab", tab.path)
@@ -52,14 +56,17 @@ class ProfilesApi(private val client: HttpClient) {
      * `GET /api/connections/twitch/live`: which of [handles] are live on Twitch, with their Twitch
      * login. At most 50 at once; the server checks about once a minute.
      */
+    @Throws(Exception::class)
     suspend fun twitchLive(handles: List<String>): Map<String, String> =
         client.get("api/connections/twitch/live") { parameter("handles", handles.joinToString(",")) }
             .decode<TwitchLive>().live.mapValues { it.value.login }
 
     /** `PUT /api/profiles/:handle/follow`. Needs a signed-in, approved account. */
+    @Throws(Exception::class)
     suspend fun follow(handle: String): FollowState = client.put(path(handle) + "/follow").decode()
 
     /** `DELETE /api/profiles/:handle/follow`. */
+    @Throws(Exception::class)
     suspend fun unfollow(handle: String): FollowState = client.delete(path(handle) + "/follow").decode()
 
     @Serializable

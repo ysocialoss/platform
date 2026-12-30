@@ -52,17 +52,21 @@ data class InviteCheck(val valid: Boolean, val inviter: InvitePerson? = null)
 class InvitesApi(private val client: HttpClient) {
 
     /** `GET /api/invites`. */
+    @Throws(Exception::class)
     suspend fun list(): InviteList = client.get("api/invites").decode()
 
     /** `POST /api/invites`. Fails with `ApiError(409, "invite_limit_reached")` when none are left. */
+    @Throws(Exception::class)
     suspend fun create(): Invite = client.post("api/invites").decode()
 
     /** `DELETE /api/invites/:id`: the link stops working. It still counts as used. */
+    @Throws(Exception::class)
     suspend fun revoke(id: String) {
         client.delete("api/invites/${id.encodeURLPathPart()}")
     }
 
     /** `GET /api/invites/:code`, for anyone. */
+    @Throws(Exception::class)
     suspend fun check(code: String): InviteCheck = client.get("api/invites/${code.encodeURLPathPart()}").decode()
 
     /**
@@ -70,6 +74,7 @@ class InvitesApi(private val client: HttpClient) {
      * `invite_invalid` or `already_approved`. Someone new signs in with the invite instead:
      * [AppLogin.start].
      */
+    @Throws(Exception::class)
     suspend fun redeem(code: String) {
         client.post("api/invites/redeem") {
             contentType(ContentType.Application.Json)

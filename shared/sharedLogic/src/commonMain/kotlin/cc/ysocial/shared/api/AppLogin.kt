@@ -28,6 +28,7 @@ class AppLogin private constructor(
         private val base64Url = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT)
 
         /** [invite] is the code of an invite link, which lets a new account in without waiting. */
+        @Throws(Exception::class)
         fun start(baseUrl: String, redirectUri: String, invite: String? = null): AppLogin {
             val verifier = base64Url.encode(CryptoRand.Default.nextBytes(ByteArray(32)))
             val url = URLBuilder(baseUrl).apply {
@@ -39,6 +40,7 @@ class AppLogin private constructor(
             return AppLogin(url, verifier)
         }
 
+        @Throws(Exception::class)
         fun parseRedirect(redirectUrl: String): AppLoginResult {
             val parameters = Url(redirectUrl).parameters
             parameters["code"]?.let { return AppLoginResult.Success(it, parameters["onboarding"] == "1") }

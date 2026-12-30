@@ -34,9 +34,11 @@ class PresenceApi(private val client: HttpClient) {
     private var mobileUnsupported = false
 
     /** `GET /api/presence`: the status the viewer chose. */
+    @Throws(Exception::class)
     suspend fun status(): PresenceStatus = client.get("api/presence").decode<Status>().status
 
     /** `PUT /api/presence`. Their other devices hear about it over the DM socket (`status`). */
+    @Throws(Exception::class)
     suspend fun setStatus(status: PresenceStatus) {
         client.put("api/presence") {
             contentType(ContentType.Application.Json)
@@ -48,6 +50,7 @@ class PresenceApi(private val client: HttpClient) {
      * `POST /api/presence/seen`: the viewer is using the app, or left it open ([away]). They count as
      * offline [SEEN_SECONDS] after the last one, so send it every [HEARTBEAT_SECONDS].
      */
+    @Throws(Exception::class)
     suspend fun seen(away: Boolean, mobile: Boolean = false) {
         if (mobile && !mobileUnsupported) {
             try {
@@ -68,8 +71,10 @@ class PresenceApi(private val client: HttpClient) {
     }
 
     /** `GET /api/presence/users?ids=`: the status of up to [MAX_USERS] people. Only friends are in the answer. */
+    @Throws(Exception::class)
     suspend fun users(ids: List<String>): Map<String, PresenceStatus> = lookup(ids).statuses
 
+    @Throws(Exception::class)
     suspend fun lookup(ids: List<String>): PresenceLookup {
         require(ids.size <= MAX_USERS) { "At most $MAX_USERS people at once" }
         val found = client.get("api/presence/users") { parameter("ids", ids.joinToString(",")) }.decode<Users>()

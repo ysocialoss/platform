@@ -5,6 +5,8 @@ plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidMultiplatformLibrary)
     alias(libs.plugins.kotlinSerialization)
+    // Makes the Apple framework pleasant from Swift: flows as AsyncSequence, exhaustive sealed classes.
+    alias(libs.plugins.skie)
     `maven-publish`
 }
 
@@ -28,13 +30,14 @@ kotlin {
     listOf(
         iosArm64() to "iphoneos",
         iosSimulatorArm64() to "iphonesimulator",
-    ).forEach { (iosTarget, swiftPlatform) ->
-        iosTarget.binaries.framework {
+        macosArm64() to "macosx",
+    ).forEach { (appleTarget, swiftPlatform) ->
+        appleTarget.binaries.framework {
             baseName = "SharedLogic"
             isStatic = true
             xcf.add(this)
         }
-        if (macHost) iosTarget.binaries.all { linkerOpts("-L${swiftLibraries.get()}/$swiftPlatform") }
+        if (macHost) appleTarget.binaries.all { linkerOpts("-L${swiftLibraries.get()}/$swiftPlatform") }
     }
     js {
         outputModuleName = "sharedLogic"
@@ -82,7 +85,7 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.ktor.client.okhttp)
         }
-        iosMain.dependencies {
+        appleMain.dependencies {
             implementation(libs.ktor.client.darwin)
             // RSA-OAEP with a label (DM key envelopes): Apple's Security framework can't do it.
             implementation(libs.cryptography.provider.openssl3.prebuilt)
@@ -91,6 +94,12 @@ kotlin {
             implementation(libs.wrappers.browser)
             implementation(libs.ktor.client.js)
         }
+    }
+}
+
+skie {
+    analytics {
+        enabled.set(false)
     }
 }
 
@@ -113,7 +122,7 @@ publishing {
 }
 
 // The Kotlin plugin registers Xcode checks that expect an app at iosApp/iosApp.xcodeproj.
-// This repo is a library only (the iOS app consumes the SharedLogic framework from elsewhere),
+// This repo is a library only (../apple consumes the SharedLogic framework),
 // so skip those checks unless such a project exists.
 val xcodeProjectExists = rootProject.file("iosApp/iosApp.xcodeproj/project.pbxproj").exists()
 tasks.matching { it.name == "convertPbxprojToJson" || it.name == "checkXcodeProjectConfiguration" }

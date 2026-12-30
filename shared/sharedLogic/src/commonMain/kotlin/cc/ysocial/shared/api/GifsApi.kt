@@ -32,6 +32,7 @@ data class GifPage(val items: List<GifItem> = emptyList(), val hasNext: Boolean 
  */
 class GifsApi(private val client: HttpClient) {
     /** `POST /api/banners/gifs/search`, pages from 1. */
+    @Throws(Exception::class)
     suspend fun search(query: String, page: Int = 1): GifPage =
         client.post("api/banners/gifs/search") {
             contentType(ContentType.Application.Json)

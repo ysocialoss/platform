@@ -16,15 +16,18 @@ import io.ktor.http.encodeURLPathPart
 class BlocksApi(private val client: HttpClient) {
 
     /** `GET /api/blocks`: who the viewer blocked, last blocked first. */
+    @Throws(Exception::class)
     suspend fun blocked(): BlockedUsers = client.get("api/blocks").decode()
 
     /**
      * `PUT /api/blocks/:handle`. Also removes follows between the two. Fails with
      * `ApiError(404, "profile_not_found")` and `ApiError(409, "cannot_block_self")`.
      */
+    @Throws(Exception::class)
     suspend fun block(handle: String): BlockState = client.put(path(handle)).decode()
 
     /** `DELETE /api/blocks/:handle`. Follows removed by blocking don't come back. */
+    @Throws(Exception::class)
     suspend fun unblock(handle: String): BlockState = client.delete(path(handle)).decode()
 
     private fun path(handle: String) = "api/blocks/${handle.encodeURLPathPart()}"
