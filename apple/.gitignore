@@ -52,3 +52,22 @@ xcuserdata/
 **/xcshareddata/WorkspaceSettings.xcsettings
 
 # End of https://www.toptal.com/developers/gitignore/api/macos,xcodexsxss
+
+# New Xcode project format
+!*.xcodeproj/project.xcproj
+
+# Build output
+build/
+DerivedData/
+.build/
+*.ipa
+*.dSYM
+*.dSYM.zip
+*.xcresult
+*.xcarchive
+
+# Signing: never commit
+*.p8
+*.p12
+*.mobileprovision
+*.provisionprofile
