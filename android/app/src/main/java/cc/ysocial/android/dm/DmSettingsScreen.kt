@@ -53,8 +53,10 @@ import cc.ysocial.android.post.timeAgo
 import cc.ysocial.shared.dm.DeviceState
 import cc.ysocial.shared.dm.DirectoryDevice
 import cc.ysocial.shared.dm.DmCrypto
-import cc.ysocial.shared.dm.RecoveryKey
 import com.composables.icons.lucide.R as LucideR
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -86,7 +88,7 @@ fun rememberRecoverySaver(dm: DmController): () -> Unit {
             }
         }
     }
-    return { dm.prepareRecovery { launcher.launch(RecoveryKey.FILE_NAME) } }
+    return { dm.prepareRecovery { launcher.launch(it.fileName(dm.handle, SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()))) } }
 }
 
 /** "Use recovery key": approves this phone with a saved key file. */

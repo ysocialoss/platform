@@ -136,9 +136,10 @@ function useDeviceBackfill(state: State): Backfill {
 }
 
 export function DmDeviceGate({
-  userId, managingDevices, loading, children,
+  userId, handle, managingDevices, loading, children,
 }: {
   userId: string;
+  handle: string;
   managingDevices: boolean;
   loading: ReactNode;
   children: (device: LocalDevice, pendingCount: number) => ReactNode;
@@ -182,11 +183,11 @@ export function DmDeviceGate({
 
   if (state.kind === "ready") {
     return managingDevices
-      ? <DeviceSettings state={state} refresh={refreshNow} backfill={backfill} />
+      ? <DeviceSettings state={state} handle={handle} refresh={refreshNow} backfill={backfill} />
       : children(state.device, state.requests.length);
   }
   if (state.kind === "loading" && !refreshError) return loading;
-  if (state.kind === "recovery-setup") return <RecoveryRequiredScreen actor={state.device} onDone={refreshNow} />;
+  if (state.kind === "recovery-setup") return <RecoveryRequiredScreen actor={state.device} handle={handle} onDone={refreshNow} />;
 
   const waiting = state.kind === "pending" || state.kind === "confirm";
   return (
@@ -330,8 +331,9 @@ function CodeBlock({ code }: { code: string }) {
   );
 }
 
-function DeviceSettings({ state, refresh, backfill }: {
+function DeviceSettings({ state, handle, refresh, backfill }: {
   state: Extract<State, { kind: "ready" }>;
+  handle: string;
   refresh: () => void;
   backfill: Backfill;
 }) {
@@ -448,6 +450,7 @@ function DeviceSettings({ state, refresh, backfill }: {
           </section>
           <RecoveryCard
             actor={device}
+            handle={handle}
             devices={devices}
             busy={busy}
             onChanged={refresh}

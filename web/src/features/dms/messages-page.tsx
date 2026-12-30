@@ -40,7 +40,7 @@ export function MessagesPage({ session, sessionError, managingDevices = false }:
     );
   }
   return (
-    <DmDeviceGate key={session.user.id} userId={session.user.id} managingDevices={managingDevices} loading={loading}>
+    <DmDeviceGate key={session.user.id} userId={session.user.id} handle={session.user.handle} managingDevices={managingDevices} loading={loading}>
       {(device, pending) => <Inbox key={device.id} device={device} conversationId={conversationId} pending={pending} />}
     </DmDeviceGate>
   );

@@ -522,6 +522,12 @@ class RecoveryKey(val device: LocalDevice, val file: String) {
     companion object {
         const val FILE_NAME = "ysocial-chat-recovery-key.json"
     }
+
+    fun fileName(handle: String, date: String): String {
+        val owner = handle.filter { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it in "_.-" }
+        val keyId = DmCrypto.formatCode(DmCrypto.fingerprint(device).take(12)).replace(' ', '-')
+        return listOf("ysocial-recovery-key", owner, date, keyId).filter { it.isNotEmpty() }.joinToString("_") + ".json"
+    }
 }
 
 data class OpenedNotification(val conversationId: String, val group: Boolean, val author: PreviewAuthor, val payload: DmPayload)

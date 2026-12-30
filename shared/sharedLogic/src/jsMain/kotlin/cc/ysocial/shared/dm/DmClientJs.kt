@@ -13,16 +13,17 @@ import cc.ysocial.shared.api.uint8Array
 import cc.ysocial.shared.api.watch
 import cc.ysocial.shared.api.webClient
 import cc.ysocial.shared.contract.User
+import kotlin.js.Date
 import kotlin.js.JsName
 import kotlin.js.JsStatic
 import kotlin.js.Promise
-import kotlinx.browser.window
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
+import kotlinx.browser.window
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.await
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.await
 import kotlinx.serialization.builtins.ListSerializer
 import web.abort.AbortSignal
 
@@ -124,10 +125,15 @@ class DmClientJs private constructor(val userId: String, store: dynamic) {
      * Makes a new recovery key. Resolves to `{ file, fileName }`: have the user save `file`, then
      * call `activateRecovery`. Nothing is sent before that.
      */
-    fun prepareRecovery(): Promise<dynamic> = promise {
+    fun prepareRecovery(handle: String = ""): Promise<dynamic> = promise {
         val key = session.prepareRecovery()
         recoveryKey = key
-        plainObject("file" to key.file, "fileName" to RecoveryKey.FILE_NAME)
+        plainObject("file" to key.file, "fileName" to key.fileName(handle, today()))
+    }
+
+    private fun today(): String {
+        val now = Date()
+        return listOf(now.getFullYear(), now.getMonth() + 1, now.getDate()).joinToString("-") { it.toString().padStart(2, '0') }
     }
 
     /** Registers the key from `prepareRecovery`; [replacing] (the previous `recovery` device) is removed. */

@@ -117,6 +117,13 @@ export async function exportRecovery(device: LocalDevice): Promise<string> {
 
 export class RecoveryFileError extends Error {}
 
+export function recoveryFileName(handle: string, keyId: string, created: Date) {
+  const day = [created.getFullYear(), created.getMonth() + 1, created.getDate()]
+    .map((part) => String(part).padStart(2, "0")).join("-");
+  const owner = handle.replace(/[^A-Za-z0-9_.-]/g, "");
+  return `${["ysocial-recovery-key", owner, day, keyId.replaceAll(" ", "-")].filter(Boolean).join("_")}.json`;
+}
+
 const recoveryFields = [
   "format", "version", "userId", "deviceId", "encryptionKey", "signingKey", "proof", "encryptionPrivateKey", "signingPrivateKey",
 ] as const;

@@ -10,6 +10,7 @@ import { dmApi, dmError, type OwnDevice } from "./dm-api";
 import { backfillDevice } from "./dm-backfill";
 import {
   RecoveryFileError, exportRecovery, fingerprint, formatCode, generateDevice, importRecovery, matchDevice,
+  recoveryFileName,
   signApproval, signRevocation, verifyDirectory, type LocalDevice,
 } from "./dm-crypto";
 
@@ -41,8 +42,9 @@ export const activeRecovery = (devices: OwnDevice[]) =>
 
 type Draft = { device: LocalDevice; file: string; id: string };
 
-export function RecoverySetup({ actor, replacing, onDone, onCancel }: {
+export function RecoverySetup({ actor, handle, replacing, onDone, onCancel }: {
   actor: LocalDevice;
+  handle: string;
   replacing?: OwnDevice;
   onDone: () => void;
   onCancel?: () => void;
@@ -73,7 +75,7 @@ export function RecoverySetup({ actor, replacing, onDone, onCancel }: {
     const url = URL.createObjectURL(new Blob([draft.file], { type: "application/json" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = "ysocial-chat-recovery-key.json";
+    link.download = recoveryFileName(handle, draft.id, new Date());
     document.body.append(link);
     link.click();
     link.remove();
@@ -132,8 +134,9 @@ export function RecoverySetup({ actor, replacing, onDone, onCancel }: {
   );
 }
 
-export function RecoveryCard({ actor, devices, busy, onChanged, onRemove }: {
+export function RecoveryCard({ actor, handle, devices, busy, onChanged, onRemove }: {
   actor: LocalDevice;
+  handle: string;
   devices: OwnDevice[];
   busy: boolean;
   onChanged: () => void;
@@ -180,6 +183,7 @@ export function RecoveryCard({ actor, devices, busy, onChanged, onRemove }: {
           {open && (
             <RecoverySetup
               actor={actor}
+              handle={handle}
               replacing={current}
               onCancel={() => setOpen(false)}
               onDone={() => { setOpen(false); onChanged(); }}
@@ -192,7 +196,7 @@ export function RecoveryCard({ actor, devices, busy, onChanged, onRemove }: {
   );
 }
 
-export function RecoveryRequiredScreen({ actor, onDone }: { actor: LocalDevice; onDone: () => void }) {
+export function RecoveryRequiredScreen({ actor, handle, onDone }: { actor: LocalDevice; handle: string; onDone: () => void }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-5 px-4 py-8 pt-[max(2rem,env(safe-area-inset-top))] sm:px-6">
@@ -202,7 +206,7 @@ export function RecoveryRequiredScreen({ actor, onDone }: { actor: LocalDevice; 
           </span>
           <h1 className="text-xl font-semibold">Save your recovery key</h1>
         </div>
-        <RecoverySetup actor={actor} onDone={onDone} />
+        <RecoverySetup actor={actor} handle={handle} onDone={onDone} />
       </div>
     </div>
   );
