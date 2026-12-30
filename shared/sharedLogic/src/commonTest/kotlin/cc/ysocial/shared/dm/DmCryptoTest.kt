@@ -90,4 +90,12 @@ class DmCryptoTest {
             "message" to Json.encodeToString(wire.copy(envelope = encrypted.envelopes[peer.id])),
         )))
     }
+
+    @Test
+    fun recoveryFilesAreNamedAfterTheirOwnerDayAndKeyId() = runTest {
+        val key = RecoveryKey(DmCrypto.generateDevice("11111111-1111-4111-8111-111111111111"), "")
+        val keyId = DmCrypto.formatCode(DmCrypto.fingerprint(key.device).take(12)).replace(' ', '-')
+        assertEquals("ysocial-recovery-key_alice_1_2026-01-05_$keyId.json", key.fileName("alice_1", "2026-01-05"))
+        assertEquals("ysocial-recovery-key_2026-01-05_$keyId.json", key.fileName("/ ", "2026-01-05"))
+    }
 }

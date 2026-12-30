@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import test from "node:test";
 import {
   RecoveryFileError, decryptMessage, encryptMessage, envelopeBinding, exportRecovery, importRecovery, fingerprint, formatCode, generateDevice, pairingCode,
-  rewrapEnvelope, signApproval, signRevocation, verifyDirectory,
+  recoveryFileName, rewrapEnvelope, signApproval, signRevocation, verifyDirectory,
 } from "../src/features/dms/dm-crypto.ts";
 
 function registration(device) {
@@ -133,4 +133,10 @@ test("a recovery key file restores a device that can read messages and approve a
   await assert.rejects(importRecovery(JSON.stringify({ ...JSON.parse(file), encryptionPrivateKey: other.encryptionPrivateKey })), RecoveryFileError);
   await assert.rejects(importRecovery(JSON.stringify({ ...JSON.parse(file), signingPrivateKey: other.signingPrivateKey })), RecoveryFileError);
   await assert.rejects(exportRecovery(first));
+});
+
+test("recovery key files are named after their owner, day and key ID", () => {
+  const created = new Date(2026, 0, 5, 23, 30);
+  assert.equal(recoveryFileName("alice_1", "3f9a 1c0b 77de", created), "ysocial-recovery-key_alice_1_2026-01-05_3f9a-1c0b-77de.json");
+  assert.equal(recoveryFileName("../a b", "3f9a", created), "ysocial-recovery-key_..ab_2026-01-05_3f9a.json");
 });

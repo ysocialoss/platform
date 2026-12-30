@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, Download, KeyRound, LoaderCircle, ShieldCheck, Upload, X } from "lucide-react";
+import { Download, KeyRound, LoaderCircle, ShieldCheck, Upload, X } from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
-import { writeClipboard } from "@/lib/clipboard";
 import { dmApi, dmError, type OwnDevice } from "./dm-api";
 import { backfillDevice } from "./dm-backfill";
 import {
   RecoveryFileError, exportRecovery, fingerprint, formatCode, generateDevice, importRecovery, matchDevice,
+  recoveryFileName,
   signApproval, signRevocation, verifyDirectory, type LocalDevice,
 } from "./dm-crypto";
 
@@ -42,8 +42,9 @@ export const activeRecovery = (devices: OwnDevice[]) =>
 
 type Draft = { device: LocalDevice; file: string; id: string };
 
-export function RecoverySetup({ actor, replacing, onDone, onCancel }: {
+export function RecoverySetup({ actor, handle, replacing, onDone, onCancel }: {
   actor: LocalDevice;
+  handle: string;
   replacing?: OwnDevice;
   onDone: () => void;
   onCancel?: () => void;
@@ -51,7 +52,6 @@ export function RecoverySetup({ actor, replacing, onDone, onCancel }: {
   const [draft, setDraft] = useState<Draft>();
   const [saved, setSaved] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const started = useRef(false);
@@ -75,23 +75,12 @@ export function RecoverySetup({ actor, replacing, onDone, onCancel }: {
     const url = URL.createObjectURL(new Blob([draft.file], { type: "application/json" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = "ysocial-chat-recovery-key.json";
+    link.download = recoveryFileName(handle, draft.id, new Date());
     document.body.append(link);
     link.click();
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     setSaved(true);
-  }
-
-  async function copy() {
-    if (!draft) return;
-    try {
-      await writeClipboard(draft.file);
-      setCopied(true);
-      setSaved(true);
-    } catch {
-      setError("Could not copy the key. Download the file instead.");
-    }
   }
 
   async function finish() {
@@ -127,12 +116,7 @@ export function RecoverySetup({ actor, replacing, onDone, onCancel }: {
             <p className="text-xs font-medium text-muted-foreground">Recovery key ID</p>
             <code className="mt-1 block font-mono text-sm tracking-wide">{draft.id}</code>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" onClick={download}><Download aria-hidden="true" /> Download recovery key</Button>
-            <Button type="button" variant="outline" onClick={() => void copy()}>
-              {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />} Copy key
-            </Button>
-          </div>
+          <Button type="button" onClick={download}><Download aria-hidden="true" /> Download recovery key</Button>
           <label className="flex items-start gap-2.5 text-sm">
             <Checkbox checked={confirmed} disabled={!saved} onCheckedChange={(checked) => setConfirmed(checked === true)} className="mt-0.5" />
             <span className={saved ? "" : "text-muted-foreground"}>I saved my recovery key somewhere safe.</span>
@@ -150,8 +134,9 @@ export function RecoverySetup({ actor, replacing, onDone, onCancel }: {
   );
 }
 
-export function RecoveryCard({ actor, devices, busy, onChanged, onRemove }: {
+export function RecoveryCard({ actor, handle, devices, busy, onChanged, onRemove }: {
   actor: LocalDevice;
+  handle: string;
   devices: OwnDevice[];
   busy: boolean;
   onChanged: () => void;
@@ -198,6 +183,7 @@ export function RecoveryCard({ actor, devices, busy, onChanged, onRemove }: {
           {open && (
             <RecoverySetup
               actor={actor}
+              handle={handle}
               replacing={current}
               onCancel={() => setOpen(false)}
               onDone={() => { setOpen(false); onChanged(); }}
@@ -210,7 +196,7 @@ export function RecoveryCard({ actor, devices, busy, onChanged, onRemove }: {
   );
 }
 
-export function RecoveryRequiredScreen({ actor, onDone }: { actor: LocalDevice; onDone: () => void }) {
+export function RecoveryRequiredScreen({ actor, handle, onDone }: { actor: LocalDevice; handle: string; onDone: () => void }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-5 px-4 py-8 pt-[max(2rem,env(safe-area-inset-top))] sm:px-6">
@@ -220,7 +206,7 @@ export function RecoveryRequiredScreen({ actor, onDone }: { actor: LocalDevice; 
           </span>
           <h1 className="text-xl font-semibold">Save your recovery key</h1>
         </div>
-        <RecoverySetup actor={actor} onDone={onDone} />
+        <RecoverySetup actor={actor} handle={handle} onDone={onDone} />
       </div>
     </div>
   );

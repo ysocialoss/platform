@@ -75,6 +75,8 @@ class DmController(
     var preferences by mutableStateOf<DmPreferences?>(null)
         private set
 
+    var handle = ""
+
     /** A recovery key waiting to be saved by the user before it's activated. */
     var pendingRecovery by mutableStateOf<RecoveryKey?>(null)
         private set

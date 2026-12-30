@@ -348,6 +348,7 @@ private fun AuthGate(
         if (viewerKnown) realtime.viewerChanged(dmAllowed)
     }
     val dmUserId = if (dmAllowed) active?.user?.id else null
+    LaunchedEffect(account?.handle) { dm.handle = account?.handle.orEmpty() }
     LaunchedEffect(dmUserId, viewerKnown) {
         if (viewerKnown) {
             dm.viewerChanged(dmUserId)
