@@ -1,0 +1,85 @@
+name: apple
+
+on:
+  pull_request:
+    paths:
+      - 'apple/**'
+      - 'shared/**'
+      - '.github/workflows/apple.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: apple
+    shell: bash
+
+env:
+  # The runners have no signing certificate, so sign ad hoc. That rules out the push and associated
+  # domain entitlements, and the hardened runtime (it refuses to load ad hoc signed test bundles).
+  XCODE_FLAGS: >-
+    -project apple.xcodeproj -scheme apple -derivedDataPath build -only-testing:appleTests
+    CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGN_ENTITLEMENTS=
+    ENABLE_HARDENED_RUNTIME=NO
+
+jobs:
+  build:
+    name: Build & Test
+    # Branch PRs run on the ephemeral self-hosted macOS VMs (a fresh VM per job, deleted afterwards).
+    # PRs from forks stay on GitHub-hosted runners, so outside code never runs on our hardware.
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'macos-latest' || fromJSON('["self-hosted","macOS","ARM64","ysocial-mac"]') }}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
+
+      - name: Cache Kotlin/Native toolchain
+        uses: actions/cache@v6
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('shared/gradle/libs.versions.toml') }}
+          restore-keys: konan-${{ runner.os }}-
+
+      - name: Show macOS and Xcode versions
+        run: sw_vers && xcodebuild -version
+
+      - name: Build and test (macOS)
+        run: xcodebuild test $XCODE_FLAGS -destination 'platform=macOS,arch=arm64' -resultBundlePath build/macos.xcresult
+
+      - name: Build and test (iOS)
+        run: |
+          # Whichever iPhone simulator the runner has, on its newest iOS.
+          simulator=$(xcrun simctl list devices available --json | jq -r '
+            [.devices | to_entries[] | select(.key | test("SimRuntime\\.iOS-[0-9-]+$"))
+              | (.key | split("iOS-")[1] | split("-") | map(tonumber)) as $version
+              | .value[] | select(.name | startswith("iPhone")) | {$version, udid}]
+            | sort_by(.version) | last | .udid // empty')
+          if [ -z "$simulator" ]; then
+            echo "::error::No iPhone simulator is installed on this runner."
+            exit 1
+          fi
+          xcodebuild test $XCODE_FLAGS -destination "platform=iOS Simulator,id=$simulator" -resultBundlePath build/ios.xcresult
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: apple-test-results
+          path: apple/build/*.xcresult
+          retention-days: 7
