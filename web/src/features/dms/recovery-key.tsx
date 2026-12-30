@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, Download, KeyRound, LoaderCircle, ShieldCheck, Upload, X } from "lucide-react";
+import { Download, KeyRound, LoaderCircle, ShieldCheck, Upload, X } from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
-import { writeClipboard } from "@/lib/clipboard";
 import { dmApi, dmError, type OwnDevice } from "./dm-api";
 import { backfillDevice } from "./dm-backfill";
 import {
@@ -51,7 +50,6 @@ export function RecoverySetup({ actor, replacing, onDone, onCancel }: {
   const [draft, setDraft] = useState<Draft>();
   const [saved, setSaved] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const started = useRef(false);
@@ -81,17 +79,6 @@ export function RecoverySetup({ actor, replacing, onDone, onCancel }: {
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     setSaved(true);
-  }
-
-  async function copy() {
-    if (!draft) return;
-    try {
-      await writeClipboard(draft.file);
-      setCopied(true);
-      setSaved(true);
-    } catch {
-      setError("Could not copy the key. Download the file instead.");
-    }
   }
 
   async function finish() {
@@ -127,12 +114,7 @@ export function RecoverySetup({ actor, replacing, onDone, onCancel }: {
             <p className="text-xs font-medium text-muted-foreground">Recovery key ID</p>
             <code className="mt-1 block font-mono text-sm tracking-wide">{draft.id}</code>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" onClick={download}><Download aria-hidden="true" /> Download recovery key</Button>
-            <Button type="button" variant="outline" onClick={() => void copy()}>
-              {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />} Copy key
-            </Button>
-          </div>
+          <Button type="button" onClick={download}><Download aria-hidden="true" /> Download recovery key</Button>
           <label className="flex items-start gap-2.5 text-sm">
             <Checkbox checked={confirmed} disabled={!saved} onCheckedChange={(checked) => setConfirmed(checked === true)} className="mt-0.5" />
             <span className={saved ? "" : "text-muted-foreground"}>I saved my recovery key somewhere safe.</span>
