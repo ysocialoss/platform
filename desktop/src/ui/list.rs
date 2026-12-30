@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
+use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
-use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -24,18 +24,16 @@ pub enum ListEvent {
     Open(Id),
     Close(Id),
     New,
-    Devices,
 }
 
 pub struct ListView {
     chat: Entity<Chat>,
     filter: Filter,
-    /// Where each pill's spring started from.
     previous: Filter,
+    search: Entity<InputState>,
+    scroll: ScrollHandle,
     reading_all: bool,
     error: SharedString,
-    /// The call dock, shown under the list.
-    pub dock: Option<AnyView>,
 }
 
 impl EventEmitter<ListEvent> for ListView {}
@@ -48,7 +46,6 @@ pub fn blocked_by_me(conversation: &Conversation, me: &str) -> bool {
     conversation.invite_status == InviteStatus::Declined && conversation.invited_by.as_deref() != Some(me)
 }
 
-/// Requests wait under Requests, so Unread only counts chats we're in.
 /// How much the chosen filter grows, how far it pushes the others, and how much those shrink.
 const SWELL: f32 = 0.2;
 const BARGE: f32 = 6.;
@@ -95,20 +92,9 @@ fn spring(seconds: f32, stiffness: f32, mass: f32, bounce: f32) -> f32 {
     1. - fade * ((wobble * seconds).cos() + damping * speed / wobble * (wobble * seconds).sin())
 }
 
+/// Requests wait under Requests, so Unread only counts chats we're in.
 fn unread_chat(conversation: &Conversation, me: &str) -> bool {
     conversation.unread > 0 && !blocked_by_me(conversation, me) && !incoming(conversation, me)
-}
-
-/// "14:05" today, "Mon" this week, "Mar 4" before that.
-fn short_time(iso: &str) -> String {
-    let (date, now) = (parse_time(iso), chrono::Local::now());
-    if date.date_naive() == now.date_naive() {
-        super::clock(&date)
-    } else if (now - date).num_hours() < 6 * 24 {
-        date.format("%a").to_string()
-    } else {
-        date.format("%b %-d").to_string()
-    }
 }
 
 /// A phone that shakes while someone is calling.
@@ -123,7 +109,7 @@ pub fn ringing_phone(size: f32) -> impl IntoElement {
                 step if step % 2 == 1 => -16.,
                 _ => 16.,
             };
-            side(beat.floor()) + (side(beat.floor() + 1.) - side(beat.floor())) * beat.fract()
+            side(beat.floor()) + (side(beat.floor() + 1.) - side(beat.floor())) * css_easing(beat.fract(), 0.42, 0., 0.58, 1.)
         };
         phone.rotate(radians(f32::to_radians(angle)))
     })
@@ -133,9 +119,9 @@ pub fn ringing_phone(size: f32) -> impl IntoElement {
 pub fn badge_cycle(id: impl Into<ElementId>, first: impl IntoElement + 'static, second: impl IntoElement + 'static) -> impl IntoElement {
     let fade = |t: f32| match t {
         ..0.4 => 1.,
-        ..0.5 => 1. - (t - 0.4) * 10.,
+        ..0.5 => 1. - css_easing((t - 0.4) * 10., 0.42, 0., 0.58, 1.),
         ..0.9 => 0.,
-        _ => (t - 0.9) * 10.,
+        _ => css_easing((t - 0.9) * 10., 0.42, 0., 0.58, 1.),
     };
     let clock = Animation::new(Duration::from_millis(3600)).repeat_synced();
     div()
@@ -146,9 +132,15 @@ pub fn badge_cycle(id: impl Into<ElementId>, first: impl IntoElement + 'static, 
 }
 
 impl ListView {
-    pub fn new(chat: Entity<Chat>, cx: &mut Context<Self>) -> Self {
+    pub fn new(chat: Entity<Chat>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Find a chat"));
+        cx.subscribe(&search, |_, _, event, cx| {
+            if matches!(event, InputEvent::Change) {
+                cx.notify();
+            }
+        }).detach();
         cx.observe(&chat, |_, _, cx| cx.notify()).detach();
-        Self { chat, filter: Filter::All, previous: Filter::All, reading_all: false, error: SharedString::default(), dock: None }
+        Self { chat, filter: Filter::All, previous: Filter::All, search, scroll: ScrollHandle::new(), reading_all: false, error: SharedString::default() }
     }
 
     fn read_all(&mut self, cx: &mut Context<Self>) {
@@ -168,7 +160,6 @@ impl ListView {
         });
     }
 
-    /// The filter pills, which swell and push each other aside.
     /// The filters, which swell and push each other aside like the website's.
     fn pills(&self, requests: usize, unread: usize, window: &Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         const GAP: f32 = 6.;
@@ -185,29 +176,30 @@ impl ListView {
         };
         let widths = pills.map(|(_, label, count)| {
             let badge = if count > 0 { 2. + (measure(count_label(count as u32).into(), 10.4, FontWeight::SEMIBOLD) + 8.).max(16.) } else { 0. };
-            24. + measure(label.into(), 12., FontWeight::MEDIUM) + badge
+            (24. + measure(label.into(), 12., FontWeight::MEDIUM) + badge).round()
         });
         let widest = widths.iter().copied().fold(0., f32::max);
-        let edge = 8. + (widest * SWELL * 1.3 / 2. + BARGE).ceil() + 2.;
-        div().relative().h(px(HEIGHT + 2.)).children(pills.into_iter().enumerate().map(move |(index, (key, label, count))| {
+        let edge = (widest * SWELL * 1.3 / 2. + BARGE).ceil() + 2.;
+        let height = HEIGHT + 2. * ((HEIGHT * SWELL / 2.).ceil() + 2.);
+        div().relative().h(px(height)).children(pills.into_iter().enumerate().map(move |(index, (key, label, count))| {
             let on = index == to;
             let width = widths[index];
-            let middle = edge - 16. + widths[..index].iter().map(|width| width + GAP).sum::<f32>() + width / 2.;
-            let badge = move |scale: f32| {
+            let middle = edge + widths[..index].iter().map(|width| width + GAP).sum::<f32>() + width / 2.;
+            let badge = move |chip: Chip| {
                 (count > 0).then(|| {
                     div()
-                        .ml(px(6. * scale))
-                        .mr(px(-4. * scale))
-                        .h(px(16. * scale))
-                        .min_w(px(16. * scale))
-                        .px(px(4. * scale))
+                        .ml(px(6. * chip.across))
+                        .mr(px(-4. * chip.across))
+                        .h(px(16. * chip.across))
+                        .min_w(px(16. * chip.across))
+                        .px(px(4. * chip.across))
                         .flex()
                         .flex_shrink_0()
                         .items_center()
                         .justify_center()
                         .rounded_full()
-                        .text_size(px(10.4 * scale))
-                        .line_height(px(10.4 * scale))
+                        .text_size(px(10.4 * chip.across))
+                        .line_height(px(10.4 * chip.across))
                         .font_weight(FontWeight::SEMIBOLD)
                         .map(|this| if on { this.bg(c.background.opacity(0.25)).text_color(c.background) } else { this.bg(c.primary).text_color(c.primary_foreground) })
                         .child(count_label(count as u32))
@@ -225,7 +217,6 @@ impl ListView {
                 .font_weight(FontWeight::MEDIUM)
                 .map(|this| if on { this.bg(c.foreground).text_color(c.background) } else { this.bg(c.muted).text_color(c.muted_foreground).cursor_pointer() })
                 .when(!on, |this| this.hover(|this| this.bg(c.muted.blend(c.muted_foreground.opacity(0.11)))))
-                .child(label)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if this.filter != key {
                         this.previous = std::mem::replace(&mut this.filter, key);
@@ -236,12 +227,18 @@ impl ListView {
                     let chip = if t >= 1. || from == to { end } else { start.toward(end, t * SETTLED.as_secs_f32(), index.abs_diff(to) as f32) };
                     let (wide, high) = (width * chip.across, HEIGHT * chip.down);
                     this.left(px(middle + chip.x - wide / 2.))
-                        .top(px((HEIGHT + 2. - high) / 2.))
+                        .top(px((height - high) / 2.))
                         .w(px(wide))
                         .h(px(high))
-                        .text_size(px(12. * chip.down))
-                        .line_height(px(12. * chip.down))
-                        .children(badge(chip.down))
+                        // GPUI glyphs scale uniformly. Follow the horizontal spring so
+                        // the label starts moving with the chip, before the vertical stagger.
+                        .child(
+                            div()
+                                .text_size(px(12. * chip.across))
+                                .line_height(px(12. * chip.across))
+                                .child(label),
+                        )
+                        .children(badge(chip))
                 })
         }))
     }
@@ -271,15 +268,26 @@ impl ListView {
             peer.map_or_else(|| format!("{} people", conversation.members.len()), |peer| format!("@{}", peer.handle))
         };
         let unread = conversation.unread > 0;
-        let behind = if current { c.muted } else { c.background };
+        let surface = if c.dark { c.card } else { c.secondary };
+        let row_background = if current { c.muted } else { surface };
         let picture = match peer {
-            Some(peer) => person_avatar(peer, 40., chat).status(chat.status_of(&peer.id), behind).into_any_element(),
+            Some(peer) => person_avatar(peer, 40., chat)
+                .squircle()
+                .status(chat.status_of(&peer.id), row_background)
+                .into_any_element(),
             None => group_avatar(&conversation.members, &me, 40.).into_any_element(),
         };
-        let title = match peer {
-            Some(peer) => name(peer).into_any_element(),
-            None => div().child(chat.title_of(conversation)).into_any_element(),
-        };
+        let title = chat.title_of(conversation);
+        let label = format!("{title} · {preview}");
+        let display_name = peer.map_or_else(|| title.into_any_element(), |peer| name(peer).into_any_element());
+        let time = conversation.last_message_at.as_deref().map(|iso| {
+            let time = parse_time(iso);
+            if time.date_naive() == chrono::Local::now().date_naive() {
+                super::clock(&time)
+            } else {
+                time.format("%b %-d").to_string()
+            }
+        });
         let joined = chat.joined() == Some(id.as_str());
         let call = chat.call_in(&id).map(|call| {
             let round = div().size(px(20.)).rounded_full().flex().items_center().justify_center();
@@ -311,82 +319,43 @@ impl ListView {
             (Some(counter), Some(call)) => Some(badge_cycle("badges", counter, call).into_any_element()),
             (counter, call) => counter.map(IntoElement::into_any_element).or(call.map(IntoElement::into_any_element)),
         };
-        let time = conversation.last_message_at.as_deref().map(short_time);
         let key = SharedString::from(id.clone());
-        let hovered = SharedString::from(format!("row-{id}"));
         let (open, close, menu_chat, menu_id, muted) = (id.clone(), id.clone(), self.chat.clone(), id, conversation.muted);
+        let view = cx.entity();
         div()
             .id(key)
-            .group(hovered.clone())
             .relative()
             .flex()
+            .flex_shrink_0()
             .items_center()
-            .gap(px(12.))
+            .gap(px(10.))
+            .h(px(58.))
+            .px(px(10.))
             .rounded(px(10.))
-            .pl(px(10.))
-            .pr(px(12.))
-            .py(px(8.))
             .cursor_pointer()
-            .when(current, |this| this.bg(c.muted))
-            .hover(|this| this.bg(c.muted))
+            .tooltip(tip(label))
+            .when(current, |this| this.bg(row_background))
+            .when(!current, |this| this.hover(|this| this.bg(c.foreground.opacity(0.06))))
             .on_click(cx.listener(move |_, _, _, cx| cx.emit(ListEvent::Open(open.clone()))))
             .child(picture)
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(6.))
-                            .text_size(px(14.))
-                            .line_height(px(20.))
-                            .font_weight(if unread { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
-                            .child(div().min_w_0().truncate().child(title))
-                            .when(conversation.muted, |this| this.child(icon("bell-off", 12.).text_color(c.muted_foreground))),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(4.))
-                            .text_size(px(12.))
-                            .line_height(px(16.))
-                            .text_color(if unread || typing { c.foreground } else { c.muted_foreground })
-                            .when(typing, |this| this.italic())
-                            .when(blocked, |this| this.child(icon("ban", 12.)))
-                            .child(div().min_w_0().truncate().child(preview)),
-                    ),
+                    .child(div().truncate().text_size(px(13.)).line_height(px(19.)).font_weight(if unread || current {
+                        FontWeight::SEMIBOLD
+                    } else {
+                        FontWeight::MEDIUM
+                    }).child(display_name))
+                    .child(div().truncate().text_size(px(11.)).line_height(px(17.))
+                        .text_color(if typing { c.mention } else { c.muted_foreground })
+                        .child(preview)),
             )
             .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .flex_shrink_0()
-                    .items_end()
-                    .gap(px(4.))
-                    .when_some(time, |this, time| {
-                        this.child(
-                            div()
-                                .text_size(px(10.4))
-                                .line_height(px(15.6))
-                                .text_color(c.muted_foreground)
-                                .group_hover(hovered.clone(), |this| this.invisible())
-                                .child(time),
-                        )
-                    })
-                    .children(badge),
-            )
-            .child(
-                div().absolute().top(px(6.)).right(px(6.)).invisible().group_hover(hovered, |this| this.visible()).child(
-                    icon_button("close", "x", if group { "Leave group" } else { "Close conversation" }, 24., Look::Ghost, cx).on_click(cx.listener(
-                        move |_, _, _, cx| {
-                            cx.stop_propagation();
-                            cx.emit(ListEvent::Close(close.clone()));
-                        },
-                    )),
-                ),
+                div().flex_shrink_0().flex().flex_col().items_end().gap(px(3.))
+                    .children(time.map(|time| div().text_size(px(10.)).line_height(px(15.)).text_color(c.muted_foreground).child(time)))
+                    .children(badge)
+                    .when(muted && !unread && chat.call_in(&menu_id).is_none(), |this| this.child(icon("bell-off", 12.).text_color(c.muted_foreground))),
             )
             .context_menu(move |menu, _, _| {
                 let (chat, id) = (menu_chat.clone(), menu_id.clone());
@@ -397,36 +366,27 @@ impl ListView {
                             chat.update(cx, |chat, cx| drop(chat.set_muted(&id, !muted, cx)));
                         }),
                 )
+                .item(
+                    PopupMenuItem::new(if group { "Leave group" } else { "Close conversation" })
+                        .icon(icon("x", 16.))
+                        .on_click({
+                            let view = view.clone();
+                            let close = close.clone();
+                            move |_, _, cx| view.update(cx, |_, cx| cx.emit(ListEvent::Close(close.clone())))
+                        }),
+                )
             })
     }
 }
 
 pub fn list_skeleton(cx: &App) -> impl IntoElement + use<> {
-    let rows: Vec<_> = [96., 128., 80., 112., 104.]
-        .into_iter()
-        .map(|width| {
-            div()
-                .flex()
-                .items_center()
-                .gap(px(12.))
-                .pl(px(10.))
-                .pr(px(12.))
-                .py(px(8.))
-                .child(skeleton(cx).size(px(40.)).rounded(px(40. * CORNER)))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .flex()
-                        .flex_col()
-                        .gap(px(6.))
-                        .child(skeleton(cx).h(px(14.)).w(px(width)))
-                        .child(skeleton(cx).h(px(12.)).w(px(64.))),
-                )
-                .child(skeleton(cx).h(px(10.)).w(px(28.)).self_start())
-        })
-        .collect();
-    div().flex().flex_col().gap(px(2.)).children(rows)
+    div().flex().flex_col().gap(px(14.)).p(px(12.)).children((0..5).map(|_| {
+        div().flex().items_center().gap(px(10.)).px(px(10.)).child(skeleton(cx).size(px(40.)).rounded(px(13.))).child(
+            div().flex().flex_col().gap(px(7.))
+                .child(skeleton(cx).w(px(96.)).h(px(10.)).rounded_full())
+                .child(skeleton(cx).w(px(64.)).h(px(8.)).rounded_full()),
+        )
+    }))
 }
 
 impl Render for ListView {
@@ -435,115 +395,83 @@ impl Render for ListView {
         let chat = self.chat.read(cx);
         let me = chat.me.id.clone();
         let conversations = chat.conversations.clone();
-        let list_error: SharedString = chat.list_error.clone().into();
-        let pending = match &chat.enrollment {
-            Some(crate::dm::Enrollment::Ready { requests, .. }) => requests.len(),
-            _ => 0,
-        };
+        let list_error = chat.list_error.clone();
         let list = conversations.as_deref().unwrap_or_default();
         let requests = list.iter().filter(|conversation| incoming(conversation, &me)).count();
         let unread = list.iter().filter(|conversation| unread_chat(conversation, &me)).count();
         let waiting: u32 = list.iter().filter(|conversation| incoming(conversation, &me)).map(|conversation| conversation.unread).sum();
-        // The badge can count messages of chats that aren't listed, so offer to clear those too.
         let can_read_all = unread > 0 || chat.unread.unread > waiting;
         let filter = self.filter;
-        let shown: Vec<_> = list
-            .iter()
-            .filter(|conversation| match filter {
+        let query = self.search.read(cx).value().trim().to_lowercase();
+        let handle_query = query.trim_start_matches('@');
+        let shown = list.iter().filter(|conversation| {
+            let in_filter = match filter {
                 Filter::Requests => incoming(conversation, &me) || blocked_by_me(conversation, &me),
                 Filter::Unread => unread_chat(conversation, &me),
                 Filter::All => !incoming(conversation, &me) && !blocked_by_me(conversation, &me),
-            })
-            .cloned()
-            .collect();
-        let header = div()
-            .flex_shrink_0()
-            .flex()
-            .flex_col()
-            .gap(px(12.))
-            .border_b_1()
-            .border_color(c.border)
-            .px(px(16.))
-            .pt(px(16.))
-            .pb(px(12.))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap(px(8.))
-                    .child(div().text_size(px(16.)).font_weight(FontWeight::SEMIBOLD).child("Messages"))
-                    .child(
-                        div()
-                            .mr(px(-6.))
-                            .flex()
-                            .items_center()
-                            .gap(px(2.))
-                            .child(
-                                div()
-                                    .relative()
-                                    .child(
-                                        icon_button("devices", "shield-check", "Chat devices", 36., Look::Ghost, cx)
-                                            .text_color(c.muted_foreground)
-                                            .on_click(cx.listener(|_, _, _, cx| cx.emit(ListEvent::Devices))),
-                                    )
-                                    .when(pending > 0, |this| {
-                                        this.child(div().absolute().top(px(2.)).right(px(2.)).child(small_count(pending.to_string(), cx)))
-                                    }),
-                            )
-                            .when(can_read_all, |this| {
-                                this.child(
-                                    disabled(icon_button("read-all", "check-check", "Mark all as read", 36., Look::Ghost, cx), self.reading_all)
-                                        .text_color(c.muted_foreground)
-                                        .on_click(cx.listener(|this, _, _, cx| this.read_all(cx))),
-                                )
-                            })
-                            .child(icon_button("new", "plus", "New message", 36., Look::Ghost, cx).on_click(cx.listener(|_, _, _, cx| cx.emit(ListEvent::New)))),
-                    ),
-            )
-            .child(self.pills(requests, unread, window, cx));
-        let body = if conversations.is_none() && list_error.is_empty() {
-            list_skeleton(cx).into_any_element()
-        } else if shown.is_empty() && list_error.is_empty() {
-            let text = match filter {
-                Filter::Requests => "No message requests.",
-                Filter::Unread => "You’re all caught up.",
-                Filter::All => "No conversations yet.",
             };
-            div()
-                .flex()
-                .flex_col()
-                .items_center()
-                .gap(px(8.))
-                .px(px(16.))
-                .py(px(40.))
-                .text_size(px(14.))
-                .text_color(c.muted_foreground)
-                .child(icon("mail", 24.))
-                .child(text)
-                .into_any_element()
-        } else {
-            let rows: Vec<_> = shown.iter().map(|conversation| self.row(conversation, cx).into_any_element()).collect();
-            div().flex().flex_col().gap(px(2.)).children(rows).into_any_element()
+            in_filter && (query.is_empty()
+                || chat.title_of(conversation).to_lowercase().contains(&query)
+                || (!handle_query.is_empty() && conversation.peer.as_ref().is_some_and(|peer| peer.handle.to_lowercase().contains(handle_query))))
+        });
+        let shown: Vec<_> = shown.collect();
+        let rows: Vec<_> = shown.into_iter().map(|conversation| self.row(conversation, cx)).collect();
+        let empty = rows.is_empty() && conversations.is_some() && list_error.is_empty();
+        let empty_message = if !query.is_empty() { "No matching chats" } else {
+            match filter {
+                Filter::All => "No conversations yet",
+                Filter::Requests => "No message requests",
+                Filter::Unread => "You’re all caught up",
+            }
         };
-        let problem = |text: &SharedString| {
-            let text = text.clone();
-            (!text.is_empty()).then(|| div().px(px(8.)).py(px(8.)).text_size(px(14.)).text_color(c.destructive).child(text))
+        let problem = |message: SharedString| {
+            (!message.is_empty()).then(|| {
+                div().p(px(10.)).text_size(px(12.)).line_height(px(18.)).text_color(c.destructive).child(message)
+            })
         };
+        let filters = self.pills(requests, unread, window, cx);
         div()
             .size_full()
             .flex()
             .flex_col()
-            .child(header)
+            .child(
+                div()
+                    .flex_shrink_0()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .px(px(12.))
+                    .py(px(8.))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .rounded(px(9.))
+                            .bg(c.foreground.opacity(0.05))
+                            .child(Input::new(&self.search).appearance(false).text_size(px(13.)).cleanable(true)
+                                .prefix(icon("search", 15.).text_color(c.muted_foreground))),
+                    )
+                    .child(icon_button("new", "plus", "New message", 34., Look::Primary, cx)
+                        .on_click(cx.listener(|_, _, _, cx| cx.emit(ListEvent::New))))
+                    .when(can_read_all, |this| {
+                        this.child(disabled(icon_button("read-all", "check-check", "Mark all as read", 34., Look::Ghost, cx), self.reading_all)
+                            .on_click(cx.listener(|this, _, _, cx| this.read_all(cx))))
+                    }),
+            )
             .child(
                 div().flex_1().min_h_0().child(
-                    div()
-                        .size_full()
-                        .overflow_y_scrollbar()
-                        .child(div().p(px(8.)).children(problem(&list_error)).children(problem(&self.error)).child(body)),
+                    super::scroll::fixed_vertical(&self.scroll,
+                        div().child(filters).child(
+                            div().flex().flex_col().gap(px(2.)).px(px(8.)).pb(px(10.))
+                                .children(problem(list_error.clone().into()))
+                                .children(problem(self.error.clone()))
+                                .when(conversations.is_none() && list_error.is_empty(), |this| this.child(list_skeleton(cx)))
+                                .when(empty, |this| this.child(div().p(px(12.)).text_size(px(13.)).text_color(c.muted_foreground).child(empty_message)))
+                                .children(rows),
+                        ),
+                    ),
                 ),
             )
-            .children(self.dock.clone().map(|dock| div().flex_shrink_0().px(px(12.)).child(dock)))
     }
 }
 

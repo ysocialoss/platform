@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactElement, type ReactNode } from "react";
-import { Ban, Bell, BellOff, CheckCheck, Mail, Plus, ShieldCheck, Volume2, X } from "lucide-react";
+import { Ban, Bell, BellOff, CheckCheck, Mail, Plus, MonitorSmartphone, Volume2, X } from "lucide-react";
 import { NavLink } from "react-router";
 import { DisplayName } from "@/components/display-name";
 import { IconButton, IconLink } from "@/components/ui/icon-button";
@@ -135,16 +135,6 @@ export function ConversationList({
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-base font-semibold">Messages</h1>
           <div className="-mr-1.5 flex items-center gap-0.5">
-            <span className="relative">
-              <IconLink label="Chat devices" to="/messages/devices" className="text-muted-foreground hover:text-foreground">
-                <ShieldCheck aria-hidden="true" />
-              </IconLink>
-              {pendingDevices > 0 && (
-                <span aria-label={`${pendingDevices} pending device requests`} className="pointer-events-none absolute top-0.5 right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[0.65rem] leading-none font-semibold text-primary-foreground">
-                  {pendingDevices}
-                </span>
-              )}
-            </span>
             {canReadAll && (
               <IconButton label="Mark all as read" onClick={() => void readAll()} disabled={readingAll} className="text-muted-foreground hover:text-foreground">
                 <CheckCheck aria-hidden="true" />
@@ -153,6 +143,16 @@ export function ConversationList({
             <IconButton label="New message" onClick={onNew}>
               <Plus aria-hidden="true" />
             </IconButton>
+            <span className="relative">
+              <IconLink label="Chat devices" to="/messages/devices" className="text-muted-foreground hover:text-foreground">
+                <MonitorSmartphone aria-hidden="true" />
+              </IconLink>
+              {pendingDevices > 0 && (
+                <span aria-label={`${pendingDevices} pending device requests`} className="pointer-events-none absolute top-0.5 right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[0.65rem] leading-none font-semibold text-primary-foreground">
+                  {pendingDevices}
+                </span>
+              )}
+            </span>
           </div>
         </div>
         <JellyRadio

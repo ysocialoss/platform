@@ -5,7 +5,6 @@ use std::time::Duration;
 
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::input::{Enter, Input, InputEvent, InputState, MoveDown, MoveUp};
-use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -331,7 +330,7 @@ impl Render for Compose {
                     .child(icon("search", 16.).text_color(c.muted_foreground))
                     .child(div().flex_1().min_w_0().child(Input::new(&self.query).appearance(false).text_size(px(14.)).px_0())),
             )
-            .child(div().min_h(px(96.)).max_h(px(288.)).overflow_y_scrollbar().child(self.people(cx)))
+            .child(super::scroll::SmoothArea::new("compose-people", div().id("people").min_h(px(96.)).max_h(px(288.)).child(self.people(cx))))
             .when(!self.error.is_empty(), |this| this.child(div().text_size(px(14.)).text_color(c.destructive).child(self.error.clone())))
             .when(self.grouping, |this| {
                 let label = match (&self.adding, self.picked.len()) {

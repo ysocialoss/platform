@@ -366,7 +366,7 @@ impl AudioMenu {
                     cx.notify();
                 },
             )))
-            .child(div().id("devices").flex().flex_col().max_h(px(240.)).overflow_y_scroll().children(rows))
+            .child(super::scroll::SmoothArea::new("call-devices", div().id("devices").flex().flex_col().max_h(px(240.)).children(rows)))
     }
 
     fn denoise(&self, cx: &mut Context<Self>) -> Div {

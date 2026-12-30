@@ -95,16 +95,20 @@ fn decision(title: String, text: String, actions: Vec<AnyElement>, cx: &App) -> 
         .child(div().flex().flex_shrink_0().gap(px(8.)).children(actions))
 }
 
-fn typing_dot(index: usize, color: Hsla) -> impl IntoElement {
+fn typing_dot(index: usize, color: Hsla, reduced_motion: bool) -> impl IntoElement {
     let animation = Animation::new(Duration::from_millis(1200)).repeat();
     div().size(px(6.)).rounded_full().bg(color).with_animation(("dot", index), animation, move |dot, delta| {
         let at = (delta + 1. - index as f32 * 0.16 / 1.2).fract();
         let lift = match at {
-            ..0.3 => at / 0.3,
-            ..0.6 => 1. - (at - 0.3) / 0.3,
+            ..0.3 => css_easing(at / 0.3, 0.42, 0., 0.58, 1.),
+            ..0.6 => 1. - css_easing((at - 0.3) / 0.3, 0.42, 0., 0.58, 1.),
             _ => 0.,
         };
-        dot.opacity(0.4 + 0.6 * lift).relative().top(px(-4. * lift))
+        if reduced_motion {
+            dot.opacity(0.7)
+        } else {
+            dot.opacity(0.45 + 0.55 * lift).relative().top(px(-4. * lift))
+        }
     })
 }
 
@@ -348,7 +352,15 @@ impl Thread {
                             .bg(c.muted)
                             .px(px(14.))
                             .py(px(12.))
-                            .children((0..3).map(|index| typing_dot(index, c.muted_foreground))),
+                            .children((0..3).map(|index| typing_dot(index, c.muted_foreground, cx.reduce_motion())))
+                            .with_animation(
+                                "typing-pop",
+                                Animation::new(Duration::from_millis(320)).with_easing(|t| css_easing(t, 0.34, 1.56, 0.64, 1.)),
+                                |bubble, t| {
+                                    let scale = 0.6 + 0.4 * t;
+                                    bubble.opacity(t.clamp(0., 1.)).px(px(14. * scale)).py(px(12. * scale))
+                                },
+                            ),
                     ),
             );
         }
@@ -371,6 +383,14 @@ impl Thread {
             .flex_1()
             .min_h_0()
             .child(rows)
+            .child({
+                let thread = cx.weak_entity();
+                super::scroll::smooth_wheel(&self.list).virtualized().on_change(move |cx| {
+                    let _ = thread.update(cx, |this, cx| {
+                        this.scrolled(this.list.logical_scroll_top().item_ix, cx);
+                    });
+                })
+            })
             .child(gpui_kit::component::scroll::Scrollbar::vertical(&self.list))
             .when(self.new_messages > 0, |this| {
                 let label = format!("{} new {}", self.new_messages, if self.new_messages == 1 { "message" } else { "messages" });
@@ -566,6 +586,17 @@ impl Render for Thread {
         let c = colors(cx);
         if self.messages.is_none() && self.read_error.is_empty() {
             return thread_skeleton(cx).into_any_element();
+        }
+        // Scrollbar changes update the list anchor directly and bypass its wheel callback.
+        if self.should_load_older_at_scrollbar() {
+            let thread = cx.weak_entity();
+            cx.defer(move |cx| {
+                let _ = thread.update(cx, |this, cx| {
+                    if this.should_load_older_at_scrollbar() {
+                        this.load_older(cx);
+                    }
+                });
+            });
         }
         let problem = |text: SharedString| div().flex_1().min_w_0().text_size(px(12.)).line_height(px(16.)).text_color(c.destructive).child(text);
         div()

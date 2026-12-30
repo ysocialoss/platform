@@ -157,9 +157,47 @@ fn cut(face: &DynamicImage, (width, height): (u32, u32)) -> screen::Picture {
     screen::Picture { width, height, data: pixels.into_raw() }
 }
 
+/// Supplies the frame height after layout has constrained its width.
+struct PictureHeight {
+    width: Pixels,
+    ratio: f32,
+}
+
+impl Element for PictureHeight {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> { None }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> { None }
+
+    fn request_layout(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, window: &mut Window, _: &mut App) -> (LayoutId, ()) {
+        let Self { width, ratio } = *self;
+        let layout = window.request_measured_layout(Style::default(), move |known, available, _, _| {
+            let width = known.width.unwrap_or_else(|| match available.width {
+                AvailableSpace::Definite(available) => width.min(available),
+                _ => width,
+            });
+            size(width, width / ratio)
+        });
+        (layout, ())
+    }
+
+    fn prepaint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, _: Bounds<Pixels>, _: &mut (), _: &mut Window, _: &mut App) {}
+
+    fn paint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, _: Bounds<Pixels>, _: &mut (), _: &mut (), _: &mut Window, _: &mut App) {}
+}
+
 /// A box of a picture's own shape: at most this tall, and never wider than what it's in.
 pub fn shape(width: f32, height: f32, tallest: f32) -> Div {
-    div().relative().w(px(width.min(tallest * width / height))).max_w_full().aspect_ratio(width / height)
+    let (width, height) = if width.is_finite() && height.is_finite() && width > 0. && height > 0. {
+        (width, height)
+    } else {
+        (4., 3.)
+    };
+    let ratio = width / height;
+    let width = px(width.min(tallest * ratio));
+    div().relative().w(width).max_w_full().child(PictureHeight { width, ratio })
 }
 
 /// A picture at its own size, shrunk to fit. gpui would keep the full height next to a limited width.
@@ -254,5 +292,40 @@ mod tests {
         assert!(shrink(pattern).as_chunks::<4>().0.iter().all(|[blue, _, _, alpha]| blue.abs_diff(127) < 4 && *alpha == 255));
         let solid = |[blue, green, red, alpha]: &[u8; 4]| *alpha < 32 || (blue.abs_diff(50) < 8 && green.abs_diff(100) < 8 && red.abs_diff(200) < 8);
         assert!(shrink(edge).as_chunks::<4>().0.iter().all(solid));
+    }
+}
+
+#[cfg(all(test, feature = "driver"))]
+mod layout_tests {
+    use super::*;
+    use core::prelude::v1::test;
+
+    struct Preview(Pixels);
+
+    impl Render for Preview {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .w(self.0)
+                .flex()
+                .child(div().w(px(40.)).flex_shrink_0())
+                .child(
+                    div().flex_1().min_w_0().flex().flex_col().child(
+                        shape(1600., 400., 280.).debug_selector(|| "attachment-frame".to_owned()),
+                    ),
+                )
+        }
+    }
+
+    #[gpui_kit::test]
+    fn attachment_height_follows_the_message_column_width(cx: &mut TestAppContext) {
+        let (preview, cx) = cx.add_window_view(|_, _| Preview(px(280.)));
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        assert_eq!(cx.debug_bounds("attachment-frame").unwrap().size, size(px(240.), px(60.)));
+        preview.update(cx, |preview, cx| {
+            preview.0 = px(440.);
+            cx.notify();
+        });
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        assert_eq!(cx.debug_bounds("attachment-frame").unwrap().size, size(px(400.), px(100.)));
     }
 }

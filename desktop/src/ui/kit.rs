@@ -223,6 +223,27 @@ pub fn tip(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> A
     }
 }
 
+/// Sample a CSS cubic-bezier at the elapsed fraction.
+pub fn css_easing(progress: f32, x1: f32, y1: f32, x2: f32, y2: f32) -> f32 {
+    if progress <= 0. || progress >= 1. {
+        return progress.clamp(0., 1.);
+    }
+    let curve = |t: f32, first: f32, second: f32| {
+        let inverse = 1. - t;
+        3. * inverse * inverse * t * first + 3. * inverse * t * t * second + t * t * t
+    };
+    let (mut low, mut high) = (0., 1.);
+    for _ in 0..14 {
+        let middle = (low + high) / 2.;
+        if curve(middle, x1, x2) < progress {
+            low = middle;
+        } else {
+            high = middle;
+        }
+    }
+    curve((low + high) / 2., y1, y2)
+}
+
 pub fn spinner(size: f32) -> impl IntoElement {
     icon("loader-circle", size).with_animation("spin", Animation::new(Duration::from_secs(1)).repeat(), |icon, delta| {
         icon.rotate(percentage(delta))
@@ -263,73 +284,7 @@ pub fn count_label(count: u32) -> String {
     if count > 99 { "99+".into() } else { count.to_string() }
 }
 
-/// The small round counter on icons.
-pub fn small_count(label: impl Into<SharedString>, cx: &App) -> Div {
-    let c = colors(cx);
-    div()
-        .flex()
-        .items_center()
-        .justify_center()
-        .h(px(16.))
-        .min_w(px(16.))
-        .px(px(4.))
-        .rounded_full()
-        .bg(c.primary)
-        .text_color(c.primary_foreground)
-        .text_size(px(10.4))
-        .line_height(px(10.4))
-        .font_weight(FontWeight::BOLD)
-        .child(label.into())
-}
-
-fn parse_color(text: &str) -> Option<Hsla> {
-    Rgba::try_from(text).ok().map(Into::into)
-}
-
-/// The colour of a gradient at `at` (0 to 1).
-fn sample(stops: &[(Hsla, f32)], at: f32) -> Hsla {
-    let Some(first) = stops.first() else { return white() };
-    let mut previous = *first;
-    for stop in stops {
-        if at <= stop.1 {
-            let span = stop.1 - previous.1;
-            let t = if span <= 0. { 1. } else { ((at - previous.1) / span).clamp(0., 1.) };
-            let (a, b): (Rgba, Rgba) = (previous.0.into(), stop.0.into());
-            return Rgba { r: a.r + (b.r - a.r) * t, g: a.g + (b.g - a.g) * t, b: a.b + (b.b - a.b) * t, a: a.a + (b.a - a.a) * t }.into();
-        }
-        previous = *stop;
-    }
-    previous.0
-}
-
-/// A person's name in their own paint. Gradients are drawn letter by letter.
-pub fn name(user: &User) -> StyledText {
-    let text: SharedString = user.name().to_owned().into();
-    let styled = StyledText::new(text.clone());
-    let Some(paint) = &user.paint else { return styled };
-    let (PaintDefinition::Linear { stops, .. } | PaintDefinition::Radial { stops, .. }) = &paint.definition;
-    let mut stops: Vec<_> = stops.iter().filter_map(|stop| Some((parse_color(&stop.color)?, stop.at))).collect();
-    if stops.iter().any(|(_, at)| *at > 1.) {
-        stops.iter_mut().for_each(|(_, at)| *at /= 100.);
-    }
-    if let PaintDefinition::Linear { angle, .. } = &paint.definition
-        && (180. ..360.).contains(&angle.rem_euclid(360.))
-    {
-        stops = stops.into_iter().rev().map(|(color, at)| (color, 1. - at)).collect();
-    }
-    if stops.is_empty() {
-        return styled;
-    }
-    let radial = matches!(paint.definition, PaintDefinition::Radial { .. });
-    let count = text.chars().count().max(1) as f32;
-    let runs = text.char_indices().enumerate().map(|(index, (start, letter))| {
-        let x = (index as f32 + 0.5) / count;
-        let at = if radial { (x - 0.5).abs() * 2. } else { x };
-        (start..start + letter.len_utf8(), HighlightStyle { color: Some(sample(&stops, at)), ..Default::default() })
-    });
-    let runs: Vec<_> = runs.collect();
-    styled.with_highlights(runs)
-}
+pub use super::name_paint::name;
 
 pub fn initials(user: &User) -> String {
     user.name().chars().take(2).collect()
@@ -343,6 +298,7 @@ const INITIALS: f32 = 0.38;
 
 #[derive(IntoElement)]
 pub struct Avatar {
+    corner: f32,
     user: User,
     size: Pixels,
     ring: Option<(f32, Hsla)>,
@@ -354,10 +310,15 @@ pub struct Avatar {
 }
 
 pub fn avatar(user: &User, size: f32) -> Avatar {
-    Avatar { user: user.clone(), size: px(size), ring: None, badge: None, hat: false, absent: false, text: None }
+    Avatar { corner: CORNER, user: user.clone(), size: px(size), ring: None, badge: None, hat: false, absent: false, text: None }
 }
 
 impl Avatar {
+    pub fn squircle(mut self) -> Self {
+        self.corner = 0.32;
+        self
+    }
+
     pub fn ring(mut self, width: f32, color: Hsla) -> Self {
         self.ring = Some((width, color));
         self
@@ -411,7 +372,7 @@ impl RenderOnce for Avatar {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let c = colors(cx);
         let size = self.size;
-        let radius = size * CORNER;
+        let radius = size * self.corner;
         let picture = self.user.avatar_url.as_deref().and_then(|url| face(url, gpui_kit::size(size, size), window, cx));
         let text = self.text.unwrap_or(if size <= px(24.) { px(12.) } else if size < px(32.) { px(10.) } else { px(14.) });
         let absent = self.absent;
@@ -505,7 +466,7 @@ impl RenderOnce for GroupAvatar {
         };
         let rows = if self.people.len() == 2 { 1 } else { columns };
         let (across, down) = (cells(self.size, columns), cells(self.size, rows));
-        let radius = px(self.size * CORNER);
+        let radius = px(self.size * 0.30);
         // A rounded box doesn't clip what's inside it here, so the outer tiles are rounded themselves.
         let tiles: Vec<_> = self
             .people
@@ -649,7 +610,7 @@ impl RenderOnce for CodeBlock {
 
 /// The website's dialog frame.
 pub fn styled_dialog(dialog: Dialog, width: f32, cx: &App) -> Dialog {
-    theme::color_emoji(dialog).w(px(width)).centered().rounded(px(14.)).bg(colors(cx).card)
+    theme::color_emoji(dialog).entrance(gpui_kit::component::dialog::DialogEntrance::Fade).w(px(width)).centered().rounded(px(14.)).bg(colors(cx).card)
 }
 
 pub fn mono(cx: &App) -> SharedString {
@@ -683,7 +644,7 @@ pub fn confirm(
     let view = cx.new(|_| Confirmation { question, action: Rc::new(action), pending: false, error: SharedString::default() });
     window.open_dialog(cx, move |dialog, _, cx| {
         let c = colors(cx);
-        theme::color_emoji(dialog).w(px(384.)).p_0().gap_0().centered().close_button(false).rounded(px(14.)).bg(c.card).child(view.clone())
+        theme::color_emoji(dialog).entrance(gpui_kit::component::dialog::DialogEntrance::Fade).w(px(384.)).p_0().gap_0().centered().close_button(false).rounded(px(14.)).bg(c.card).child(view.clone())
     });
 }
 

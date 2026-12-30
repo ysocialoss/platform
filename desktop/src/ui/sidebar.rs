@@ -1,24 +1,24 @@
 //! The navigation column with the account menu.
 
-use gpui_kit::component::popover::Popover;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::chat::Chat;
 use super::kit::*;
-use super::list::{badge_cycle, ringing_phone};
+use super::list::{ListView, list_skeleton, ringing_phone};
 use super::theme::{self, GREEN_500, GREEN_600, colors};
 use crate::store::ThemeChoice;
 use crate::types::Status;
 
 pub enum SidebarEvent {
-    Messages,
+    Devices,
     Settings,
     SignOut,
 }
 
 pub struct Sidebar {
     chat: Entity<Chat>,
+    list: Entity<ListView>,
     menu: bool,
     status_menu: bool,
     status_error: SharedString,
@@ -27,15 +27,14 @@ pub struct Sidebar {
 impl EventEmitter<SidebarEvent> for Sidebar {}
 
 impl Sidebar {
-    pub fn new(chat: Entity<Chat>, cx: &mut Context<Self>) -> Self {
+    pub fn new(chat: Entity<Chat>, list: Entity<ListView>, cx: &mut Context<Self>) -> Self {
         cx.observe(&chat, |_, _, cx| cx.notify()).detach();
-        Self { chat, menu: false, status_menu: false, status_error: SharedString::default() }
+        Self { chat, list, menu: false, status_menu: false, status_error: SharedString::default() }
     }
 
-    fn badge(&self, cx: &App) -> Option<AnyElement> {
+    fn call_badge(&self, cx: &App) -> Option<AnyElement> {
         let c = colors(cx);
         let chat = self.chat.read(cx);
-        let unread = chat.unread.unread;
         let ringing = chat.incoming().is_some();
         let edge = |inner: Div| div().rounded_full().p(px(2.)).bg(c.background).child(inner);
         let round = || div().size(px(16.)).rounded_full().flex().items_center().justify_center();
@@ -48,11 +47,7 @@ impl Sidebar {
         } else {
             None
         };
-        let count = (unread > 0).then(|| edge(small_count(count_label(unread), cx)));
-        match (count, call) {
-            (Some(count), Some(call)) => Some(badge_cycle("messages-badges", count, call).into_any_element()),
-            (count, call) => count.or(call).map(IntoElement::into_any_element),
-        }
+        call.map(IntoElement::into_any_element)
     }
 
     fn theme_switch(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -149,6 +144,7 @@ impl Sidebar {
         let settings = chat.api().url("/settings/account");
         let large = person_avatar(&me, 44., chat);
         div()
+            .w_full()
             .flex()
             .flex_col()
             .gap(px(4.))
@@ -221,68 +217,115 @@ impl Sidebar {
 }
 
 impl Render for Sidebar {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = colors(cx);
-        let wide = window.viewport_size().width >= px(1024.);
         let chat = self.chat.read(cx);
         let (me, status) = (chat.me.clone(), chat.shown_status());
-        let small = avatar(&me, 34.).text(12.).status(Some(status), c.background);
+        let small = avatar(&me, 34.).squircle().text(12.).status(Some(status), if c.dark { c.card } else { c.secondary });
         let festive = chat.christmas;
-        let view = cx.entity();
-        let logo = if wide {
-            img("wordmark.svg").w(px(124.)).h(px(46.8)).into_any_element()
-        } else {
-            img("logo.png").size(px(48.)).into_any_element()
+        let loading = chat.enrollment.is_none() && chat.enroll_error.is_empty();
+        let pending_devices = match &chat.enrollment {
+            Some(crate::dm::Enrollment::Ready { requests, .. }) => Some(requests.len()),
+            _ => None,
         };
+        let ready = pending_devices.is_some() && chat.preferences.as_ref().is_none_or(|preferences| preferences.enabled);
+        let expanded = self.menu.then(|| self.account(cx).into_any_element());
+        let account = div()
+            .relative()
+            .w_full()
+            .flex()
+            .items_center()
+            .gap(px(10.))
+            .child(small)
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_left()
+                    .child(div().truncate().line_height(px(19.)).text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(name(&me)))
+                    .child(div().truncate().line_height(px(16.)).text_size(px(11.)).text_color(c.muted_foreground).child(status_label(status))),
+            )
+            .child(icon("chevrons-up-down", 14.).text_color(c.muted_foreground))
+            .when(festive, |this| this.child(div().absolute().top_0().left_0().child(hat(px(34.)))));
         div()
             .size_full()
             .flex()
             .flex_col()
-            .p(px(if wide { 12. } else { 8. }))
-            .child(div().py(px(4.)).px(px(if wide { 12. } else { 0. })).child(logo))
+            .bg(if c.dark { c.card } else { c.secondary })
             .child(
                 div()
-                    .id("messages")
-                    .mt(px(16.))
+                    .flex_shrink_0()
                     .flex()
-                    .h(px(40.))
-                    .w_full()
                     .items_center()
-                    .gap(px(12.))
-                    .px(px(if wide { 12. } else { 14. }))
-                    .rounded(px(10.))
-                    .bg(c.muted)
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .cursor_pointer()
-                    .on_click(cx.listener(|_, _, _, cx| cx.emit(SidebarEvent::Messages)))
-                    .child(
-                        div()
-                            .relative()
-                            .flex_shrink_0()
-                            .child(icon("mail", 20.))
-                            .children(self.badge(cx).map(|badge| div().absolute().top(px(-8.)).right(px(-10.)).child(badge))),
-                    )
-                    .when(wide, |this| this.child("Messages")),
+                    .gap(px(10.))
+                    .mx(px(12.))
+                    .mt(px(12.))
+                    .px(px(6.))
+                    .h(px(48.))
+                    .child(img("logo.png").size(px(30.)).rounded(px(9.)))
+                    .child(div().flex_1().text_size(px(19.)).font_weight(FontWeight::SEMIBOLD).child("Chats"))
+                    .children(self.call_badge(cx))
+                    .when_some(pending_devices, |this, pending| {
+                        this.child(
+                            div()
+                                .relative()
+                                .child(icon_button("chat-devices", "monitor-smartphone", "Chat devices", 36., Look::Ghost, cx)
+                                    .on_click(cx.listener(|_, _, _, cx| cx.emit(SidebarEvent::Devices))))
+                                .when(pending > 0, |this| {
+                                    this.child(div().absolute().top_0().right_0().child(count_label(pending as u32))
+                                        .px(px(4.)).rounded_full().bg(c.primary).text_color(c.primary_foreground)
+                                        .text_size(px(10.)).line_height(px(14.)))
+                                }),
+                        )
+                    }),
             )
             .child(
-                div().mt_auto().pt(px(24.)).flex().items_center().child(div().relative().child(
-                    Popover::new("account-menu")
-                        .anchor(Anchor::BottomLeft)
-                        .offset(px(8.))
-                        .open(self.menu)
-                        .on_open_change(cx.listener(|this, open: &bool, _, cx| {
-                            this.menu = *open;
-                            this.status_menu &= *open;
-                            cx.notify();
-                        }))
-                        .trigger(icon_only("account", small, "Account menu", cx))
-                        .w(px(320.))
-                        .p(px(8.))
-                        .rounded(px(10.))
-                        .content(move |_, _, cx| view.update(cx, |this, cx| this.account(cx).into_any_element())),
-                )
-                // Buttons cut off what sticks out of them, so the hat goes on top.
-                .when(festive, |this| this.child(div().absolute().top(px(1.)).left(px(1.)).child(hat(px(34.)))))),
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .flex_col()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_h_0()
+                            .when(ready, |this| this.child(self.list.clone()))
+                            .when(loading, |this| this.child(list_skeleton(cx))),
+                    )
+                    .when_some(expanded, |this, expanded| {
+                        this.child(
+                            div()
+                                .id("account-panel")
+                                .flex_shrink_1()
+                                .min_h_0()
+                                .overflow_y_scroll()
+                                .border_t_1()
+                                .border_color(c.border)
+                                .px(px(8.))
+                                .py(px(8.))
+                                .child(expanded),
+                        )
+                    }),
+            )
+            .child(
+                div()
+                    .flex_shrink_0()
+                    .border_t_1()
+                    .border_color(c.border)
+                    .p(px(8.))
+                    .child(
+                        icon_only("account", account, "Account menu", cx)
+                            .w_full()
+                            .h(px(48.))
+                            .px(px(8.))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.menu = !this.menu;
+                                if !this.menu {
+                                    this.status_menu = false;
+                                }
+                                cx.notify();
+                            })),
+                    ),
             )
     }
 }

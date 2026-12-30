@@ -358,7 +358,7 @@ impl Render for ThreadSearch {
         let focused = self.input.read(cx).focus_handle(cx).is_focused(window);
         let ready = self.active(cx) && self.showing && (self.failed || self.index.is_some());
         let results = ready.then(|| {
-            let panel = div()
+            let panel = super::scroll::SmoothArea::new("search-results", div()
                 .absolute()
                 .left_0()
                 .right_0()
@@ -370,7 +370,6 @@ impl Render for ThreadSearch {
                 .shadow_md()
                 .occlude()
                 .id("results")
-                .overflow_y_scroll()
                 .child(div().p(px(6.)).child(if self.failed {
                     div()
                         .flex()
@@ -390,7 +389,7 @@ impl Render for ThreadSearch {
                         .into_any_element()
                 } else {
                     self.results(&terms, cx)
-                }));
+                })));
             // The messages come after this in the window, and would be drawn over it.
             deferred(panel)
         });

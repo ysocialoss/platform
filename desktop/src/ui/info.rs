@@ -6,7 +6,6 @@ use chrono::{DateTime, Local};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
-use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -262,7 +261,7 @@ impl Render for GroupInfo {
                                 })))
                             }),
                     )
-                    .child(div().max_h(px(320.)).overflow_y_scrollbar().child(div().flex().flex_col().gap(px(2.)).children(rows))),
+                    .child(super::scroll::SmoothArea::new("info-people", div().id("people").max_h(px(320.)).child(div().flex().flex_col().gap(px(2.)).children(rows)))),
             )
             .when(!self.error.is_empty(), |this| this.child(div().text_size(px(14.)).text_color(c.destructive).child(self.error.clone())))
     }

@@ -287,7 +287,11 @@ impl Render for EmojiPicker {
             .child(div().h(px(224.)).child(if self.shown.is_empty() {
                 div().py(px(24.)).flex().justify_center().text_size(px(14.)).text_color(c.muted_foreground).child("No emoji found.").into_any_element()
             } else {
-                grid.into_any_element()
+                div().relative().size_full()
+                    .child(grid)
+                    .child(super::scroll::smooth_wheel(&self.scroll))
+                    .child(gpui_kit::component::scroll::Scrollbar::vertical(&self.scroll))
+                    .into_any_element()
             }))
     }
 }

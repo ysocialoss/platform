@@ -4,7 +4,7 @@ use std::borrow::Cow;
 use std::sync::OnceLock;
 
 use gpui_kit::component::scroll::ScrollbarMode;
-use gpui_kit::component::{Theme, ThemeMode};
+use gpui_kit::component::{Theme, ThemeMode, ThemeRegistry};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -147,7 +147,7 @@ pub const GREEN_600: u32 = 0x00a63e;
 pub const RED_600: u32 = 0xe7000b;
 pub const AMBER_300: u32 = 0xffd230;
 
-pub fn load_fonts(cx: &App) {
+fn load_fonts(cx: &App) {
     let mut fonts: Vec<Cow<'static, [u8]>> = vec![
         Cow::Borrowed(include_bytes!("../../assets/fonts/Inter-400.ttf")),
         Cow::Borrowed(include_bytes!("../../assets/fonts/Inter-500.ttf")),
@@ -169,6 +169,31 @@ pub fn load_fonts(cx: &App) {
     }
 }
 
+pub fn init(cx: &mut App) {
+    load_fonts(cx);
+    // GPUI Kit probes the default monospace family using a deliberately missing font.
+    // Configure an installed alternative before init so the startup probe is unnecessary.
+    let families = cx.text_system().all_font_names();
+    let mut theme = Theme::default();
+    theme.font_family = SANS.into();
+    theme.mono_font_family = [
+        "JetBrains Mono", "Adwaita Mono", "Menlo", "SF Mono", "Consolas", "Cascadia Mono", "DejaVu Sans Mono",
+        "Noto Sans Mono", "Liberation Mono", "Ubuntu Mono", "Courier New",
+    ]
+    .into_iter()
+    .find(|candidate| *candidate != theme.mono_font_family.as_ref() && families.iter().any(|family| family == candidate))
+    .unwrap_or(".SystemUIFont")
+    .into();
+    cx.set_global(theme);
+    gpui_kit::init(cx);
+
+    let registry = ThemeRegistry::global(cx);
+    let (light, dark) = (registry.default_light_theme().clone(), registry.default_dark_theme().clone());
+    let theme = Theme::global_mut(cx);
+    theme.light_theme = light;
+    theme.dark_theme = dark;
+}
+
 pub fn apply(choice: ThemeChoice, appearance: WindowAppearance, cx: &mut App) {
     let system = matches!(appearance, WindowAppearance::Dark | WindowAppearance::VibrantDark);
     let p = Palette::new(Palette::choose(choice, system));
@@ -180,7 +205,7 @@ pub fn apply(choice: ThemeChoice, appearance: WindowAppearance, cx: &mut App) {
         theme.radius = px(8.);
         theme.radius_lg = px(10.);
         theme.shadow = true;
-        theme.scrollbar_mode = ScrollbarMode::Scrolling;
+        theme.scrollbar_mode = ScrollbarMode::Hover;
         let c = &mut theme.colors;
         c.background = p.background;
         c.foreground = p.foreground;
@@ -227,7 +252,7 @@ pub fn apply(choice: ThemeChoice, appearance: WindowAppearance, cx: &mut App) {
         c.switch = p.input;
         c.switch_thumb = p.background;
         c.progress_bar = p.primary;
-        c.overlay = black().opacity(if p.dark { 0.5 } else { 0.3 });
+        c.overlay = black().opacity(0.4);
         c.window_border = p.border;
     });
 }

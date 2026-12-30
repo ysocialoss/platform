@@ -4,6 +4,7 @@ use std::collections::{HashMap, VecDeque};
 use std::io::Cursor;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -219,12 +220,12 @@ pub fn save(name: &str, data: Arc<Vec<u8>>, cx: &mut App) {
     .detach();
 }
 
-fn blur(hash: &str, wide: f32, cx: &mut App) -> Option<Arc<RenderImage>> {
+fn blur(hash: &str, cx: &mut App) -> Option<Arc<RenderImage>> {
     let files = cx.default_global::<Files>();
     if let Some(known) = files.blurs.get(hash) {
         return known.clone();
     }
-    let height = (32. / wide).clamp(4., 64.) as u32;
+    let height = 32;
     let image = blurhash::decode(hash, 32, height, 1.).ok().and_then(|mut data| {
         data.as_chunks_mut::<4>().0.iter_mut().for_each(|pixel| pixel.swap(0, 2));
         super::chat::render_image(crate::screen::Picture { width: 32, height, data })
@@ -284,8 +285,8 @@ pub fn file_message(chat: &Entity<Chat>, conversation: &str, file: &FilePart, cx
         state = Some(State::Loading);
     }
     let size = match (&state, file.width, file.height) {
-        (_, Some(width), Some(height)) => Some((width as f32, height as f32)),
         (Some(State::Ready(Opened { image: Some((_, width, height)), .. })), ..) => Some((*width, *height)),
+        (_, Some(width), Some(height)) => Some((width as f32, height as f32)),
         _ => None,
     };
     let again = {
@@ -294,15 +295,31 @@ pub fn file_message(chat: &Entity<Chat>, conversation: &str, file: &FilePart, cx
     };
     if picture && let Some((width, height)) = size {
         let frame = shape(width, height, MAX_HEIGHT).id(SharedString::from(format!("file-{}", file.id))).rounded(px(10.)).overflow_hidden();
+        let blurred = file.blurhash.as_deref().and_then(|hash| blur(hash, cx));
         if let Some(State::Ready(Opened { image: Some((image, ..)), data })) = &state {
             let (name, view, data) = (file.name.clone(), image.clone(), data.clone());
+            let image = image.clone();
             return frame
                 .cursor_pointer()
-                .child(img(image.clone()).id("picture").absolute().inset_0().size_full().rounded(px(10.)).object_fit(ObjectFit::Contain))
+                .child(
+                    div().absolute().inset_0().with_animation(
+                        "image-reveal",
+                        Animation::new(Duration::from_millis(300)).with_easing(|t| css_easing(t, 0.4, 0., 0.2, 1.)),
+                        move |layer, opacity| {
+                            layer
+                                .children(blurred.clone().filter(|_| opacity < 1.).map(|image| {
+                                    div().absolute().inset_0().opacity(1. - opacity)
+                                        .child(img(image).size_full().rounded(px(10.)).object_fit(ObjectFit::Fill))
+                                }))
+                                .child(div().absolute().inset_0().opacity(opacity).child(
+                                    img(image.clone()).id("picture").size_full().rounded(px(10.)).object_fit(ObjectFit::Contain),
+                                ))
+                        },
+                    ),
+                )
                 .on_click(move |_, window, cx| view_picture(Shown { image: view.clone(), width, height, name: name.clone(), data: data.clone() }, window, cx))
                 .into_any_element();
         }
-        let blurred = file.blurhash.as_deref().and_then(|hash| blur(hash, width / height, cx));
         let failed = matches!(state, Some(State::Failed));
         return frame
             .bg(c.muted)
@@ -442,7 +459,12 @@ impl Render for Viewer {
             .size_full()
             .flex()
             .flex_col()
-            .bg(black().opacity(0.95))
+            .relative()
+            .child(div().absolute().inset_0().bg(black().opacity(0.95)).with_animation(
+                "viewer-backdrop",
+                Animation::new(Duration::from_millis(200)).with_easing(|t| css_easing(t, 0.4, 0., 0.2, 1.)),
+                |backdrop, opacity| backdrop.opacity(opacity),
+            ))
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| match event.keystroke.key.as_str() {
                 "escape" => overlay::hide(window, cx),
                 "+" | "=" => this.zoom_by(1.5, None, cx),

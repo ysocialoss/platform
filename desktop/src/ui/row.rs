@@ -1,7 +1,9 @@
 //! One message in a conversation.
 
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Local};
 use gpui_kit::component::WindowExt as _;
@@ -197,6 +199,53 @@ impl Render for Tray {
     }
 }
 
+#[derive(IntoElement)]
+struct PollFill {
+    share: f32,
+    color: Hsla,
+}
+
+#[derive(Clone, Copy)]
+struct PollMotion {
+    start: f32,
+    target: f32,
+    changed: Instant,
+}
+
+impl PollMotion {
+    const DURATION: Duration = Duration::from_millis(500);
+
+    fn width(self) -> f32 {
+        let t = self.changed.elapsed().as_secs_f32() / Self::DURATION.as_secs_f32();
+        self.start + (self.target - self.start) * css_easing(t, 0., 0., 0.58, 1.)
+    }
+}
+
+impl RenderOnce for PollFill {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let now = Instant::now();
+        let state = window.use_keyed_state("poll-fill", cx, |_, _| {
+            Cell::new(PollMotion { start: self.share, target: self.share, changed: now })
+        });
+        let state = state.read(cx);
+        let mut motion = state.get();
+        let reduced = cx.reduce_motion();
+        if motion.target != self.share || reduced {
+            motion = PollMotion { start: if reduced { self.share } else { motion.width() }, target: self.share, changed: now };
+            state.set(motion);
+        }
+        let width = motion.width();
+        if motion.start != motion.target && now.duration_since(motion.changed) < PollMotion::DURATION {
+            window.request_animation_frame();
+        }
+        div().absolute().left_0().top_0().bottom_0()
+            .w(relative(width))
+            .rounded_l(px(9.))
+            .when(width >= 1., |this| this.rounded_r(px(9.)))
+            .bg(self.color)
+    }
+}
+
 impl Thread {
     pub(super) fn toggle_reaction(&mut self, id: &str, emoji: &str, cx: &mut Context<Self>) {
         let me = self.me(cx).id.clone();
@@ -304,17 +353,10 @@ impl Thread {
                         .hover(|this| this.bg(over(c.muted.opacity(0.6), c.background)))
                         .on_click(cx.listener(move |this, _, _, cx| this.vote(&target, (!chosen).then_some(index), cx)))
                 })
-                .child(
-                    div()
-                        .absolute()
-                        .left_0()
-                        .top_0()
-                        .bottom_0()
-                        .w(relative(share as f32 / 100.))
-                        .rounded_l(px(9.))
-                        .when(share == 100, |this| this.rounded_r(px(9.)))
-                        .bg(if chosen { c.primary.opacity(0.2) } else { c.muted }),
-                )
+                .child(PollFill {
+                    share: share as f32 / 100.,
+                    color: if chosen { c.primary.opacity(0.2) } else { c.muted },
+                })
                 .child(
                     div()
                         .relative()
@@ -675,6 +717,7 @@ impl Thread {
         let c = colors(cx);
         let id = row.item.id().clone();
         let frame = div()
+            .id(SharedString::from(format!("message-frame-{id}")))
             .pb(px(1.))
             .children(row.day.clone().map(|day| separator(day, c.muted_foreground, c.border)))
             .when(self.first_unread.as_ref() == Some(&id), |this| {
@@ -750,7 +793,7 @@ impl Thread {
         let seen = self.seen_by(&row.seen, cx);
         let hover_id = id.clone();
         let flashing = self.flash.as_ref() == Some(&id);
-        frame
+        let frame = frame
             .child(
                 div()
                     .id(SharedString::from(format!("message-{id}")))
@@ -787,9 +830,23 @@ impl Thread {
                     .child(div().relative().w(px(AVATAR)).flex_shrink_0().child(left))
                     .child(div().relative().flex_1().min_w_0().children(header).children(reply).child(body).children(reactions))
                     .children(seen)
-                    .children(tools),
-            )
-            .into_any_element()
+                    .children(tools.map(|tools| tools.with_animation(
+                        "message-tools-fade",
+                        Animation::new(Duration::from_millis(100)).with_easing(|t| css_easing(t, 0.4, 0., 0.2, 1.)),
+                        |tools, opacity| tools.opacity(opacity),
+                    ))),
+            );
+        let duration = Duration::from_millis(180);
+        match &self.fading_older {
+            Some((messages, started)) if messages.contains(&id) && started.elapsed() < duration => {
+                let started = *started;
+                frame.with_animation("older-message-fade", Animation::new(duration), move |frame, _| {
+                    let t = (started.elapsed().as_secs_f32() / duration.as_secs_f32()).min(1.);
+                    frame.opacity(css_easing(t, 0.4, 0., 0.2, 1.))
+                }).into_any_element()
+            }
+            _ => frame.into_any_element(),
+        }
     }
 }
 

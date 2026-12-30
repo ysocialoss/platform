@@ -119,7 +119,7 @@ impl GoLive {
         div().text_size(px(14.)).line_height(px(20.)).child(if rows.is_empty() {
             div().py(px(24.)).flex().justify_center().text_color(c.muted_foreground).child(spinner(20.)).into_any_element()
         } else {
-            div().id("targets").max_h(px(360.)).overflow_y_scroll().flex().flex_col().gap(px(2.)).children(rows).into_any_element()
+            super::scroll::SmoothArea::new("share-targets", div().id("targets").max_h(px(360.)).flex().flex_col().gap(px(2.)).children(rows)).into_any_element()
         })
     }
 

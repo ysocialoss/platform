@@ -49,6 +49,10 @@ pub struct User {
     pub paint: Option<Paint>,
     #[serde(default)]
     pub bio: Option<String>,
+    #[serde(default)]
+    pub name_paints_disabled: bool,
+    #[serde(default)]
+    pub name_paint_animations_disabled: bool,
 }
 
 impl User {

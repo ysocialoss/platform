@@ -138,6 +138,7 @@ pub struct Thread {
     pub(super) messages: Option<Vec<Rc<Message>>>,
     pub(super) more: bool,
     pub(super) loading_older: bool,
+    pub(super) fading_older: Option<(HashSet<Id>, Instant)>,
     pub(super) older_error: SharedString,
     pub(super) read_error: SharedString,
     pub(super) action_error: SharedString,
@@ -284,6 +285,7 @@ impl Thread {
             messages: None,
             more: false,
             loading_older: false,
+            fading_older: None,
             older_error: SharedString::default(),
             read_error: SharedString::default(),
             action_error: SharedString::default(),
@@ -513,6 +515,15 @@ impl Thread {
         });
     }
 
+    pub(super) fn should_load_older_at_scrollbar(&self) -> bool {
+        self.more && !self.loading_older && self.older_error.is_empty()
+            && if self.list.is_scrollbar_dragging() {
+                self.list.logical_scroll_top().item_ix <= NEAR_TOP
+            } else {
+                !self.at_bottom() && self.list.scroll_px_offset_for_scrollbar().y == px(0.)
+            }
+    }
+
     pub(super) fn load_older(&mut self, cx: &mut Context<Self>) {
         let first = self.messages.as_ref().and_then(|messages| messages.first()).map(|message| message.sequence);
         let (Some(before), Some(context), Some(device)) = (first, self.context.as_deref().cloned(), self.device(cx)) else { return };
@@ -536,9 +547,17 @@ impl Thread {
             }
             match result {
                 Ok((older, more)) => {
+                    let held_at_top = this.list.is_scrollbar_dragging() && this.list.scroll_px_offset_for_scrollbar().y == px(0.);
+                    let made_progress = !older.is_empty();
+                    if made_progress && !cx.reduce_motion() {
+                        this.fading_older = Some((older.iter().map(|message| message.id.clone()).collect(), Instant::now()));
+                    }
                     messages.splice(0..0, older.into_iter().map(Rc::new));
-                    this.more = more;
+                    this.more = more && made_progress;
                     this.rebuild(cx);
+                    if held_at_top {
+                        this.list.scroll_to(ListOffset { item_ix: 0, offset_in_item: px(0.) });
+                    }
                     this.find_first_unread(cx);
                     this.continue_jump(cx);
                 }
@@ -643,7 +662,7 @@ impl Thread {
         self.list.is_scrolled_to_end() == Some(true) || hidden < px(BOTTOM_SLACK)
     }
 
-    fn scrolled(&mut self, top: usize, cx: &mut Context<Self>) {
+    pub(super) fn scrolled(&mut self, top: usize, cx: &mut Context<Self>) {
         if self.at_bottom() {
             self.new_messages = 0;
         }

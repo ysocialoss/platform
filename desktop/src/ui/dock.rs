@@ -15,8 +15,6 @@ use crate::call::{Person, Status};
 pub struct Dock {
     chat: Entity<Chat>,
     expanded: bool,
-    /// Over the page instead of under the chat list.
-    pub floating: bool,
 }
 
 impl Dock {
@@ -26,7 +24,7 @@ impl Dock {
             cx.notify();
         })
         .detach();
-        Self { chat, expanded: false, floating: false }
+        Self { chat, expanded: false }
     }
 
     fn incoming(&self, call: &ChatCall, cx: &mut Context<Self>) -> Div {
@@ -138,7 +136,7 @@ impl Dock {
             );
         }
         div()
-            .child(div().id("people").max_h(px(256.)).overflow_y_scroll().p(px(8.)).flex().flex_col().gap(px(2.)).children(rows))
+            .child(super::scroll::SmoothArea::new("dock-people", div().id("people").max_h(px(256.)).p(px(8.)).flex().flex_col().gap(px(2.)).children(rows)))
             .child(div().mx(px(12.)).border_t_1().border_color(c.border))
     }
 
@@ -161,7 +159,7 @@ impl Dock {
         .to_owned();
         let failed = state.status == Status::Failed;
         let error = Some(state.error.clone()).filter(|error| !failed && !error.is_empty());
-        let shown = if self.floating { 3 } else { 2 };
+        let shown = 3;
         let faces: Vec<_> = state.people.iter().take(shown).map(|person| speaker(person, 28., 9.6, c.card, &chat.prefs)).collect();
         let empty = faces.is_empty();
         let stack = div()
@@ -250,16 +248,15 @@ impl Render for Dock {
         let incoming = chat.incoming().filter(|call| open != Some(&call.conversation)).cloned();
         let here = &chat.call_state.conversation;
         let shown = !here.is_empty() && open != Some(here);
-        let floating = self.floating;
-        let frame = || {
-            if floating {
-                div().w(px(384.)).rounded(px(18.)).border_1().border_color(c.border).bg(c.card).shadow_lg()
-            } else {
-                div().mt(px(12.)).border_t_1().border_color(c.border).pt(px(12.)).pb(px(4.))
-            }
-        };
+        let frame = || div().w(px(384.)).rounded(px(18.)).border_1().border_color(c.border).bg(c.card).shadow_lg();
         let incoming = incoming.map(|call| frame().child(self.incoming(&call, cx)));
         let bar = shown.then(|| frame().child(self.bar(cx)));
-        div().flex().flex_col().when(floating, |this| this.gap(px(8.))).children(incoming).children(bar)
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .when(incoming.is_some() || bar.is_some(), |this| this.py(px(8.)))
+            .children(incoming)
+            .children(bar)
     }
 }

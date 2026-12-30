@@ -1,5 +1,6 @@
 //! The message field: multi-line text that suggests people after "@" and emoji after ":".
 
+use gpui_kit::component::scroll::ScrollableElement as _;
 use std::ops::Range;
 use std::sync::LazyLock;
 use std::time::Duration;
@@ -293,6 +294,8 @@ impl MentionInput {
                 .max_h(px(height))
                 .overflow_y_scroll()
                 .track_scroll(&self.scroll)
+                .vertical_scrollbar(&self.scroll)
+                .child(super::scroll::smooth_wheel(&self.scroll))
                 .occlude()
                 .rounded(px(14.))
                 .border_1()

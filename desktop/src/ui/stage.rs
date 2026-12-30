@@ -206,7 +206,7 @@ impl Stage {
                 .child(if viewers.is_empty() {
                     div().px(px(4.)).pb(px(4.)).text_color(c.muted_foreground).child("Nobody is watching yet.").into_any_element()
                 } else {
-                    div().id("viewers").flex().flex_col().gap(px(2.)).max_h(px(240.)).overflow_y_scroll().children(viewers.iter().map(row)).into_any_element()
+                    super::scroll::SmoothArea::new("stage-viewers", div().id("viewers").flex().flex_col().gap(px(2.)).max_h(px(240.)).children(viewers.iter().map(row))).into_any_element()
                 })
         })
     }
@@ -485,7 +485,7 @@ impl Render for Stage {
                         .items_center()
                         .gap(px(GAP))
                         .children(main)
-                        .when(!alone, |this| this.child(div().id("strip").max_w_full().h(px(strip)).flex().gap(px(GAP)).overflow_x_scroll().children(frames)))
+                        .when(!alone, |this| this.child(super::scroll::SmoothArea::new("stage-strip", div().id("strip").max_w_full().h(px(strip)).flex().gap(px(GAP)).children(frames)).horizontal()))
                         .into_any_element(),
                 );
             } else {

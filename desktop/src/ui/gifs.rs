@@ -1,5 +1,6 @@
 //! Choosing a GIF and writing a poll.
 
+use gpui_kit::component::scroll::ScrollableElement as _;
 use std::rc::Rc;
 
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -150,6 +151,8 @@ impl Render for GifPicker {
                     .h(px(RESULTS_HEIGHT))
                     .overflow_y_scroll()
                     .track_scroll(&self.scroll)
+                    .vertical_scrollbar(&self.scroll)
+                    .child(super::scroll::smooth_wheel(&self.scroll))
                     .on_scroll(cx.listener(|_, _, _, cx| cx.notify()))
                     .child(div().relative().h(px(total)).children(tiles))
                     .when(self.loading, |this| {

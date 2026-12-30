@@ -271,10 +271,9 @@ impl Render for Report {
             )
             .when(!self.error.is_empty(), |this| this.child(div().text_size(px(14.)).text_color(c.destructive).child(self.error.clone())));
         let send = if self.sending { "Sending…" } else { "Send report" };
-        div()
+        super::scroll::SmoothArea::new("report-scroll", div()
             .id("report")
             .max_h(window.viewport_size().height * 0.9)
-            .overflow_y_scroll()
             .child(div().p(px(16.)).child(form))
             .child(
                 dialog_footer(cx)
@@ -283,7 +282,7 @@ impl Render for Report {
                         disabled(icon_label("send", "flag", send, Look::Destructive, Dim::Normal, cx), self.sending || !self.ready(cx))
                             .on_click(cx.listener(|this, _, window, cx| this.send(window, cx))),
                     ),
-            )
+            ))
     }
 }
 

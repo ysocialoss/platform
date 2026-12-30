@@ -17,7 +17,7 @@ cpal = { version = "0.18.2", features = ["pulseaudio"] }
 dfn3_rs = "0.1.2"
 dirs = "7.0.0"
 futures = "0.3.34"
-gpui-kit = "1.1.0"
+gpui-kit = { version = "1.1.0", features = ["test-support"] }
 heifer = { version = "1.9.0", default-features = false, features = ["avif", "heic"] }
 image = "0.25.10"
 linkify = "0.12.0"

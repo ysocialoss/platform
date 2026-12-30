@@ -2,7 +2,6 @@
 
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{Disableable as _, WindowExt as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -638,7 +637,7 @@ impl DevicesView {
                             .child(div().text_size(px(12.)).line_height(px(16.)).text_color(c.muted_foreground).child("Devices that can read your messages")),
                     ),
             )
-            .child(div().flex_1().min_h_0().child(div().size_full().overflow_y_scrollbar().child(body)))
+            .child(div().flex_1().min_h_0().child(super::scroll::SmoothArea::new("devices-body", div().id("body").size_full().child(body))))
     }
 
     fn messaging(&self, enabled: bool, cx: &mut Context<Self>) -> Div {
@@ -720,10 +719,8 @@ impl DevicesView {
 
 /// Centres a column that may be taller than the window.
 fn centred_page(column: Div) -> AnyElement {
-    div()
-        .size_full()
-        .overflow_y_scrollbar()
-        .child(div().min_h_full().flex().flex_col().justify_center().child(column))
+    super::scroll::SmoothArea::new("device-page", div().id("page").size_full()
+        .child(div().min_h_full().flex().flex_col().justify_center().child(column)))
         .into_any_element()
 }
 

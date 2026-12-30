@@ -12,7 +12,7 @@ use super::chat::{Chat, Notice};
 use super::devices::{DevicesEvent, DevicesView};
 use super::dock::Dock;
 use super::kit::*;
-use super::list::{ListEvent, ListView, list_skeleton};
+use super::list::{ListEvent, ListView};
 use super::login::{LoginView, SignedIn};
 use super::sidebar::{Sidebar, SidebarEvent};
 use super::theme::{self, colors};
@@ -46,9 +46,11 @@ pub fn run() {
     }
     let server = std::env::var("YSOCIAL_SERVER").unwrap_or_else(|_| PRODUCTION.into());
     let server = server.trim_end_matches('/').to_owned();
-    gpui_kit::application().with_assets(Assets).with_quit_mode(QuitMode::Explicit).run(move |cx| {
-        gpui_kit::init(cx);
-        theme::load_fonts(cx);
+    let platform = gpui_kit::platform::current_platform(false);
+    let text_system = platform.text_system();
+    Application::with_platform(platform).with_assets(Assets).with_quit_mode(QuitMode::Explicit).run(move |cx| {
+        super::name_paint::install(text_system, cx);
+        theme::init(cx);
         let prefs = Prefs::load();
         theme::apply(prefs.theme, cx.window_appearance(), cx);
         audio::set_speaker(Some(prefs.output_device.clone()).filter(|id| !id.is_empty()));
@@ -225,6 +227,7 @@ impl Main {
     }
 
     fn open(&mut self, me: User, window: &mut Window, cx: &mut Context<Self>) {
+        super::name_paint::set_preferences(&me, cx);
         let dm = Dm::new(self.api.clone(), self.store.clone());
         let prefs = self.prefs.clone();
         let chat = cx.new(|cx| Chat::new(dm, me, prefs, cx));
@@ -367,7 +370,6 @@ struct Leave;
 pub struct Shell {
     pub chat: Entity<Chat>,
     sidebar: Entity<Sidebar>,
-    list: Entity<ListView>,
     dock: Entity<Dock>,
     devices: Entity<DevicesView>,
     threads: Vec<(Id, Entity<Thread>)>,
@@ -381,21 +383,26 @@ impl EventEmitter<Leave> for Shell {}
 
 impl Shell {
     fn new(chat: Entity<Chat>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let sidebar = cx.new(|cx| Sidebar::new(chat.clone(), cx));
+        let list = cx.new(|cx| ListView::new(chat.clone(), window, cx));
+        let sidebar = cx.new(|cx| Sidebar::new(chat.clone(), list.clone(), cx));
         cx.subscribe_in(&sidebar, window, |this, _, event, window, cx| match event {
-            SidebarEvent::Messages => this.show(Page::Messages, cx),
-            SidebarEvent::Settings => settings::open(&this.chat, window, cx),
+            SidebarEvent::Devices => this.show(Page::Devices, cx),
+            SidebarEvent::Settings => {
+                let view = settings::open(&this.chat, window, cx);
+                cx.subscribe_in(&view, window, |_, _, _: &settings::SettingsEvent, window, cx| {
+                    window.close_dialog(cx);
+                    cx.emit(Leave);
+                })
+                .detach();
+            }
             SidebarEvent::SignOut => cx.emit(Leave),
         })
         .detach();
-        let list = cx.new(|cx| ListView::new(chat.clone(), cx));
         let dock = cx.new(|cx| Dock::new(chat.clone(), cx));
-        list.update(cx, |list, _| list.dock = Some(dock.clone().into()));
         cx.subscribe_in(&list, window, |this, _, event, window, cx| match event {
             ListEvent::Open(id) => this.open(id, window, cx),
             ListEvent::Close(id) => this.ask_close(id, window, cx),
             ListEvent::New => compose::open(&this.chat, window, cx),
-            ListEvent::Devices => this.show(Page::Devices, cx),
         })
         .detach();
         let devices = cx.new(|cx| DevicesView::new(chat.clone(), cx));
@@ -420,7 +427,6 @@ impl Shell {
         Self {
             chat,
             sidebar,
-            list,
             dock,
             devices,
             threads: Vec::new(),
@@ -663,43 +669,11 @@ impl Shell {
             )
     }
 
-    fn aside(window: &Window, cx: &App) -> Div {
-        let wide = window.viewport_size().width >= px(1280.);
-        div().flex_shrink_0().h_full().w(px(if wide { 320. } else { 288. })).border_r_1().border_color(colors(cx).border)
-    }
-
-    /// Whether the chat list is on screen.
-    fn listed(&self, cx: &App) -> bool {
-        let chat = self.chat.read(cx);
-        self.page == Page::Messages
-            && matches!(chat.enrollment, Some(Enrollment::Ready { .. }))
-            && chat.preferences.as_ref().is_none_or(|preferences| preferences.enabled)
-    }
-
-    fn content(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let c = colors(cx);
+    fn content(&self, cx: &mut Context<Self>) -> AnyElement {
         let chat = self.chat.read(cx);
         match &chat.enrollment {
             Some(Enrollment::Ready { .. }) => {}
-            None if chat.enroll_error.is_empty() => {
-                let header = div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(12.))
-                    .border_b_1()
-                    .border_color(c.border)
-                    .px(px(16.))
-                    .pt(px(16.))
-                    .pb(px(12.))
-                    .child(div().h(px(36.)).flex().items_center().font_weight(FontWeight::SEMIBOLD).child("Messages"))
-                    .child(
-                        div()
-                            .flex()
-                            .gap(px(6.))
-                            .children([40., 76., 64.].map(|width| skeleton(cx).h(px(28.)).w(px(width)).rounded_full())),
-                    );
-                return Self::aside(window, cx).child(header).child(div().p(px(8.)).child(list_skeleton(cx))).into_any_element();
-            }
+            None if chat.enroll_error.is_empty() => return div().into_any_element(),
             _ => return self.devices.clone().into_any_element(),
         }
         if self.page == Page::Devices {
@@ -712,7 +686,6 @@ impl Shell {
         div()
             .size_full()
             .flex()
-            .child(Self::aside(window, cx).child(self.list.clone()))
             .child(div().flex_1().min_w_0().h_full().child(match open {
                 Some(thread) => thread.into_any_element(),
                 None => self.nothing_open(cx).into_any_element(),
@@ -724,13 +697,8 @@ impl Shell {
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = colors(cx);
-        let wide = window.viewport_size().width >= px(1024.);
-        let content = self.content(window, cx);
-        // Without the chat list there is nothing to dock the call under.
-        let floating = !self.listed(cx);
-        self.dock.update(cx, |dock, _| dock.floating = floating);
+        let content = self.content(cx);
         div()
-            .relative()
             .size_full()
             .flex()
             .flex_col()
@@ -744,16 +712,21 @@ impl Render for Shell {
                         div()
                             .flex_shrink_0()
                             .h_full()
-                            .w(px(if wide { 208. } else { 64. }))
+                            .w(px(if window.viewport_size().width >= px(1100.) { 312. } else { 284. }))
                             .border_r_1()
                             .border_color(c.border)
                             .child(self.sidebar.clone()),
                     )
-                    .child(div().flex_1().min_w_0().h_full().child(content)),
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .flex()
+                            .flex_col()
+                            .child(div().flex_1().min_h_0().child(content))
+                            .child(div().flex_shrink_0().flex().justify_center().child(self.dock.clone())),
+                    ),
             )
-            .when(floating, |this| {
-                let side = if wide { 208. } else { 64. };
-                this.child(div().absolute().left(px(side)).right_0().bottom(px(24.)).flex().justify_center().child(self.dock.clone()))
-            })
     }
 }

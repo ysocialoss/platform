@@ -1,7 +1,6 @@
 //! Signing in: through the website in the browser, or as a persona on staging servers.
 
 use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -311,9 +310,9 @@ impl Render for LoginView {
                             ),
                     )
                     .child(
-                        div().flex_1().min_h_0().overflow_y_scrollbar().child(
+                        super::scroll::SmoothArea::new("login-card", div().id("login-card").flex_1().min_h_0().child(
                             div().w_full().min_h(view.height - px(150.)).flex().items_center().justify_center().pt(px(90.)).pb(px(32.)).px(px(64.)).child(card),
-                        ),
+                        )),
                     )
                     .child(
                         div()
