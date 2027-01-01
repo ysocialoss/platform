@@ -1,40 +1,23 @@
-import { unlockAudioOnGesture } from "./audio-unlock";
+import { createLoopSound } from "./loop-sound";
 import { isDoNotDisturb } from "./presence";
 
-const RING = "/sounds/ringtone_loop.wav";
 const LEVEL = 0.7;
 const CYCLE = 4;
-let audio: HTMLAudioElement | null = null;
-
-export function preloadRingtone() {
-  if (typeof Audio === "undefined" || audio) return;
-  audio = new Audio(RING);
-  audio.loop = true;
-  audio.preload = "auto";
-}
+const ringtone = createLoopSound("/sounds/ringtone_loop.wav", () => (typeof AudioContext === "undefined" ? null : new AudioContext()));
 
 export function unlockRingtone() {
-  return unlockAudioOnGesture(() => {
-    preloadRingtone();
-    return audio;
-  });
+  return ringtone.unlock();
 }
 
 export function startRinging() {
-  if (isDoNotDisturb() || typeof Audio === "undefined") return;
-  preloadRingtone();
-  if (!audio) return;
-  audio.volume = LEVEL;
-  audio.muted = false;
-  void audio.play().catch(() => undefined);
+  if (isDoNotDisturb()) return;
+  ringtone.start(LEVEL);
 }
 
 export function stopRinging() {
-  if (!audio) return;
-  audio.pause();
-  audio.currentTime = 0;
+  ringtone.stop();
 }
 
 export function ringPhase() {
-  return audio && !audio.paused ? audio.currentTime % CYCLE : 0;
+  return ringtone.elapsed() % CYCLE;
 }
