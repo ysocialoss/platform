@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, use
 import { ArrowDown, ArrowLeft, Ban, Search, CornerUpLeft, EyeOff, LockKeyhole, LogOut, Mail, SendHorizontal, ShieldCheck, ShieldQuestion, Users, X } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { DisplayName } from "@/components/display-name";
+import { UserStatusBadge } from "@/components/status-badge";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
@@ -692,7 +693,10 @@ export function Thread({ id, device, drafts, outbox, updateOutbox, sendingLifeti
           </button>
         ) : peer ? (
           <Link to={`/@${peer.handle}`} className="group/profile flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1 py-0.5 outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
-            <PersonAvatar user={peer} />
+            <span className="relative flex shrink-0">
+              <PersonAvatar user={peer} />
+              <UserStatusBadge userId={peer.id} className="transition-colors group-hover/profile:bg-muted" />
+            </span>
             <span className="min-w-0 flex-1">
               <h2 className="truncate text-sm font-semibold group-hover/profile:underline">
                 <DisplayName user={peer} name={nameOf(peer)} />
