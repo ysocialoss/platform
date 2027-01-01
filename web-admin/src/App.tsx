@@ -9,6 +9,7 @@ import { Suspense, lazy, startTransition, useCallback, useEffect, useRef, useSta
 import {
   Alignment,
   Button,
+  Callout,
   Card,
   Classes,
   Navbar,
@@ -185,6 +186,12 @@ function ConnectedApp({ onSignOut, onAccessLost, signingOut }: { onSignOut: () =
         onNavigate={navigateStable} onIntent={prefetchSection} onToggleCollapsed={() => setCollapsed(value => !value)} />
       {navOpen && <div className="admin-nav-backdrop" onClick={() => setNavOpen(false)} aria-hidden="true" />}
       <main className="admin-main" aria-busy={navigating}>
+      <div className="admin-confidential-notice" role="note" aria-label="Confidentiality notice">
+        <Callout intent="warning" icon="lock" title="Confidential: do not share publicly">
+          Do not publicly share anything from this admin panel, including screenshots, exports, user data, or internal details.
+          It can contain personal data, and sharing it can violate customer rights and data protection law (GDPR / DSGVO and German law).
+        </Callout>
+      </div>
       <PageBoundary key={pathname}>
       <Suspense fallback={<section className="overview"><LoadingStatus label="Loading…" /><LoadingRows rows={5} /></section>}>
         {sectionId === 'overview' && (overview.loading

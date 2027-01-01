@@ -253,6 +253,22 @@ html {
   min-width: 0;
 }
 
+.admin-confidential-notice {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 16px clamp(24px, 4vw, 48px) 0;
+}
+
+.admin-confidential-notice > .bp6-callout {
+  margin: 0;
+}
+
+@media (max-width: 480px) {
+  .admin-confidential-notice {
+    padding: 16px 16px 0;
+  }
+}
+
 @media (min-width: 761px) {
   .admin-workspace.is-collapsed {
     grid-template-columns: 64px minmax(0, 1fr);
