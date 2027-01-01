@@ -1,5 +1,9 @@
 package cc.ysocial.android
 
+import cc.ysocial.android.dm.InviteActions
+import cc.ysocial.android.dm.InviteCard
+import cc.ysocial.android.dm.LocalInviteActions
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -467,6 +471,7 @@ private fun AuthGate(
     // An invite link that was opened, until it's used or put aside.
     var invite by rememberSaveable { mutableStateOf<String?>(null) }
     var enteringInvite by rememberSaveable { mutableStateOf(false) }
+    var groupInvite by rememberSaveable { mutableStateOf<String?>(null) }
     var banOpen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(active?.user?.id, active?.ban != null) { banOpen = active?.ban != null }
     // From a tapped notification or a link. Conversations open once this phone's keys are read.
@@ -477,6 +482,7 @@ private fun AuthGate(
             opening is OpenTarget.Post -> openPost(opening.id)
             opening is OpenTarget.Profile -> openProfile(opening.handle)
             opening is OpenTarget.Invite -> invite = opening.code
+            opening is OpenTarget.GroupInvite -> groupInvite = opening.id
             // Messages say themselves what's missing.
             opening is OpenTarget.Messages && !dmAllowed -> showTab = ShowTab(BottomNavTab.Messages)
             opening is OpenTarget.Messages -> {
@@ -548,6 +554,22 @@ private fun AuthGate(
             dm.startConversation(handle, onFailed = { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }, onDone = toChats)
         }
     }
+    val inviteActions = InviteActions(
+        dm = dm,
+        signedIn = active != null,
+        signIn = {
+            groupInvite = null
+            interactions.promptForAccess(LoginPromptKind.Login)
+        },
+        open = { id ->
+            groupInvite = null
+            postStack.clear()
+            searchOpen = false
+            savedOpen = false
+            blockedOpen = false
+            if (id == null) showTab = ShowTab(BottomNavTab.Messages) else dm.open(id)
+        },
+    )
     // "What's new" waits until nothing else asks for the screen: not while signing in, onboarding
     // or accepting new terms. Checked again on every return to the app, e.g. if it was offline.
     val readyForWhatsNew = state is AuthState.SignedOut || (state is AuthState.Active && state.session.termsCurrent != false)
@@ -561,6 +583,7 @@ private fun AuthGate(
     val browser = LocalUriHandler.current
     CompositionLocalProvider(
         LocalUriHandler provides remember(browser) { SiteLinks(browser, onOpenLink) },
+        LocalInviteActions provides inviteActions,
         LocalNamePaintsDisabled provides (active?.user?.namePaintsDisabled == true),
         LocalPresence provides presence,
         LocalOwnPicture provides active?.user?.let { OwnPicture(it.id, MediaUrl.resolve(BuildConfig.API_URL, it.avatarUrl)) },
@@ -826,6 +849,9 @@ private fun AuthGate(
             }
             PostMenuHost(postMenu, avatarUrl = account?.avatarUrl)
             RelationsHost(relations)
+        }
+        groupInvite?.let { id ->
+            Dialog(onDismissRequest = { groupInvite = null }) { InviteCard(id) }
         }
         if (statusOpen && dmAllowed) StatusSheet(presence) { statusOpen = false }
         NavigationSettingsOverlay(

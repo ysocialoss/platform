@@ -1,5 +1,7 @@
 package cc.ysocial.android.post
 
+import cc.ysocial.android.dm.InviteCard
+import cc.ysocial.shared.text.GroupInviteLinks
 import cc.ysocial.android.ui.theme.Corners
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -103,8 +105,9 @@ internal fun PostTextView(
 ) {
     val media = LocalPostMedia.current
     val ownHosts = media?.ownHosts.orEmpty()
-    val blocks = remember(content, mentions, topics, ownHosts) { PostText.parse(content, mentions, topics, ownHosts) }
-    val links = remember(content, ownHosts) { PostText.links(content, ownHosts) }
+    val invites = remember(content, ownHosts) { GroupInviteLinks.extract(content, ownHosts) }
+    val blocks = remember(invites, mentions, topics, ownHosts) { PostText.parse(invites.text, mentions, topics, ownHosts) }
+    val links = remember(invites, ownHosts) { PostText.links(invites.text, ownHosts) }
     val embed = remember(links) { links.firstOrNull { it.target is LinkTarget.Post || it.target is LinkTarget.Event || it.isSite() } }
     val wantsSites = loadDetails && media != null && links.any { it.isSite() }
     val linkedIds = remember(links) { links.mapNotNull { (it.target as? LinkTarget.Post)?.postId }.distinct() }
@@ -117,7 +120,7 @@ internal fun PostTextView(
 
     val size = when {
         !jumbo -> null
-        else -> Emoji.onlyCount(content).takeIf { it in 1..Emoji.JUMBO_MAX }?.let { if (it <= Emoji.JUMBO_LARGEST_MAX) 48.sp else 30.sp }
+        else -> Emoji.onlyCount(invites.text).takeIf { it in 1..Emoji.JUMBO_MAX }?.let { if (it <= Emoji.JUMBO_LARGEST_MAX) 48.sp else 30.sp }
     }
     val textStyle = if (size != null) style.copy(fontSize = size, lineHeight = size * 1.25f) else style
     val revealed = rememberSaveable(postId, content, saver = revealedSaver) { mutableListOf<String>().toMutableStateList() }
@@ -131,6 +134,7 @@ internal fun PostTextView(
             }
         }
         if (loadDetails && media != null && embed != null) LinkEmbed(postId, embed, details, sitesLoading)
+        invites.inviteIds.forEach { InviteCard(it) }
     }
 }
 

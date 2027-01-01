@@ -282,6 +282,29 @@
     <string name="dm_actions">Actions</string>
     <string name="dm_add_option">Add option</string>
     <string name="dm_add_people">Add people</string>
+    <string name="dm_invite_link">Invite link</string>
+    <string name="dm_invite_uses">Uses</string>
+    <string name="dm_invite_expires">Expires after</string>
+    <string name="dm_invite_unlimited">Unlimited</string>
+    <string name="dm_invite_create">Create link</string>
+    <string name="dm_invite_join">Join</string>
+    <string name="dm_invite_open">Open</string>
+    <string name="dm_invite_expired">Invite expired</string>
+    <string name="dm_invite_used_up">Invite used up</string>
+    <string name="dm_invite_unavailable">Invite no longer valid</string>
+    <string name="dm_system_joined">%1$s joined with an invite link</string>
+    <plurals name="dm_invite_members">
+        <item quantity="one">%1$d member</item>
+        <item quantity="other">%1$d members</item>
+    </plurals>
+    <plurals name="dm_invite_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <plurals name="dm_invite_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
     <string name="dm_allow_messages">Allow messages</string>
     <string name="dm_allow_messages_body">When off, nobody can start a chat with you. Your existing chats stay readable.</string>
     <string name="dm_attach">Attach</string>

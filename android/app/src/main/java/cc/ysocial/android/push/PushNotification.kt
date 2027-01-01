@@ -147,6 +147,8 @@ internal sealed interface OpenTarget {
 
     data class Invite(val code: String) : OpenTarget
 
+    data class GroupInvite(val id: String) : OpenTarget
+
     companion object {
         fun of(path: String): OpenTarget? {
             val parts = path.substringBefore('?').split('/').filter { it.isNotEmpty() }
@@ -154,6 +156,7 @@ internal sealed interface OpenTarget {
                 parts.size == 2 && parts[0] == "posts" -> Post(parts[1])
                 parts.size == 1 && parts[0].length > 1 && parts[0][0] == '@' -> Profile(parts[0].drop(1))
                 parts.size == 2 && parts[0] == "invite" -> InvitesApi.codeIn(parts[1])?.let(::Invite)
+                parts.size == 3 && parts[0] == "messages" && parts[1] == "invite" -> GroupInvite(parts[2])
                 parts.firstOrNull() == "messages" -> Messages(parts.getOrNull(1), answer = path.substringAfter('?', "") == PushNotification.ANSWER)
                 else -> null
             }

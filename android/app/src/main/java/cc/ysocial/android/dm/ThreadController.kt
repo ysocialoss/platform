@@ -2,6 +2,8 @@
 
 package cc.ysocial.android.dm
 
+import cc.ysocial.android.BuildConfig
+import cc.ysocial.shared.text.GroupInviteLinks
 import android.util.LruCache
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -524,6 +526,11 @@ class ThreadController(
         session.api.rename(conversationId, name, device)
         onChanged()
         onSent()
+    }
+
+    fun createInviteLink(maxUses: Int?, expiresInSeconds: Int?, onCreated: (String) -> Unit) = act {
+        val id = session.api.createInviteLink(conversationId, maxUses, expiresInSeconds, device)
+        onCreated(GroupInviteLinks.url(BuildConfig.API_URL, id))
     }
 
     fun addMembers(handles: List<String>, onDone: () -> Unit) = act {
