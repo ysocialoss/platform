@@ -45,6 +45,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import coil3.size.Size
 import androidx.core.graphics.scale
 import androidx.compose.ui.Modifier
@@ -69,6 +71,9 @@ import cc.ysocial.shared.api.GifItem
 import cc.ysocial.shared.api.GifsApi
 import cc.ysocial.shared.api.RecentAvatar
 import cc.ysocial.shared.contract.BannerCrop
+import cc.ysocial.shared.contract.defaultBannerNames
+import cc.ysocial.shared.contract.defaultBannerUrl
+import cc.ysocial.shared.contract.isDefaultBannerUrl
 import cc.ysocial.shared.network.ApiError
 import cc.ysocial.shared.network.decode
 import cc.ysocial.shared.network.MediaUrl
@@ -253,6 +258,19 @@ private sealed interface BannerChoice {
     class Gif(val item: GifItem) : BannerChoice
 }
 
+private data class DefaultBannerPreset(val name: String, val path: String, val description: Int)
+
+private val defaultBannerPresets: List<DefaultBannerPreset> =
+    defaultBannerNames().map { name ->
+        val description = when (name) {
+            "faces" -> R.string.banner_default_faces
+            "cats" -> R.string.banner_default_no_banner
+            "glowing-hat" -> R.string.banner_default_glowing_hat
+            else -> R.string.banner_defaults
+        }
+        DefaultBannerPreset(name, defaultBannerUrl(name), description)
+    }
+
 /** The web's "Profile banner": an image or GIF from the phone, or a GIF found on Klipy, cropped to 3:1. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -266,6 +284,7 @@ internal fun BannerEditor(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var choice by remember { mutableStateOf<BannerChoice?>(null) }
+    var pendingDefault by remember { mutableStateOf<DefaultBannerPreset?>(null) }
     var gifsOpen by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -293,21 +312,64 @@ internal fun BannerEditor(
             if (picture == null) error = context.getString(R.string.banner_too_large) else choice = BannerChoice.Upload(picture)
         }
     }
+    pendingDefault?.let { preset ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pendingDefault = null },
+            title = { Text(stringResource(R.string.banner_replace_title)) },
+            text = { Text(stringResource(R.string.banner_replace_message)) },
+            confirmButton = { TextButton(onClick = {
+                pendingDefault = null
+                run { onChanged(api.setDefaultBanner(preset.name), null) }
+            }) { Text(stringResource(R.string.banner_replace_confirm)) } },
+            dismissButton = { TextButton(onClick = { pendingDefault = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
     ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.banner), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.banner_defaults), style = MaterialTheme.typography.labelLarge)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                defaultBannerPresets.forEach { preset ->
+                    val selected = current == preset.path
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .aspectRatio(3f)
+                            .clip(Corners.md)
+                            .border(
+                                width = 2.dp,
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                shape = Corners.md,
+                            )
+                            .clickable(enabled = !busy, role = Role.Button) {
+                                if (current != null && !isDefaultBannerUrl(current)) {
+                                    pendingDefault = preset
+                                } else {
+                                    run { onChanged(api.setDefaultBanner(preset.name), null) }
+                                }
+                            },
+                    ) {
+                        AsyncImage(
+                            model = MediaUrl.resolve(BuildConfig.API_URL, preset.path),
+                            contentDescription = stringResource(preset.description),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize().clip(Corners.md),
+                        )
+                    }
+                }
+            }
             PickArea(stringResource(R.string.banner_pick), stringResource(R.string.banner_types), Modifier.fillMaxWidth().aspectRatio(3f)) {
                 picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             }
             OutlinedButton(onClick = { gifsOpen = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.banner_gif))
             }
-            if (current != null) {
+            if (current != null && !isDefaultBannerUrl(current)) {
                 TextButton(
                     onClick = {
                         run {
-                            api.removeBanner()
-                            onChanged(null, null)
+                            val url = api.removeBanner()
+                            onChanged(url, null)
                         }
                     },
                     enabled = !busy,

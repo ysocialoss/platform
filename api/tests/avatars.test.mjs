@@ -808,6 +808,7 @@ await test("avatar upload, persistence, access, and failures", async (t) => {
           headers,
         });
         assert.equal(removed.status, 204);
+        assert.equal(removed.headers.get("x-banner-url"), "/api/banners/default/faces");
         await assertObjectDeleted(animated.data.bannerUrl.replace("/api/", ""));
         await assertObjectDeleted(still.data.bannerUrl.replace("/api/", ""));
         assert.equal(
@@ -817,9 +818,92 @@ await test("avatar upload, persistence, access, and failures", async (t) => {
         const reloaded = await fetch(
           `${origin}/api/profiles/avatar_alice`,
         ).then((res) => res.json());
-        assert.equal(reloaded.profile.bannerUrl, null);
+        assert.equal(reloaded.profile.bannerUrl, "/api/banners/default/faces");
       },
     );
+    await t.test("default banner URL points to the web's static asset", async () => {
+      for (const id of ["faces", "cats", "glowing-hat"]) {
+        const image = await fetch(`${origin}/api/banners/default/${id}`);
+        assert.equal(image.status, 200);
+        assert.match(image.headers.get("content-type"), /^image\/webp/);
+        assert.ok((await image.arrayBuffer()).byteLength > 0);
+      }
+      assert.equal((await fetch(`${origin}/api/banners/default/unknown`)).status, 404);
+      const defaultUrl = "/api/banners/default/faces";
+      const bobProfile = await fetch(`${origin}/api/profiles/avatar_bob`).then((res) => res.json());
+      assert.equal(bobProfile.profile.bannerUrl, defaultUrl);
+      assert.equal(bobProfile.profile.bannerCrop, null);
+      const bobCard = await fetch(`${origin}/api/profiles/avatar_bob/card`).then((res) => res.json());
+      assert.equal(bobCard.profile.bannerUrl, defaultUrl);
+      const session = await fetch(`${origin}/auth/me`, { headers }).then((res) => res.json());
+      assert.equal(session.user.bannerUrl, defaultUrl);
+      const { rows: [row] } = await pool.query(
+        "SELECT banner_key, banner_external_url, banner_default FROM users WHERE id = $1",
+        [bob.id],
+      );
+      assert.deepEqual(row, { banner_key: null, banner_external_url: null, banner_default: "faces" });
+      if (!live) {
+        const { sweepUnusedMedia } = await import("../src/storage/media-sweep.ts");
+        const { flushMediaDeletions } = await import("../src/storage/media-lifecycle.ts");
+        await sweepUnusedMedia(true);
+        await flushMediaDeletions();
+      }
+    });
+    await t.test("selecting default banners replaces custom banners and survives removal", async () => {
+      const jsonHeaders = { ...headers, "Content-Type": "application/json" };
+      for (const name of ["banner4.avif", "../banner2.avif", "defaults/banner.avif"]) {
+        const invalid = await fetch(`${origin}/api/banners/me/default`, {
+          method: "PUT",
+          headers: jsonHeaders,
+          body: JSON.stringify({ id: name }),
+        });
+        assert.equal(invalid.status, 400);
+      }
+      const uploaded = await fetch(
+        `${origin}/api/banners/me?crop=${encodeURIComponent(JSON.stringify({ x: 0, y: 0, width: 1, height: 1 }))}`,
+        { method: "PUT", headers: { ...headers, "Content-Type": "image/png" }, body: picture },
+      );
+      assert.equal(uploaded.status, 200);
+      const custom = (await uploaded.json()).bannerUrl;
+      const pick = await fetch(`${origin}/api/banners/me/default`, {
+        method: "PUT",
+        headers: jsonHeaders,
+        body: JSON.stringify({ id: "cats" }),
+      });
+      assert.equal(pick.status, 200);
+      const secondUrl = "/api/banners/default/cats";
+      assert.equal((await pick.json()).bannerUrl, secondUrl);
+      await assertObjectDeleted(custom.replace("/api/", ""));
+      const profile = await fetch(`${origin}/api/profiles/avatar_alice`).then((res) => res.json());
+      assert.equal(profile.profile.bannerUrl, secondUrl);
+      assert.equal(profile.profile.bannerCrop, null);
+      const card = await fetch(`${origin}/api/profiles/avatar_alice/card`).then((res) => res.json());
+      assert.equal(card.profile.bannerUrl, secondUrl);
+      const session = await fetch(`${origin}/auth/me`, { headers }).then((res) => res.json());
+      assert.equal(session.user.bannerUrl, secondUrl);
+      const bobStill = await fetch(`${origin}/api/profiles/avatar_bob`).then((res) => res.json());
+      assert.equal(bobStill.profile.bannerUrl, "/api/banners/default/faces");
+
+      const uploadedAgain = await fetch(
+        `${origin}/api/banners/me?crop=${encodeURIComponent(JSON.stringify({ x: 0, y: 0, width: 1, height: 1 }))}`,
+        { method: "PUT", headers: { ...headers, "Content-Type": "image/png" }, body: picture },
+      );
+      assert.equal(uploadedAgain.status, 200);
+      const customAgain = (await uploadedAgain.json()).bannerUrl;
+      const removed = await fetch(`${origin}/api/banners/me`, { method: "DELETE", headers });
+      assert.equal(removed.status, 204);
+      assert.equal(removed.headers.get("x-banner-url"), secondUrl);
+      await assertObjectDeleted(customAgain.replace("/api/", ""));
+      const afterRemove = await fetch(`${origin}/api/profiles/avatar_alice`).then((res) => res.json());
+      assert.equal(afterRemove.profile.bannerUrl, secondUrl);
+      const reset = await fetch(`${origin}/api/banners/me/default`, {
+        method: "PUT",
+        headers: jsonHeaders,
+        body: JSON.stringify({ id: "faces" }),
+      });
+      assert.equal(reset.status, 200);
+      assert.equal((await reset.json()).bannerUrl, "/api/banners/default/faces");
+    });
     await t.test(
       "KLIPY selection saves the external URL without uploading to R2",
       async () => {

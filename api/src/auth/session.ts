@@ -4,7 +4,7 @@ import { authSessions, authIdentities, users } from "../db/schema.ts";
 import { env } from "../config.ts";
 import { AuthError, providerPost, tokensSchema } from "./provider.ts";
 import { decrypt, encrypt, hash } from "./secrets.ts";
-import { banDetailsSelection, userSelection } from "../user-data.ts";
+import { bannerUrlSelection, banDetailsSelection, userSelection } from "../user-data.ts";
 
 export function readSession(token: string) {
   return readSessionHash(hash(token));
@@ -100,7 +100,7 @@ export async function readSessionHash(tokenHash: string) {
             namePaintAnimationsDisabled: users.namePaintAnimationsDisabled,
             ...banDetailsSelection,
             bannerCrop: users.bannerCrop,
-            bannerUrl: sql<string | null>`case when ${users.bannerKey} is null then ${users.bannerExternalUrl} else '/api/' || ${users.bannerKey} end`,
+            bannerUrl: bannerUrlSelection,
           })
           .from(users)
           .where(eq(users.id, identity.userId))

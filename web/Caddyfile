@@ -114,6 +114,12 @@
 		file_server
 	}
 
+	handle /banners/* {
+		root * {$WEB_ROOT:dist}
+		header Cache-Control "public, max-age=3600"
+		file_server
+	}
+
 	handle {
 		root * {$WEB_ROOT:dist}
 		header Cache-Control "no-cache"

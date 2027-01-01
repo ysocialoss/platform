@@ -97,6 +97,10 @@ export const users = pgTable(
     bannerKey: text("banner_key"),
     bannerCrop: jsonb("banner_crop").$type<BannerCrop>(),
     bannerExternalUrl: text("banner_external_url"),
+    bannerDefault: text("banner_default")
+      .$type<"faces" | "cats" | "glowing-hat">()
+      .notNull()
+      .default("faces"),
     colour: text().notNull().default("#808080"),
     changelogSeenAt: timestamp("changelog_seen_at", { withTimezone: true, precision: 3 }),
     hatSide: text("hat_side"),

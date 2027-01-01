@@ -1,6 +1,7 @@
 package cc.ysocial.shared.api
 
 import cc.ysocial.shared.contract.BannerCrop
+import cc.ysocial.shared.network.ApiError
 import cc.ysocial.shared.network.HttpClientFactory
 import cc.ysocial.shared.network.decode
 import io.ktor.client.HttpClient
@@ -130,9 +131,23 @@ class AccountApi(private val client: HttpClient) {
             timeout { requestTimeoutMillis = WRITE_TIMEOUT_MS }
         }.decode<BannerResponse>().bannerUrl
 
-    /** `DELETE /api/banners/me`. */
-    suspend fun removeBanner() {
-        client.delete("api/banners/me")
+    /** `PUT /api/banners/me/default`: one of the built-in banners (`faces`, `cats`, `glowing-hat`). */
+    suspend fun setDefaultBanner(name: String): String =
+        client.put("api/banners/me/default") {
+            contentType(ContentType.Application.Json)
+            setBody(DefaultBanner(name))
+            timeout { requestTimeoutMillis = WRITE_TIMEOUT_MS }
+        }.decode<BannerResponse>().bannerUrl
+
+    /**
+     * `DELETE /api/banners/me`: removes a custom banner and returns the default banner's URL.
+     * The response stays 204 so older clients that expect no body keep working; the URL is in
+     * `X-Banner-Url`.
+     */
+    suspend fun removeBanner(): String {
+        val response = client.delete("api/banners/me")
+        return response.headers["X-Banner-Url"]
+            ?: throw ApiError(502, "unexpected_response", "DELETE /api/banners/me")
     }
 
     /**
@@ -183,6 +198,9 @@ class AccountApi(private val client: HttpClient) {
 
     @Serializable
     private data class BannerGif(val token: String, val crop: BannerCrop)
+
+    @Serializable
+    private data class DefaultBanner(val id: String)
 
     @Serializable
     private data class DeleteRequest(val handle: String)
