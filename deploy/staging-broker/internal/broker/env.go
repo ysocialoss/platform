@@ -23,10 +23,10 @@ const (
 	annDrainAt    = prefix + "drain-at"
 	annDrainWhy   = prefix + "drain-reason"
 	annPinned     = prefix + "pinned"
-	annPlanePin   = prefix + "plane-pinned"
+	annIssuePin   = prefix + "issue-pinned"
 	annActivity   = prefix + "activity"
 	annItems      = prefix + "work-items"
-	annStage      = prefix + "plane-stage"
+	annStage      = prefix + "issue-stage"
 	annPR         = prefix + "pull-request"
 	annAPKRun     = prefix + "apk-run"
 	annMessage    = prefix + "message"
@@ -48,7 +48,7 @@ const (
 	ttlGrace      = 12 * time.Hour
 	prGrace       = 6 * time.Hour
 	branchGrace   = time.Hour
-	planeGrace    = 24 * time.Hour
+	issueGrace    = 24 * time.Hour
 	testingTTL    = 72 * time.Hour
 	extendStep    = 72 * time.Hour
 	provisionWait = 20 * time.Minute
@@ -79,7 +79,7 @@ func (e Env) Int(k string) int64 {
 }
 
 func (e Env) Pinned() bool {
-	return e.Ann(annPinned) == "true" || e.Ann(annPlanePin) == "true"
+	return e.Ann(annPinned) == "true" || e.Ann(annIssuePin) == "true"
 }
 
 func (e Env) Items() []string {

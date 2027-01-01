@@ -17,8 +17,8 @@ import (
 	"github.com/ysocialoss/platform/deploy/staging-broker/internal/cosign"
 	"github.com/ysocialoss/platform/deploy/staging-broker/internal/github"
 	"github.com/ysocialoss/platform/deploy/staging-broker/internal/kube"
-	"github.com/ysocialoss/platform/deploy/staging-broker/internal/plane"
 	"github.com/ysocialoss/platform/deploy/staging-broker/internal/req"
+	"github.com/ysocialoss/platform/deploy/staging-broker/internal/youtrack"
 	"github.com/ysocialoss/platform/deploy/staging-broker/internal/ysocial"
 )
 
@@ -27,6 +27,16 @@ func env(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+func names(key, fallback string) []string {
+	var out []string
+	for _, name := range strings.Split(env(key, fallback), ",") {
+		if name = strings.TrimSpace(name); name != "" {
+			out = append(out, name)
+		}
+	}
+	return out
 }
 
 func number(key string, fallback int) int {
@@ -136,14 +146,20 @@ func main() {
 		w.WriteHeader(http.StatusOK)
 	})
 	var requests *req.Sync
-	if base := os.Getenv("PLANE_URL"); base != "" {
-		tracker := &plane.Client{Base: strings.TrimRight(base, "/"), Workspace: env("PLANE_WORKSPACE", ""), Key: secret("PLANE_API_KEY_FILE"), HTTP: client}
+	if base := os.Getenv("YOUTRACK_URL"); base != "" {
+		tracker := &youtrack.Client{Base: base, Token: secret("YOUTRACK_TOKEN_FILE"), HTTP: client}
+		project := env("YOUTRACK_PROJECT", "YSOCIAL")
 		if public := strings.TrimRight(os.Getenv("YSOCIAL_URL"), "/"); public != "" {
+			intake := env("YOUTRACK_INTAKE_STAGE", "Intake")
 			requests = &req.Sync{
 				Config: req.Config{
-					Topic:       env("REQ_TOPIC", "req"),
-					Project:     env("PLANE_PROJECT", "YS"),
-					Label:       env("REQ_LABEL", "User-Request"),
+					Topic:   env("REQ_TOPIC", "req"),
+					Project: project,
+					Intake:  intake,
+					Fields: []youtrack.Field{
+						youtrack.Choice("Stage", "StateIssueCustomField", intake),
+						youtrack.Choice("Is user request", "SingleEnumIssueCustomField", "yes"),
+					},
 					PublicURL:   public,
 					AuthorLimit: number("REQ_AUTHOR_DAILY_LIMIT", 10),
 					DeleteLimit: number("REQ_DELETE_LIMIT", 20),
@@ -151,24 +167,22 @@ func main() {
 					Interval:    duration("REQ_INTERVAL", 5*time.Minute),
 					FullEvery:   time.Hour,
 					Confirm:     30 * time.Minute,
-					Pace:        3 * time.Second,
+					Pace:        time.Second,
 				},
-				Source: &ysocial.Client{Base: public, HTTP: client},
-				Plane:  tracker,
-				Store:  &kube.State{Client: cluster, Namespace: namespace, Name: "staging-broker-intake"},
-				Log:    log,
+				Source:  &ysocial.Client{Base: public, HTTP: client},
+				Tracker: tracker,
+				Store:   &kube.State{Client: cluster, Namespace: namespace, Name: "staging-broker-intake"},
+				Log:     log,
 			}
 		}
-		b.Plane = &broker.PlaneSync{
+		b.Issues = &broker.IssueSync{
 			API:      tracker,
-			Project:  env("PLANE_PROJECT", "YS"),
-			Testing:  env("PLANE_TESTING_STATE", "Testing"),
-			Ready:    env("PLANE_READY_STATE", "Ready to merge"),
-			PinLabel: env("PLANE_PIN_LABEL", "keep-staging"),
+			Project:  project,
+			Testing:  env("YOUTRACK_TESTING_STAGE", "Test"),
+			Parked:   names("YOUTRACK_SLEEP_STAGES", "Ready to merge,GDPR Review"),
+			Progress: names("YOUTRACK_PROGRESS_STAGES", "In Progress,Code Review"),
+			PinTag:   env("YOUTRACK_PIN_TAG", "keep-staging"),
 			Portal:   "https://" + hosts.Portal(),
-		}
-		if hook := secret("PLANE_WEBHOOK_SECRET_FILE"); hook != "" {
-			internal.Handle("POST /plane", &plane.Doorbell{Secret: []byte(hook), Ring: b.KickPlane})
 		}
 	}
 
@@ -186,7 +200,7 @@ func main() {
 			}
 		}()
 	}
-	log.Info("broker started", "namespace", namespace, "portal", hosts.Portal(), "dryRunDelete", b.Config.DryRunDelete, "plane", b.Plane != nil, "requests", requests != nil)
+	log.Info("broker started", "namespace", namespace, "portal", hosts.Portal(), "dryRunDelete", b.Config.DryRunDelete, "youtrack", b.Issues != nil, "requests", requests != nil)
 	if requests != nil {
 		go requests.Run(ctx)
 	}

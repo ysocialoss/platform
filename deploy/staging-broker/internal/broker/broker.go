@@ -69,7 +69,7 @@ type Broker struct {
 	Verifier Verifier
 	Prober   Prober
 	Activity Activity
-	Plane    *PlaneSync
+	Issues   *IssueSync
 	Log      *slog.Logger
 	Now      func() time.Time
 
@@ -80,7 +80,7 @@ type Broker struct {
 	dryRun    map[string]bool
 	ready     bool
 	kick      chan struct{}
-	planeKick chan struct{}
+	issueKick chan struct{}
 	checked   map[string]time.Time
 }
 
@@ -90,7 +90,7 @@ func (b *Broker) init() {
 		b.counters = map[string]float64{}
 		b.dryRun = map[string]bool{}
 		b.kick = make(chan struct{}, 1)
-		b.planeKick = make(chan struct{}, 1)
+		b.issueKick = make(chan struct{}, 1)
 		b.checked = map[string]time.Time{}
 	}
 	if b.Now == nil {
@@ -115,10 +115,10 @@ func (b *Broker) Kick() {
 	}
 }
 
-func (b *Broker) KickPlane() {
+func (b *Broker) KickIssues() {
 	b.mu.Lock()
 	b.init()
-	kick := b.planeKick
+	kick := b.issueKick
 	b.mu.Unlock()
 	select {
 	case kick <- struct{}{}:
@@ -148,14 +148,12 @@ func (b *Broker) save(ctx context.Context, e Env) error {
 func (b *Broker) Run(ctx context.Context) {
 	b.mu.Lock()
 	b.init()
-	kick, planeKick := b.kick, b.planeKick
+	kick, issueKick := b.kick, b.issueKick
 	b.mu.Unlock()
 	intake := time.NewTicker(30 * time.Second)
 	minute := time.NewTicker(time.Minute)
-	sweep := time.NewTicker(5 * time.Minute)
 	defer intake.Stop()
 	defer minute.Stop()
-	defer sweep.Stop()
 	b.cycle(ctx, true)
 	for {
 		select {
@@ -168,10 +166,9 @@ func (b *Broker) Run(ctx context.Context) {
 		case <-minute.C:
 			b.step(ctx, "activity", b.WatchActivity)
 			b.step(ctx, "lifecycle", b.Lifecycle)
-		case <-sweep.C:
-			b.step(ctx, "plane", b.SyncPlane)
-		case <-planeKick:
-			b.step(ctx, "plane", b.SyncPlane)
+			b.step(ctx, "issues", b.SyncIssues)
+		case <-issueKick:
+			b.step(ctx, "issues", b.SyncIssues)
 		}
 	}
 }
@@ -180,7 +177,7 @@ func (b *Broker) cycle(ctx context.Context, startup bool) {
 	ok := b.step(ctx, "intake", b.Intake)
 	if startup {
 		ok = b.step(ctx, "lifecycle", b.Lifecycle) && ok
-		b.step(ctx, "plane", b.SyncPlane)
+		b.step(ctx, "issues", b.SyncIssues)
 	}
 	b.mu.Lock()
 	b.ready = ok || b.ready

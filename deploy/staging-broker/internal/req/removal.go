@@ -7,12 +7,12 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/ysocialoss/platform/deploy/staging-broker/internal/plane"
+	"github.com/ysocialoss/platform/deploy/staging-broker/internal/youtrack"
 )
 
 const (
 	removedName = "Deleted ysocial request post"
-	removedBody = "<p><em>The ysocial post behind this item was deleted. Its content was removed.</em></p>"
+	removedBody = "*The ysocial post behind this item was deleted. Its content was removed.*"
 )
 
 func (r *run) removals(ctx context.Context) error {
@@ -84,22 +84,14 @@ func (r *run) removals(ctx context.Context) error {
 		return nil
 	}
 
-	list, err := r.items(ctx)
-	if err != nil {
-		return err
-	}
-	items := map[string]plane.IntakeItem{}
-	for _, item := range list {
-		items[item.IssueID] = item
-	}
 	var failures []error
 	for _, post := range gone {
-		if err := r.remove(ctx, post, items); err != nil {
+		if err := r.remove(ctx, post); err != nil {
 			failures = append(failures, fmt.Errorf("remove %s: %w", post, err))
 		}
 	}
 	for _, post := range orphaned {
-		if err := r.unquote(ctx, post, items); err != nil {
+		if err := r.unquote(ctx, post); err != nil {
 			failures = append(failures, fmt.Errorf("unquote %s: %w", post, err))
 		}
 	}
@@ -116,59 +108,59 @@ func countExisting(ids []string, existing map[string]bool) int {
 	return n
 }
 
-func (r *run) current(ctx context.Context, issue string, items map[string]plane.IntakeItem) (plane.Detail, bool, error) {
-	if item, ok := items[issue]; ok {
-		return item.Detail, item.Status == plane.StatusAccepted, nil
-	}
+func (r *run) current(ctx context.Context, id string) (youtrack.Issue, bool, error) {
 	if err := r.pace(ctx); err != nil {
-		return plane.Detail{}, false, err
+		return youtrack.Issue{}, false, err
 	}
-	detail, err := r.Plane.WorkItem(ctx, r.project, issue)
-	if errors.Is(err, plane.ErrNotFound) {
-		return plane.Detail{}, false, nil
+	issue, err := r.Tracker.Issue(ctx, id)
+	if errors.Is(err, youtrack.ErrNotFound) {
+		return youtrack.Issue{}, false, nil
 	}
-	return detail, err == nil, err
+	return issue, err == nil, err
 }
 
-func (r *run) remove(ctx context.Context, post string, items map[string]plane.IntakeItem) error {
+func (r *run) remove(ctx context.Context, post string) error {
 	e := r.entries[post]
-	_, accepted, err := r.current(ctx, e.Item, items)
+	issue, found, err := r.current(ctx, e.Item)
 	if err != nil {
 		return err
 	}
-	if err := r.pace(ctx); err != nil {
-		return err
-	}
-	if accepted {
-		err = r.Plane.UpdateWorkItem(ctx, r.project, e.Item, plane.WorkItemUpdate{Name: removedName, Description: removedBody})
-	} else {
-		err = r.Plane.DeleteIntakeItem(ctx, r.project, e.Item)
-	}
-	if err != nil && !errors.Is(err, plane.ErrNotFound) {
-		return err
-	}
-	r.entries[post] = entry{Outcome: deleted, Author: e.Author, Posted: e.Posted}
-	r.Log.Info("request of a deleted post removed", "post", post, "item", e.Item, "accepted", accepted)
-	return r.save(ctx)
-}
-
-func (r *run) unquote(ctx context.Context, post string, items map[string]plane.IntakeItem) error {
-	e := r.entries[post]
-	detail, _, err := r.current(ctx, e.Item, items)
-	if err != nil {
-		return err
-	}
-	cleaned := quotedPattern.ReplaceAllString(detail.Description, "")
-	switch {
-	case cleaned != detail.Description:
+	triaged := found && !strings.EqualFold(issue.Stage(), r.Config.Intake)
+	if found {
 		if err := r.pace(ctx); err != nil {
 			return err
 		}
-		if err := r.Plane.UpdateWorkItem(ctx, r.project, e.Item, plane.WorkItemUpdate{Description: cleaned}); err != nil && !errors.Is(err, plane.ErrNotFound) {
+		if triaged {
+			err = r.Tracker.Update(ctx, e.Item, removedName, removedBody)
+		} else {
+			err = r.Tracker.Delete(ctx, e.Item)
+		}
+		if err != nil && !errors.Is(err, youtrack.ErrNotFound) {
+			return err
+		}
+	}
+	r.entries[post] = entry{Outcome: deleted, Author: e.Author, Posted: e.Posted}
+	r.Log.Info("request of a deleted post removed", "post", post, "item", e.Item, "triaged", triaged)
+	return r.save(ctx)
+}
+
+func (r *run) unquote(ctx context.Context, post string) error {
+	e := r.entries[post]
+	issue, found, err := r.current(ctx, e.Item)
+	if err != nil {
+		return err
+	}
+	cleaned := quotedPattern.ReplaceAllString(issue.Description, "")
+	switch {
+	case cleaned != issue.Description:
+		if err := r.pace(ctx); err != nil {
+			return err
+		}
+		if err := r.Tracker.Update(ctx, e.Item, "", cleaned); err != nil && !errors.Is(err, youtrack.ErrNotFound) {
 			return err
 		}
 		r.Log.Info("quote of a deleted post removed", "post", post, "item", e.Item)
-	case detail.Description == "" || strings.Contains(detail.Description, "<blockquote"):
+	case found && (issue.Description == "" || strings.Contains(issue.Description, "\n>")):
 		r.Log.Warn("quote of a deleted post could not be removed, check the item", "post", post, "item", e.Item)
 	}
 	e.Parent, e.ParentMissing = "", 0

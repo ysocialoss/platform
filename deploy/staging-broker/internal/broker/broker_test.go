@@ -14,8 +14,8 @@ import (
 
 	"github.com/ysocialoss/platform/deploy/staging-broker/internal/github"
 	"github.com/ysocialoss/platform/deploy/staging-broker/internal/kube"
-	"github.com/ysocialoss/platform/deploy/staging-broker/internal/plane"
 	"github.com/ysocialoss/platform/deploy/staging-broker/internal/slug"
+	"github.com/ysocialoss/platform/deploy/staging-broker/internal/youtrack"
 )
 
 type fakeGitHub struct {
@@ -515,38 +515,60 @@ func TestTTLAndThirtyDayLimit(t *testing.T) {
 	}
 }
 
-type fakePlane struct {
-	items    map[string]plane.Item
-	comments map[string]string
+type fakeIssues struct {
+	issues   map[string]youtrack.Issue
+	comments map[string][]youtrack.Comment
+	updates  int
 }
 
-func (f *fakePlane) Item(_ context.Context, key string) (plane.Item, error) {
-	item, ok := f.items[key]
+func (f *fakeIssues) Issue(_ context.Context, key string) (youtrack.Issue, error) {
+	issue, ok := f.issues[key]
 	if !ok {
-		return plane.Item{}, plane.ErrNotFound
+		return youtrack.Issue{}, youtrack.ErrNotFound
 	}
-	return item, nil
+	return issue, nil
 }
 
-func (f *fakePlane) UpsertComment(_ context.Context, item plane.Item, id, html string) error {
-	f.comments[item.ID+"/"+id] = html
+func (f *fakeIssues) Comments(_ context.Context, key string) ([]youtrack.Comment, error) {
+	return f.comments[key], nil
+}
+
+func (f *fakeIssues) AddComment(_ context.Context, key, text string) error {
+	f.comments[key] = append(f.comments[key], youtrack.Comment{ID: "c1", Text: text})
 	return nil
 }
 
-func TestPlaneStages(t *testing.T) {
-	h := newHarness(t)
-	fp := &fakePlane{items: map[string]plane.Item{}, comments: map[string]string{}}
-	h.b.Plane = &PlaneSync{API: fp, Project: "YS", Testing: "Testing", Ready: "Ready to merge", PinLabel: "keep-staging", Portal: "https://ys-staging.example"}
-	set := func(name, group string) {
-		fp.items["YS-123"] = plane.Item{ID: "i1", ProjectID: "p1", State: plane.State{Name: name, Group: group}}
+func (f *fakeIssues) UpdateComment(_ context.Context, key, id, text string) error {
+	f.updates++
+	for i, c := range f.comments[key] {
+		if c.ID == id {
+			f.comments[key][i].Text = text
+		}
 	}
-	set("In Progress", "started")
+	return nil
+}
+
+func TestIssueStages(t *testing.T) {
+	h := newHarness(t)
+	fi := &fakeIssues{issues: map[string]youtrack.Issue{}, comments: map[string][]youtrack.Comment{}}
+	h.b.Issues = &IssueSync{API: fi, Project: "YS", Testing: "Test", Parked: []string{"Ready to merge", "GDPR Review"}, Progress: []string{"In Progress"}, PinTag: "keep-staging", Portal: "https://ys-staging.example"}
+	set := func(state string, resolved bool, tags ...string) {
+		issue := youtrack.Issue{ID: "2-1", CustomFields: []youtrack.Field{youtrack.Choice("Stage", "StateIssueCustomField", state)}}
+		if resolved {
+			issue.Resolved = new(int64)
+		}
+		for _, tag := range tags {
+			issue.Tags = append(issue.Tags, youtrack.Tag{Name: tag})
+		}
+		fi.issues["YS-123"] = issue
+	}
+	set("In Progress", false)
 	h.prober.ready = true
 	h.dispatch("dev", "YS-123-login", nil)
 	h.intake()
 	h.lifecycle()
 	sync := func() {
-		if err := h.b.SyncPlane(context.Background()); err != nil {
+		if err := h.b.SyncIssues(context.Background()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -555,34 +577,39 @@ func TestPlaneStages(t *testing.T) {
 	if e.Ann(annItems) != "YS-123" || e.Phase() != Awake {
 		t.Fatalf("not bound: %q %s", e.Ann(annItems), e.Phase())
 	}
-	if !strings.Contains(fp.comments["i1/staging:"+e.Slug()], "ready") {
-		t.Fatalf("no status comment: %v", fp.comments)
+	if got := fi.comments["YS-123"]; len(got) != 1 || !strings.Contains(got[0].Text, "**ready**") {
+		t.Fatalf("no status comment: %v", got)
 	}
 	h.b.Sleep(context.Background(), e.Slug())
-	set("Testing", "started")
-	sync()
-	if e, _ := h.env("YS-123-login"); e.Phase() != Provisioning {
-		t.Fatalf("testing did not wake: %s", e.Phase())
+	for _, parked := range []string{"In Progress", "Ready to merge", "GDPR Review"} {
+		set("Test", false)
+		sync()
+		if e, _ := h.env("YS-123-login"); e.Phase() != Provisioning {
+			t.Fatalf("testing did not wake: %s", e.Phase())
+		}
+		set(parked, false)
+		sync()
+		if e, _ := h.env("YS-123-login"); e.Phase() != Asleep {
+			t.Fatalf("%s did not sleep: %s", parked, e.Phase())
+		}
 	}
-	set("In Progress", "started")
-	sync()
-	if e, _ := h.env("YS-123-login"); e.Phase() != Asleep {
-		t.Fatalf("moving back did not sleep: %s", e.Phase())
-	}
-	set("Done", "completed")
+	set("Canceled", true)
 	sync()
 	e, _ = h.env("YS-123-login")
-	if e.Phase() != Draining || e.Time(annDrainAt) != h.now.Add(planeGrace) {
-		t.Fatalf("done did not drain: %s", e.Phase())
+	if e.Phase() != Draining || e.Time(annDrainAt) != h.now.Add(issueGrace) {
+		t.Fatalf("resolved did not drain: %s", e.Phase())
 	}
-	set("Testing", "started")
+	set("Test", false)
 	sync()
 	if e, _ := h.env("YS-123-login"); e.Phase() != Provisioning {
 		t.Fatalf("back to testing did not rescue: %s", e.Phase())
 	}
-	fp.items["YS-123"] = plane.Item{ID: "i1", ProjectID: "p1", State: plane.State{Name: "Done", Group: "completed"}, Labels: []plane.Label{{Name: "keep-staging"}}}
+	set("Done", true, "keep-staging")
 	sync()
 	if e, _ := h.env("YS-123-login"); e.Phase() == Draining || !e.Pinned() {
 		t.Fatalf("keep-staging did not pin: %s", e.Phase())
+	}
+	if len(fi.comments["YS-123"]) != 1 || fi.updates == 0 {
+		t.Fatalf("comments %v, updates %d", fi.comments["YS-123"], fi.updates)
 	}
 }
