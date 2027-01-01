@@ -473,6 +473,7 @@ function AppShell() {
                 element={<InviteRoute session={auth.session} />}
               />
               <Route path="/messages/:conversationId?" element={<MessagesPage session={auth.session} sessionError={auth.error} />} />
+              <Route path="/messages/invite/:inviteId" element={<MessagesPage session={auth.session} sessionError={auth.error} />} />
               <Route path="/messages/devices" element={<MessagesPage session={auth.session} sessionError={auth.error} managingDevices />} />
               <Route
                 path="/search"

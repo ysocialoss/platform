@@ -62,6 +62,7 @@ fun ConversationInfoScreen(thread: ThreadController, context: ConversationContex
     val owner = context.isGroup && context.self.role == "owner" && context.self.status == "accepted"
     var renaming by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var inviting by rememberSaveable { mutableStateOf(false) }
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     var memberMenu by remember { mutableStateOf<String?>(null) }
 
@@ -125,6 +126,14 @@ fun ConversationInfoScreen(thread: ThreadController, context: ConversationContex
                             modifier = Modifier.clickable { adding = true },
                         )
                     }
+                    if (owner) {
+                        ListItem(
+                            headlineContent = { Text(stringResource(R.string.dm_invite_link)) },
+                            leadingContent = { Icon(painterResource(LucideR.drawable.lucide_ic_link_2), null) },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            modifier = Modifier.clickable { inviting = true },
+                        )
+                    }
                     context.members.forEach { member ->
                         MemberRow(
                             member = member,
@@ -175,6 +184,7 @@ fun ConversationInfoScreen(thread: ThreadController, context: ConversationContex
             onDismiss = { renaming = false },
         )
     }
+    if (inviting) InviteLinkDialog(thread, onDismiss = { inviting = false })
     if (adding) {
         NewChatSheet(
             api = dm.suggestions,

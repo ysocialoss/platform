@@ -12,6 +12,7 @@ import { renderProfileCard } from "./og/profile-card.ts";
 import { eventMeta } from "./og/event-meta.ts";
 import { renderEventCard } from "./og/event-card.ts";
 import { PngCache } from "./og/png-cache.ts";
+import { readInviteLink } from "./dm-invite-links.ts";
 import {
   excerpt,
   metaPage,
@@ -21,6 +22,7 @@ import {
   profileSummary,
   type OgPost,
   type OgProfile,
+  inviteMeta,
 } from "./og/text.ts";
 import { getAvatar } from "./storage/r2.ts";
 import { postCountSelection, publicProfileSelection, userSelection } from "./user-data.ts";
@@ -162,6 +164,14 @@ router.get("/events/:slug", async (req, res) => {
     .set("Cache-Control", "public, max-age=60")
     .type("html")
     .send(metaPage(eventMeta(event, env.APP_ORIGIN), event.tagline || excerpt(event.description, 300)));
+});
+
+router.get("/invites/:id", async (req, res) => {
+  const id = z.uuid().safeParse(req.params.id);
+  const invite = id.success ? await readInviteLink(db, id.data) : null;
+  if (!invite || invite.state !== "active") throw new AuthError(404, "dm_invite_link_not_found");
+  const meta = inviteMeta({ id: invite.link.id, name: invite.name, memberCount: invite.members.length }, env.APP_ORIGIN);
+  res.set("Cache-Control", "no-store").type("html").send(metaPage(meta, meta.description));
 });
 
 export default router;

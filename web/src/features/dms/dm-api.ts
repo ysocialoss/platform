@@ -52,13 +52,22 @@ const callStatus = z.object({
   joinedIds: z.array(z.uuid()),
 });
 const systemEvent = z.object({
-  type: z.enum(["created", "added", "removed", "left", "renamed", "promoted", "demoted", "identity_changed", "call"]),
+  type: z.enum(["created", "added", "removed", "left", "renamed", "promoted", "demoted", "identity_changed", "call", "joined"]),
   actorId: z.uuid(),
   targetIds: z.optional(z.array(z.uuid())),
   name: z.optional(z.nullable(z.string())),
   callId: z.optional(z.uuid()),
   call: z.optional(callStatus),
 });
+const groupInvite = z.object({
+  id: z.uuid(),
+  state: z.enum(["active", "expired", "used_up", "unavailable"]),
+  conversationId: z.nullable(z.uuid()),
+  name: z.nullable(z.string()),
+  memberCount: z.int().check(z.nonnegative()),
+  members: z.array(z.object({ id: z.uuid(), handle: z.string(), displayName: z.nullable(z.string()), avatarUrl: z.nullable(z.string()) })),
+});
+export type GroupInvite = z.infer<typeof groupInvite>;
 export type InviteResponse = Exclude<z.infer<typeof invite>["inviteStatus"], "pending">;
 const message = z.object({
   id: z.uuid(),
@@ -201,6 +210,12 @@ export const dmApi = {
   /** Groups can have several owners; making someone one can't be undone by another owner. */
   makeOwner: (id: string, userId: string, device: LocalDevice) =>
     signed(`${conversationPath(id)}/members/${encodeURIComponent(userId)}/role`, z.undefined(), "PUT", device, { role: "owner" }),
+  createInviteLink: (id: string, maxUses: number | null, expiresInSeconds: number | null, device: LocalDevice) =>
+    signed(`${conversationPath(id)}/invite-links`, z.object({ id: z.uuid() }), "POST", device, { maxUses, expiresInSeconds }),
+  inviteLink: (id: string, signal?: AbortSignal) =>
+    request(`/invite-links/${encodeURIComponent(id)}`, groupInvite, { signal }),
+  joinInviteLink: (id: string, device: LocalDevice) =>
+    signed(`/invite-links/${encodeURIComponent(id)}/join`, z.object({ conversationId: z.uuid() }), "POST", device, {}),
   leave: (id: string, device: LocalDevice) =>
     signed(`${conversationPath(id)}/leave`, z.undefined(), "POST", device, {}),
   context: (id: string, device: LocalDevice, signal?: AbortSignal) =>
@@ -318,6 +333,9 @@ const messages: Record<string, string> = {
   dm_message_owner_required: "You can only change your own messages.",
   invalid_dm_reaction: "That emoji can’t be used as a reaction.",
   dm_invite_already_answered: "This invite has already been answered.",
+  dm_invite_link_expired: "This invite has expired.",
+  dm_invite_link_used_up: "This invite has been used up.",
+  dm_invite_link_not_found: "This invite is no longer valid.",
   dm_device_roster_changed: "The verified devices changed. Send again to use the current list.",
   network_unavailable: "Couldn't reach Messages. Check your connection and try again.",
 };

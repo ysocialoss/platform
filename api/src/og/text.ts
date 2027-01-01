@@ -80,13 +80,24 @@ export function profileMeta(profile: OgProfile, origin: string) {
   };
 }
 
+export function inviteMeta(invite: { id: string; name: string; memberCount: number }, origin: string) {
+  const title = `Join ${invite.name} · ${invite.memberCount} ${invite.memberCount === 1 ? "member" : "members"}`;
+  return {
+    title,
+    description: title,
+    url: `${origin}/messages/invite/${invite.id}`,
+    image: `${origin}/og.png`,
+    type: "website" as const,
+  };
+}
+
 export function metaPage(
   meta: {
     title: string;
     description: string;
     url: string;
     image: string;
-    type?: "article" | "profile";
+    type?: "article" | "profile" | "website";
   },
   body: string,
 ) {

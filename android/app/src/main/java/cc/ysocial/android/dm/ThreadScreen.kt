@@ -1,5 +1,7 @@
 package cc.ysocial.android.dm
 
+import cc.ysocial.android.post.LocalPostMedia
+import cc.ysocial.shared.text.GroupInviteLinks
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.IntOffset
@@ -886,12 +888,15 @@ private fun MessageRow(
                         onClick = { media.thread.jump(payload.replyTo!!) },
                     )
                 }
+                val ownHosts = LocalPostMedia.current?.ownHosts.orEmpty()
+                val invites = remember(payload.text, ownHosts) { GroupInviteLinks.extract(payload.text, ownHosts) }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (payload.text.isNotBlank() && !isOnlyCard(payload.text)) {
-                        MessageTextView(message.id, payload.text, mentions, BodyStyle, colors.onSurface)
+                    if (invites.text.isNotBlank() && !isOnlyCard(invites.text)) {
+                        MessageTextView(message.id, invites.text, mentions, BodyStyle, colors.onSurface)
                     }
                     MessageAttachments(message, payload, false, media, selfId)
-                    if (payload.text.isNotBlank()) MessageEmbedCards(payload.text, media.thread)
+                    if (invites.text.isNotBlank()) MessageEmbedCards(invites.text, media.thread)
+                    invites.inviteIds.forEach { InviteCard(it) }
                     if (message.edited) {
                         Text(stringResource(R.string.dm_edited_mark), fontSize = 10.5.sp, color = colors.onSurfaceVariant)
                     }
@@ -1158,6 +1163,7 @@ private fun systemText(event: SystemEvent, context: ConversationContext): String
                 else -> stringResource(R.string.call_started_lasted, actor, callLength(lasted))
             }
         }
+        SystemEvent.JOINED -> stringResource(R.string.dm_system_joined, actor)
         "demoted" -> stringResource(R.string.dm_system_demoted, actor, targets)
         "promoted" -> if (targets.isEmpty()) stringResource(R.string.system_role, actor) else stringResource(R.string.dm_system_promoted, actor, targets)
         else -> stringResource(R.string.system_role, actor)

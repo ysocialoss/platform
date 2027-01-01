@@ -1,5 +1,5 @@
 import { useState, type ReactElement } from "react";
-import { Crown, UserMinus, UserPlus } from "lucide-react";
+import { Crown, Link2, UserMinus, UserPlus } from "lucide-react";
 import { DisplayName } from "@/components/display-name";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { dmApi, dmError, groupLimit, type DmMember } from "./dm-api";
 import type { Context } from "./dm-context";
 import type { LocalDevice } from "./dm-crypto";
 import { GroupAvatar, groupTitle } from "./group-avatar";
+import { InviteLinkDialog } from "./invite-link-dialog";
 import { nameOf, PersonAvatar } from "./message-row";
 import { NewMessageDialog } from "./new-message-dialog";
 
@@ -33,6 +34,7 @@ export function GroupInfo({ open, onOpenChange, context, device, onChange, trigg
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [adding, setAdding] = useState(false);
+  const [inviting, setInviting] = useState(false);
 
   async function run(action: () => Promise<unknown>) {
     if (busy) return false;
@@ -118,7 +120,11 @@ export function GroupInfo({ open, onOpenChange, context, device, onChange, trigg
             })}
           </ul>
         </section>
+        {manager && (
+          <Button variant="outline" onClick={() => setInviting(true)}><Link2 aria-hidden="true" /> Invite link</Button>
+        )}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        <InviteLinkDialog open={inviting} onOpenChange={setInviting} conversationId={id} device={device} />
         <NewMessageDialog
           open={adding}
           onOpenChange={setAdding}

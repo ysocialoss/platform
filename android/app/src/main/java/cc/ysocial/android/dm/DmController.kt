@@ -136,6 +136,7 @@ class DmController(
         listJob?.cancel()
         conversations = emptyList()
         conversationsLoaded = false
+        invites.clear()
         listError = null
         openConversationId = null
         settingsOpen = false
@@ -443,6 +444,42 @@ class DmController(
         loadConversations()
     }
 
+    private val invites = mutableStateMapOf<String, InviteLookup>()
+
+    var joining by mutableStateOf(false)
+        private set
+
+    fun invite(id: String): InviteLookup? = invites[id]
+
+    suspend fun loadInvite(id: String) {
+        try {
+            invites[id] = InviteLookup.Found(api.inviteLink(id))
+        } catch (failure: ApiError) {
+            if (id !in invites) invites[id] = InviteLookup.Missing
+        }
+    }
+
+    fun joinInvite(id: String, onJoined: (String) -> Unit, onFailed: (String) -> Unit) {
+        val device = ready?.device ?: return
+        if (joining) return
+        joining = true
+        scope.launch {
+            try {
+                val conversationId = api.joinInviteLink(id, device)
+                loadInvite(id)
+                loadConversations()
+                onJoined(conversationId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                onFailed(dmErrorMessage(failure))
+                loadInvite(id)
+            } finally {
+                joining = false
+            }
+        }
+    }
+
     /** Opens a conversation, with [info] at who's in it. */
     fun open(id: String, info: Boolean = false) {
         openInfo = info
@@ -644,6 +681,9 @@ private val dmApiMessages = mapOf(
     "dm_recipient_opted_out" to "This person has turned off Messages.",
     "dm_blocked" to "Messages between you and this person are turned off.",
     "dm_invite_already_answered" to "This invite has already been answered.",
+    "dm_invite_link_expired" to "This invite has expired.",
+    "dm_invite_link_used_up" to "This invite has been used up.",
+    "dm_invite_link_not_found" to "This invite is no longer valid.",
     "dm_device_roster_changed" to "The verified devices changed. Send again to use the current list.",
     "dm_attachment_limit" to "Too many files are still uploading. Send or wait for them first.",
     "dm_attachment_not_found" to "This file is no longer available.",

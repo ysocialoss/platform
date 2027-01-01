@@ -15,6 +15,8 @@ import { subscribeDm, useDmUpdates } from "./dm-live";
 import { useDmUnread } from "./dm-unread";
 import { openConversation } from "./dm-send";
 import { NewMessageDialog } from "./new-message-dialog";
+import { InviteCard } from "./invite-card";
+import { InvitePage } from "./invite-page";
 import { MessagingOff, useMessagingPreference } from "./messaging-preference";
 import { ChatDevicesSkeleton, MessagesLayout, MessagesSkeleton, ThreadSkeleton } from "./messages-loading";
 import type { OutgoingMessage } from "./message-row";
@@ -23,13 +25,14 @@ import { Thread } from "./thread";
 export function MessagesPage({ session, sessionError, managingDevices = false }: { session: Session | null; sessionError: string; managingDevices?: boolean }) {
   const title = managingDevices ? "Chat devices" : "Messages";
   usePageTitle(title);
-  const { conversationId } = useParams();
-  const loading = managingDevices ? <ChatDevicesSkeleton /> : <MessagesSkeleton showThread={!!conversationId} />;
+  const { conversationId, inviteId } = useParams();
+  const loading = managingDevices ? <ChatDevicesSkeleton /> : <MessagesSkeleton showThread={!!conversationId || !!inviteId} />;
   if (session === null && !sessionError) return loading;
   if (!session?.authenticated || session.needsOnboarding || session.pendingApproval || session.ban) {
     return (
       <div className="mx-auto max-w-xl space-y-2 px-4 py-5 sm:px-8">
         <h1 className="text-xl font-semibold">{title}</h1>
+        {inviteId && session && <InviteCard inviteId={inviteId} signedOut={!session.authenticated} />}
         {session && (
           <p className="text-sm text-muted-foreground">
             {!session.authenticated ? <Link to="/login" className="underline">Sign in to use Messages.</Link>
@@ -41,7 +44,7 @@ export function MessagesPage({ session, sessionError, managingDevices = false }:
   }
   return (
     <DmDeviceGate key={session.user.id} userId={session.user.id} managingDevices={managingDevices} loading={loading}>
-      {(device, pending) => <Inbox key={device.id} device={device} conversationId={conversationId} pending={pending} />}
+      {(device, pending) => <Inbox key={device.id} device={device} conversationId={conversationId} inviteId={inviteId} pending={pending} />}
     </DmDeviceGate>
   );
 }
@@ -49,7 +52,7 @@ export function MessagesPage({ session, sessionError, managingDevices = false }:
 const inboxChange = (event: { type: string }) => event.type === "conversation" ? true : undefined;
 const emptyOutbox: OutgoingMessage[] = [];
 
-function Inbox({ device, conversationId, pending }: { device: LocalDevice; conversationId?: string; pending: number }) {
+function Inbox({ device, conversationId, inviteId, pending }: { device: LocalDevice; conversationId?: string; inviteId?: string; pending: number }) {
   const [conversations, setConversations] = useState<Conversation[]>();
   const [error, setError] = useState("");
   const [composing, setComposing] = useState(false);
@@ -179,7 +182,7 @@ function Inbox({ device, conversationId, pending }: { device: LocalDevice; conve
 
   if (messaging.enabled === false) return <MessagingOff onEnable={() => messaging.change(true)} error={messaging.error} />;
   return (
-    <MessagesLayout showThread={!!conversationId} sidebar={(
+    <MessagesLayout showThread={!!conversationId || !!inviteId} sidebar={(
       <ConversationList
         conversations={conversations}
         error={error}
@@ -193,7 +196,9 @@ function Inbox({ device, conversationId, pending }: { device: LocalDevice; conve
         renderCloseConfirmation={closeConfirmation}
       />
     )}>
-      {target && !conversationId ? (
+      {inviteId ? (
+        <InvitePage key={inviteId} inviteId={inviteId} device={device} onJoined={changed} />
+      ) : target && !conversationId ? (
         <OpenTarget key={target} handle={target} device={device} onOpened={changed} />
       ) : conversationId ? (
         <Thread

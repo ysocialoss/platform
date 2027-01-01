@@ -257,6 +257,75 @@ test("group DMs manage roles, rosters, history and read receipts", async (t) => 
       // Dave is the only one left who has accepted; the invitees still pending can't inherit.
       assert.deepEqual(members.filter(({ role }) => role === "owner").map(({ id }) => id), [dave.id]);
     });
+    await t.test("invite links are owner only, count uses, expire, and join with full history", async () => {
+      const host = await account("link_host");
+      const friend = await account("link_friend");
+      const joiner = await account("link_joiner");
+      const late = await account("link_late");
+      for (const user of [host, friend, joiner, late]) {
+        await request(user, "/api/dms/devices", { method: "POST", body: user.device.registration, status: 204 });
+      }
+      const { id: groupId } = await request(host, "/api/dms/conversations", {
+        method: "POST", signed: true, body: signedBody(host, { handles: [friend.handle], name: "Linked" }),
+      });
+      const groupPath = `/api/dms/conversations/${groupId}`;
+      await request(friend, groupPath + "/invite", {
+        method: "POST", binding: "accepted", body: { deviceId: friend.device.id, response: "accepted" }, status: 204,
+      });
+      const create = (user, body, status = 200) => request(user, groupPath + "/invite-links", {
+        method: "POST", signed: true, body: signedBody(user, body), status,
+      });
+      await create(friend, { maxUses: null, expiresInSeconds: null }, 403);
+      await create(host, { maxUses: 0, expiresInSeconds: null }, 400);
+
+      const link = (await create(host, { maxUses: 1, expiresInSeconds: 3600 })).id;
+      const read = (user, linkId, status = 200) => request(user, `/api/dms/invite-links/${linkId}`, { status });
+      const join = (user, linkId, status = 200) => request(user, `/api/dms/invite-links/${linkId}/join`, {
+        method: "POST", signed: true, body: { deviceId: user.device.id }, status,
+      });
+
+      const preview = await read(joiner, link);
+      assert.equal(preview.state, "active");
+      assert.equal(preview.name, "Linked");
+      assert.equal(preview.memberCount, 2);
+      assert.equal(preview.conversationId, null);
+      assert.deepEqual(preview.members.map(({ handle }) => handle), [host.handle, friend.handle]);
+
+      const anonymous = await (await fetch(base + "/api/dms/invite-links/" + link)).json();
+      assert.deepEqual([anonymous.name, anonymous.conversationId], ["Linked", null]);
+
+      const meta = await (await fetch(base + "/api/og/invites/" + link)).text();
+      assert.match(meta, /og:title" content="Join Linked · 2 members"/);
+
+      assert.equal((await join(joiner, link)).conversationId, groupId);
+      assert.equal((await join(joiner, link)).conversationId, groupId);
+      const { rows: [membership] } = await pool.query(
+        "SELECT status, joined_sequence FROM dm_members WHERE conversation_id = $1 AND user_id = $2", [groupId, joiner.id],
+      );
+      assert.deepEqual(membership, { status: "accepted", joined_sequence: "0" });
+      assert.equal((await messages(joiner, groupId)).at(-1).system.type, "joined");
+
+      assert.equal((await read(late, link)).state, "used_up");
+      await join(late, link, 410);
+      assert.equal((await fetch(base + "/api/og/invites/" + link)).status, 404);
+
+      const { collectExport } = await import("../src/data-export.ts");
+      const exported = (await collectExport(host.id)).files["dm_metadata.json"].inviteLinksCreated;
+      assert.deepEqual(exported.map(({ conversation_id, max_uses, uses }) => [conversation_id, max_uses, uses]), [[groupId, 1, 1]]);
+
+      const timed = (await create(host, { maxUses: null, expiresInSeconds: 3600 })).id;
+      await pool.query("UPDATE dm_invite_links SET expires_at = now() - interval '1 second' WHERE id = $1", [timed]);
+      assert.equal((await read(late, timed)).state, "expired");
+      await join(late, timed, 410);
+
+      const open = (await create(host, { maxUses: null, expiresInSeconds: null })).id;
+      await request(host, groupPath + "/leave", { method: "POST", signed: true, body: signedBody(host, {}), status: 204 });
+      const gone = await read(late, open);
+      assert.equal(gone.state, "unavailable");
+      assert.equal(gone.name, null);
+      await join(late, open, 404);
+      await read(late, randomUUID(), 404);
+    });
   } finally {
     for (const socket of sockets) socket.terminate();
     stopEvents?.();

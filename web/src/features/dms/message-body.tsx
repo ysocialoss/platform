@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { ExternalLink } from "@/components/ui/external-link";
 import { renderMarkdown, type MarkdownLeaf } from "@/components/markdown-content";
 import { OBJECT, parseMarkdown } from "@/lib/markdown";
+import { InviteCard } from "./invite-card";
+import { extractInvites } from "./invite-links";
 import { messageLinks, type MessageEmbed } from "./message-links";
 import { LinkCard, PostCard, ProfileCard } from "./embeds";
 import { findMentions, MentionLink } from "@/features/feed/mention-text";
@@ -19,7 +21,8 @@ function MessageLink({ href, children, className }: { href: string; children: Re
 }
 
 export const MessageBody = memo(function MessageBody({ text, mentions }: { text: string; mentions?: ReadonlyMap<string, { handle: string }> }) {
-  const { parts, embeds } = messageLinks(text, import.meta.env.DEV, globalThis.location?.origin);
+  const { text: shown, inviteIds } = extractInvites(text);
+  const { parts, embeds } = messageLinks(shown, import.meta.env.DEV, globalThis.location?.origin);
   const onlyCard =
     (embeds[0]?.kind === "post" || embeds[0]?.kind === "profile") &&
     parts.filter((part) => part.kind !== "text" || part.text.trim()).length === 1;
@@ -55,7 +58,12 @@ export const MessageBody = memo(function MessageBody({ text, mentions }: { text:
   })();
   return (
     <div className="min-w-0">
-      {!onlyCard && <p dir="auto" className="text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">{content}</p>}
+      {!onlyCard && shown && <p dir="auto" className="text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">{content}</p>}
+      {inviteIds.length > 0 && (
+        <div className={shown ? "mt-2 space-y-2" : "space-y-2"}>
+          {inviteIds.map((id) => <InviteCard key={id} inviteId={id} className="min-w-60" />)}
+        </div>
+      )}
       {embeds.length > 0 && (
         <div className="mt-2 max-w-md space-y-2">
           {embeds.map((embed) => embed.kind === "post" ? <PostCard key={embed.href} postId={embed.link.postId} href={embed.href} />

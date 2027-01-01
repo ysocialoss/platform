@@ -214,9 +214,19 @@ export const dmMembers = pgTable("dm_members", {
   index("dm_members_user_idx").on(table.userId).where(sql`${table.leftAt} is null`),
 ]);
 
+export const dmInviteLinks = pgTable("dm_invite_links", {
+  id: uuid().defaultRandom().primaryKey(),
+  conversationId: uuid("conversation_id").notNull().references(() => dmConversations.id, { onDelete: "cascade" }),
+  createdBy: uuid("created_by").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  maxUses: integer("max_uses"),
+  uses: integer().notNull().default(0),
+}, (table) => [index("dm_invite_links_conversation_idx").on(table.conversationId)]);
+
 export type DmSystemEvent = {
   // identity_changed: the actor reset their chat identity, so others see a new security code.
-  type: "created" | "added" | "removed" | "left" | "renamed" | "promoted" | "demoted" | "call" | "identity_changed";
+  type: "created" | "added" | "removed" | "left" | "renamed" | "promoted" | "demoted" | "call" | "identity_changed" | "joined";
   actorId: string;
   callId?: string;
   targetIds?: string[];

@@ -103,6 +103,7 @@ export async function collectExport(userId: string) {
         join dm_conversations c on c.id = me.conversation_id
         where me.user_id = ${id}
         order by c.created_at`),
+      inviteLinksCreated: await rows(sql`select conversation_id, created_at, expires_at, max_uses, uses from dm_invite_links where created_by = ${id} order by created_at`),
       messagesSent: await rows(sql`select id, conversation_id, created_at, edited_at, deleted_at, ciphertext from dm_messages where sender_id = ${id} and kind = 'user' order by created_at`),
     },
   };

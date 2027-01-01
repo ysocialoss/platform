@@ -19,6 +19,8 @@ import { splitTopics, topicPath } from "@/lib/topics";
 import { ExternalLink } from "@/components/ui/external-link";
 import { MentionText } from "./mention-text";
 import { EventEmbed } from "@/features/events/event-embed";
+import { InviteCard } from "@/features/dms/invite-card";
+import { extractInvites } from "@/features/dms/invite-links";
 import { PostEmbed } from "./post-embed";
 import { WebsiteEmbed } from "./website-embed";
 import { WebsiteIcon } from "./website-icon";
@@ -51,9 +53,13 @@ export function PostText({
   previewExternalLinks: boolean;
   collapsible?: boolean;
 }) {
-  const parts = useMemo(
-    () => splitPostLinks(post.content, import.meta.env.DEV),
+  const { text: content, inviteIds } = useMemo(
+    () => extractInvites(post.content),
     [post.content],
+  );
+  const parts = useMemo(
+    () => splitPostLinks(content, import.meta.env.DEV),
+    [content],
   );
   const blocks = useMemo(
     () =>
@@ -253,6 +259,9 @@ export function PostText({
           />
         </div>
       )}
+      {inviteIds.map((id) => (
+        <InviteCard key={id} inviteId={id} className="mt-2" />
+      ))}
       {websiteEmbed && details && (
         <WebsiteEmbed
           key={websiteEmbed.href}
