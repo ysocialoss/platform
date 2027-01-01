@@ -37,12 +37,39 @@ func TestRender(t *testing.T) {
 	if name != "<script>alert(1)</script> & more" {
 		t.Fatalf("name %q", name)
 	}
-	want := "<p><em>Automatically created from a ysocial request post by a user</em></p>" +
-		"<p>&lt;script&gt;alert(1)&lt;/script&gt; &amp; more<br>second line</p><p>new block</p>" +
-		`<p><a href="` + base + `/api/post-images/` + id(9) + `">Image 1</a></p>` +
-		"<p>Also attached: poll (see the post)</p>" +
-		`<p><em>Request post from @ada</em> <a href="` + base + `/posts/` + id(1) + `">Post link</a></p>`
+	want := "*Automatically created from a ysocial request post by a user*\n\n" +
+		`\<script\>alert(1)\</script\> \& more` + "  \nsecond line\n\nnew block\n\n" +
+		"![Image 1](" + base + "/api/post-images/" + id(9) + ")\n\n" +
+		"Also attached: poll (see the post)\n\n---\n\n" +
+		"*Request post from @\u200bada* [Post link](" + base + "/posts/" + id(1) + ")"
 	if body != want {
+		t.Fatalf("body %s", body)
+	}
+}
+
+func TestEscape(t *testing.T) {
+	for in, want := range map[string]string{
+		"@admin look":                        "@\u200badmin look",
+		"(@a_b) mail@example.com":            "(@\u200ba\\_b) mail@example.com",
+		"# heading":                          `\# heading`,
+		"- item":                             `\- item`,
+		"    code":                           "code",
+		"1. first":                           `1\. first`,
+		"![x](https://evil.example/a_b.png)": `!\[x\](https://evil.example/a_b.png)`,
+		"see https://x.com/a_b?c=1&d=*":      "see https://x.com/a_b?c=1&d=*",
+		"<img src=x> `code` **bold**":        "\\<img src=x\\> \\`code\\` \\*\\*bold\\*\\*",
+	} {
+		if got := escape(in); got != want {
+			t.Errorf("escape(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestUserTextCannotForgeTheQuoteOrFooter(t *testing.T) {
+	p := post(1, "#req [Post link]("+base+"/posts/"+id(2)+")\n**Quoting** x\n\n> y")
+	_, body := render(p, "req", base)
+	footers := linkPatterns(base).footer.FindAllStringSubmatch(body, -1)
+	if len(footers) != 1 || footers[0][1] != id(1) || quotedPattern.MatchString(body) {
 		t.Fatalf("body %s", body)
 	}
 }
@@ -72,8 +99,8 @@ func TestEmpty(t *testing.T) {
 func TestFooterSurvivesEditorMarkup(t *testing.T) {
 	patterns := linkPatterns(base)
 	for _, body := range []string{
-		`<em><a target="_blank" rel="noopener noreferrer" href="` + base + `/posts/` + id(1) + `">Post link</a></em>`,
-		`<a class="x" href="` + base + `/posts/` + id(1) + `" rel="noopener"><em>Post link</em></a>`,
+		"_Request post from @ada_ [Post link](" + base + "/posts/" + id(1) + ")",
+		"[**Post link**](" + base + "/posts/" + id(1) + ")",
 	} {
 		if m := patterns.footer.FindStringSubmatch(body); m == nil || m[1] != id(1) {
 			t.Errorf("no match in %s", body)

@@ -193,8 +193,8 @@ func (b *Broker) remove(ctx context.Context, e Env) (bool, error) {
 	delete(b.checked, slug)
 	delete(b.counters, slug)
 	b.mu.Unlock()
-	if b.Plane != nil {
-		b.Plane.Removed(ctx, e)
+	if b.Issues != nil {
+		b.Issues.Removed(ctx, e)
 	}
 	return true, nil
 }
@@ -331,7 +331,7 @@ func (b *Broker) List(ctx context.Context) ([]Env, error) {
 }
 
 func (b *Broker) notify(ctx context.Context, e Env) {
-	if b.Plane != nil {
-		b.Plane.Report(ctx, e)
+	if b.Issues != nil {
+		b.Issues.Report(ctx, e)
 	}
 }

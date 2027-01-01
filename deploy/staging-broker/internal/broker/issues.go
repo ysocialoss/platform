@@ -4,32 +4,35 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"html"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 
 	"github.com/ysocialoss/platform/deploy/staging-broker/internal/kube"
-	"github.com/ysocialoss/platform/deploy/staging-broker/internal/plane"
+	"github.com/ysocialoss/platform/deploy/staging-broker/internal/youtrack"
 )
 
-type PlaneAPI interface {
-	Item(ctx context.Context, key string) (plane.Item, error)
-	UpsertComment(ctx context.Context, item plane.Item, externalID, html string) error
+type IssueAPI interface {
+	Issue(ctx context.Context, id string) (youtrack.Issue, error)
+	Comments(ctx context.Context, id string) ([]youtrack.Comment, error)
+	AddComment(ctx context.Context, id, text string) error
+	UpdateComment(ctx context.Context, id, comment, text string) error
 }
 
-type PlaneSync struct {
-	API      PlaneAPI
+type IssueSync struct {
+	API      IssueAPI
 	Project  string
 	Testing  string
-	Ready    string
-	PinLabel string
+	Parked   []string
+	Progress []string
+	PinTag   string
 	Portal   string
 
 	mu       sync.Mutex
 	reported map[string]string
-	items    map[string]plane.Item
+	issues   map[string]youtrack.Issue
 }
 
 type stage string
@@ -44,7 +47,7 @@ const (
 
 var keyPattern = regexp.MustCompile(`\b[A-Z][A-Z0-9]{1,9}-\d+\b`)
 
-func (p *PlaneSync) keys(texts ...string) []string {
+func (p *IssueSync) keys(texts ...string) []string {
 	seen := map[string]bool{}
 	var keys []string
 	for _, text := range texts {
@@ -62,16 +65,20 @@ func (p *PlaneSync) keys(texts ...string) []string {
 	return keys
 }
 
-func (p *PlaneSync) classify(item plane.Item) stage {
-	name := strings.ToLower(strings.TrimSpace(item.State.Name))
+func named(names []string, name string) bool {
+	return slices.ContainsFunc(names, func(n string) bool { return strings.EqualFold(n, name) })
+}
+
+func (p *IssueSync) classify(issue youtrack.Issue) stage {
+	name := strings.TrimSpace(issue.Stage())
 	switch {
-	case name == strings.ToLower(p.Testing):
+	case strings.EqualFold(name, p.Testing):
 		return stageTesting
-	case name == strings.ToLower(p.Ready):
+	case named(p.Parked, name):
 		return stageReady
-	case item.State.Group == "completed" || item.State.Group == "cancelled":
+	case issue.Resolved != nil:
 		return stageDone
-	case item.State.Group == "started":
+	case named(p.Progress, name):
 		return stageProgress
 	}
 	return stageNone
@@ -99,14 +106,14 @@ func aggregate(stages []stage) stage {
 }
 
 func (b *Broker) bind(ctx context.Context, slug string) {
-	if b.Plane == nil {
+	if b.Issues == nil {
 		return
 	}
-	b.KickPlane()
+	b.KickIssues()
 }
 
-func (b *Broker) SyncPlane(ctx context.Context) error {
-	if b.Plane == nil {
+func (b *Broker) SyncIssues(ctx context.Context) error {
+	if b.Issues == nil {
 		return nil
 	}
 	envs, err := b.envs(ctx)
@@ -131,39 +138,35 @@ func (b *Broker) syncEnv(ctx context.Context, e Env, envs []Env) error {
 	for _, pr := range prs {
 		texts = append(texts, pr.Title)
 	}
-	var items []plane.Item
+	var issues []youtrack.Issue
 	var stages []stage
 	pinned := false
-	for _, key := range b.Plane.keys(texts...) {
-		item, err := b.Plane.API.Item(ctx, key)
-		if errors.Is(err, plane.ErrNotFound) {
-			b.Log.Warn("plane work item not found", "slug", e.Slug(), "key", key)
+	for _, key := range b.Issues.keys(texts...) {
+		issue, err := b.Issues.API.Issue(ctx, key)
+		if errors.Is(err, youtrack.ErrNotFound) {
+			b.Log.Warn("youtrack issue not found", "slug", e.Slug(), "key", key)
 			continue
 		}
 		if err != nil {
 			return err
 		}
-		item.Identifier = key
-		items = append(items, item)
-		stages = append(stages, b.Plane.classify(item))
-		for _, label := range item.Labels {
-			if strings.EqualFold(label.Name, b.Plane.PinLabel) {
-				pinned = true
-			}
-		}
+		issue.IDReadable = key
+		issues = append(issues, issue)
+		stages = append(stages, b.Issues.classify(issue))
+		pinned = pinned || issue.Tagged(b.Issues.PinTag)
 	}
-	b.Plane.remember(items)
+	b.Issues.remember(issues)
 	before := fingerprint(e)
 	phase := e.Phase()
-	keys := make([]string, 0, len(items))
-	for _, item := range items {
-		keys = append(keys, item.Identifier)
+	keys := make([]string, 0, len(issues))
+	for _, issue := range issues {
+		keys = append(keys, issue.IDReadable)
 	}
 	e.Set(annItems, strings.Join(keys, ","))
 	if pinned {
-		e.Set(annPlanePin, "true")
+		e.Set(annIssuePin, "true")
 	} else {
-		e.Set(annPlanePin, "")
+		e.Set(annIssuePin, "")
 	}
 	previous := stage(e.Ann(annStage))
 	current := aggregate(stages)
@@ -180,7 +183,7 @@ func (b *Broker) syncEnv(ctx context.Context, e Env, envs []Env) error {
 				e.SetPhase(Asleep)
 			}
 		case current == stageDone && !e.Pinned():
-			e.Drain(now, planeGrace, "its work items are done")
+			e.Drain(now, issueGrace, "its issues are done")
 		}
 		e.Set(annStage, string(current))
 	}
@@ -190,28 +193,28 @@ func (b *Broker) syncEnv(ctx context.Context, e Env, envs []Env) error {
 		}
 	}
 	if e.Phase() != phase || current != previous {
-		b.Log.Info("plane stage applied", "slug", e.Slug(), "stage", current, "phase", e.Phase())
+		b.Log.Info("issue stage applied", "slug", e.Slug(), "stage", current, "phase", e.Phase())
 	}
-	b.Plane.Report(ctx, e)
+	b.Issues.Report(ctx, e)
 	return nil
 }
 
-func (p *PlaneSync) remember(items []plane.Item) {
+func (p *IssueSync) remember(issues []youtrack.Issue) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.items == nil {
-		p.items = map[string]plane.Item{}
+	if p.issues == nil {
+		p.issues = map[string]youtrack.Issue{}
 	}
-	for _, item := range items {
-		p.items[item.Identifier] = item
+	for _, issue := range issues {
+		p.issues[issue.IDReadable] = issue
 	}
 }
 
-func (p *PlaneSync) item(key string) (plane.Item, bool) {
+func (p *IssueSync) issue(key string) (youtrack.Issue, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	item, ok := p.items[key]
-	return item, ok
+	issue, ok := p.issues[key]
+	return issue, ok
 }
 
 func status(e Env) string {
@@ -233,18 +236,17 @@ func status(e Env) string {
 	return "unknown"
 }
 
-func (p *PlaneSync) Report(ctx context.Context, e Env) {
+func (p *IssueSync) Report(ctx context.Context, e Env) {
 	p.write(ctx, e, status(e))
 }
 
-func (p *PlaneSync) Removed(ctx context.Context, e Env) {
+func (p *IssueSync) Removed(ctx context.Context, e Env) {
 	p.write(ctx, e, "removed")
 }
 
-func (p *PlaneSync) write(ctx context.Context, e Env, word string) {
+func (p *IssueSync) write(ctx context.Context, e Env, word string) {
 	for _, key := range e.Items() {
-		item, ok := p.item(key)
-		if !ok {
+		if _, ok := p.issue(key); !ok {
 			continue
 		}
 		marker := e.Slug() + "/" + key
@@ -257,13 +259,30 @@ func (p *PlaneSync) write(ctx context.Context, e Env, word string) {
 		if same {
 			continue
 		}
-		body := fmt.Sprintf(`<p>Staging environment <code>%s</code>: <strong>%s</strong>. <a href="%s/#%s">Open it in the portal</a></p>`,
-			html.EscapeString(e.Slug()), html.EscapeString(word), html.EscapeString(p.Portal), html.EscapeString(e.Slug()))
-		if err := p.API.UpsertComment(ctx, item, "staging:"+e.Slug(), body); err != nil {
+		head := "Staging environment `" + e.Slug() + "`:"
+		body := fmt.Sprintf("%s **%s**. [Open it in the portal](%s/#%s)", head, word, p.Portal, e.Slug())
+		if err := p.upsert(ctx, key, head, body); err != nil {
 			continue
 		}
 		p.mu.Lock()
 		p.reported[marker] = word
 		p.mu.Unlock()
 	}
+}
+
+func (p *IssueSync) upsert(ctx context.Context, key, head, body string) error {
+	comments, err := p.API.Comments(ctx, key)
+	if err != nil {
+		return err
+	}
+	for _, c := range comments {
+		if c.Deleted || !strings.HasPrefix(c.Text, head) {
+			continue
+		}
+		if c.Text == body {
+			return nil
+		}
+		return p.API.UpdateComment(ctx, key, c.ID, body)
+	}
+	return p.API.AddComment(ctx, key, body)
 }

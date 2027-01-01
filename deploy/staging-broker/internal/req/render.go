@@ -2,7 +2,6 @@ package req
 
 import (
 	"encoding/json"
-	"html"
 	"regexp"
 	"strconv"
 	"strings"
@@ -21,7 +20,11 @@ var (
 	tagPattern    = regexp.MustCompile(`#(\p{L}[\p{L}\p{N}_]*)`)
 	spacePattern  = regexp.MustCompile(`[ \t]{2,}`)
 	blankPattern  = regexp.MustCompile(`\n{3,}`)
-	quotedPattern = regexp.MustCompile(`(?s)<p[^>]*>\s*(?:In reply to|Quoting) @[^<]*</p>\s*<blockquote[^>]*>.*?</blockquote>`)
+	quotedPattern = regexp.MustCompile(`(?m)^\*\*(?:In reply to|Quoting)\*\*[^\n]*\n\n(?:>[^\n]*(?:\n|$))+\n?`)
+	urlPattern    = regexp.MustCompile("https?://[^\\s<>\\[\\]`]+")
+	mentionStart  = regexp.MustCompile(`(^|[^\p{L}\p{N}_])@([\p{L}\p{N}_])`)
+	orderedStart  = regexp.MustCompile(`^(\d+)([.)])`)
+	inlineEscapes = strings.NewReplacer(`\`, `\\`, "`", "\\`", `*`, `\*`, `_`, `\_`, `[`, `\[`, `]`, `\]`, `<`, `\<`, `>`, `\>`, `~`, `\~`, `|`, `\|`, `{`, `\{`, `}`, `\}`, `&`, `\&`)
 )
 
 func wordRune(r rune) bool {
@@ -107,15 +110,54 @@ func title(p ysocial.Post, text string) string {
 	return "Request from @" + p.Author.Handle
 }
 
-func paragraphs(text string) string {
+func plain(text string) string {
+	return inlineEscapes.Replace(mentionStart.ReplaceAllString(text, "${1}@\u200b${2}"))
+}
+
+func escapeLine(line string) string {
+	line = strings.TrimLeft(line, " \t")
 	var out strings.Builder
-	for _, block := range strings.Split(text, "\n\n") {
-		if strings.TrimSpace(block) == "" {
+	last := 0
+	for _, m := range urlPattern.FindAllStringIndex(line, -1) {
+		out.WriteString(plain(line[last:m[0]]))
+		out.WriteString(line[m[0]:m[1]])
+		last = m[1]
+	}
+	out.WriteString(plain(line[last:]))
+	escaped := out.String()
+	if escaped != "" && strings.ContainsRune("#-+=", rune(escaped[0])) {
+		return `\` + escaped
+	}
+	return orderedStart.ReplaceAllString(escaped, `${1}\${2}`)
+}
+
+func escape(text string) string {
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		lines[i] = escapeLine(line)
+	}
+	for i := range len(lines) - 1 {
+		if lines[i] != "" && lines[i+1] != "" {
+			lines[i] += "  "
+		}
+	}
+	return strings.TrimSpace(strings.Join(lines, "\n"))
+}
+
+func mention(handle string) string {
+	return "@\u200b" + inlineEscapes.Replace(handle)
+}
+
+func quote(text string) string {
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		if line == "" {
+			lines[i] = ">"
 			continue
 		}
-		out.WriteString("<p>" + strings.ReplaceAll(html.EscapeString(block), "\n", "<br>") + "</p>")
+		lines[i] = "> " + line
 	}
-	return out.String()
+	return strings.Join(lines, "\n")
 }
 
 func referenced(p ysocial.Post) (ysocial.Post, string, bool) {
@@ -130,33 +172,37 @@ func referenced(p ysocial.Post) (ysocial.Post, string, bool) {
 	return ysocial.Post{}, "", false
 }
 
-func imageLinks(images []ysocial.Image, base string) string {
-	if len(images) == 0 {
-		return ""
+func images(list []ysocial.Image, base string) string {
+	embeds := make([]string, len(list))
+	for i, image := range list {
+		embeds[i] = "![Image " + strconv.Itoa(i+1) + "](" + base + "/api/post-images/" + image.ID + ")"
 	}
-	links := make([]string, len(images))
-	for i, image := range images {
-		links[i] = `<a href="` + html.EscapeString(base+"/api/post-images/"+image.ID) + `">Image ` + strconv.Itoa(i+1) + `</a>`
+	return strings.Join(embeds, "\n\n")
+}
+
+func join(blocks ...string) string {
+	var out []string
+	for _, block := range blocks {
+		if block != "" {
+			out = append(out, block)
+		}
 	}
-	return "<p>" + strings.Join(links, ", ") + "</p>"
+	return strings.Join(out, "\n\n")
 }
 
 func render(p ysocial.Post, topic, base string) (string, string) {
 	text := strip(p.Content, topic)
-	var body strings.Builder
-	body.WriteString("<p><em>Automatically created from a ysocial request post by a user</em></p>")
-	body.WriteString(paragraphs(text))
-	body.WriteString(imageLinks(p.Images, base))
+	blocks := []string{"*Automatically created from a ysocial request post by a user*", escape(text), images(p.Images, base)}
 	if other, lead, ok := referenced(p); ok {
-		if quoted := paragraphs(truncate(strip(other.Content, topic), quoteLimit)) + imageLinks(other.Images, base); quoted != "" {
-			body.WriteString("<p>" + lead + " @" + html.EscapeString(other.Author.Handle) + ":</p><blockquote>" + quoted + "</blockquote>")
+		if quoted := join(escape(truncate(strip(other.Content, topic), quoteLimit)), images(other.Images, base)); quoted != "" {
+			blocks = append(blocks, "**"+lead+"** "+mention(other.Author.Handle)+":", quote(quoted))
 		}
 	}
 	if extra := attachments(p); len(extra) > 0 {
-		body.WriteString("<p>Also attached: " + strings.Join(extra, ", ") + " (see the post)</p>")
+		blocks = append(blocks, "Also attached: "+strings.Join(extra, ", ")+" (see the post)")
 	}
-	body.WriteString("<p><em>Request post from @" + html.EscapeString(p.Author.Handle) + `</em> <a href="` + html.EscapeString(base+"/posts/"+p.ID) + `">Post link</a></p>`)
-	return title(p, text), body.String()
+	blocks = append(blocks, "---", "*Request post from "+mention(p.Author.Handle)+"* [Post link]("+base+"/posts/"+p.ID+")")
+	return title(p, text), join(blocks...)
 }
 
 type links struct {
@@ -168,6 +214,6 @@ func linkPatterns(base string) links {
 	prefix := regexp.QuoteMeta(base+"/posts/") + `([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})`
 	return links{
 		any:    regexp.MustCompile(prefix),
-		footer: regexp.MustCompile(`<a\b[^>]*href="` + prefix + `"[^>]*>(?:\s*<[^>]+>)*\s*Post link`),
+		footer: regexp.MustCompile(`\[[*_]*Post link[*_]*\]\(` + prefix + `\)`),
 	}
 }

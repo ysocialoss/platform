@@ -11,15 +11,15 @@ import (
 	"github.com/ysocialoss/platform/deploy/staging-broker/internal/ysocial"
 )
 
-func TestBackfillThenOnlyNewPosts(t *testing.T) {
+func TestImportsEachPostOnce(t *testing.T) {
 	w := newWorld(post(1, "#req one"), post(2, "#req two"), post(3, "#req three"), post(4, "#req"), post(5, "#req five"))
 	w.once(t)
 	if got := w.tracker.names(); !slices.Equal(got, []string{"one", "two", "three", "five"}) {
 		t.Fatalf("items %v", got)
 	}
-	for _, item := range w.tracker.items {
-		if !slices.Equal(item.Detail.Labels, []string{"lab"}) {
-			t.Fatalf("labels %v", item.Detail.Labels)
+	for _, draft := range w.tracker.drafts {
+		if draft.Project != "p1" || len(draft.Fields) != 1 {
+			t.Fatalf("draft %+v", draft)
 		}
 	}
 	w.restart()
@@ -52,7 +52,7 @@ func TestFailureMidwayResumesWithoutDuplicates(t *testing.T) {
 	w := newWorld(post(1, "#req one"), post(2, "#req two"), post(3, "#req three"))
 	w.tracker.createErr = func(_ string, n int) error {
 		if n == 1 {
-			return fmt.Errorf("plane rate limit reached")
+			return fmt.Errorf("youtrack rate limit reached")
 		}
 		return nil
 	}
@@ -82,14 +82,54 @@ func TestRejectedPostDoesNotBlockTheRest(t *testing.T) {
 	}
 }
 
-func TestLostStateIsRecoveredFromPlane(t *testing.T) {
+func TestFirstRunLeavesExistingPostsAlone(t *testing.T) {
+	w := newWorld(post(1, "#req one"), post(2, "#req two"), post(3, "#req three"), post(4, "#req four"), post(5, "#req five"))
+	w.store.data = map[string]string{id(1): `{"o":"imported","i":"plane-item","l":true}`}
+	w.once(t)
+	if w.tracker.created != 0 || len(w.store.data) != 1 || w.source.pages != 1 {
+		t.Fatalf("created %d, pages %d, state %v", w.tracker.created, w.source.pages, w.store.data)
+	}
+	late := post(6, "#req six")
+	late.CreatedAt = w.now.Add(time.Minute)
+	w.source.posts = append(w.source.posts, late)
+	w.source.pages = 0
+	w.now = w.now.Add(time.Hour)
+	w.restart()
+	w.once(t)
+	if got := w.tracker.names(); !slices.Equal(got, []string{"six"}) || w.source.pages != 2 {
+		t.Fatalf("items %v, pages %d", got, w.source.pages)
+	}
+}
+
+func TestLostStateAdoptsExistingIssues(t *testing.T) {
 	w := newWorld(post(1, "#req one"), post(2, "#req two"))
 	w.once(t)
 	w.store.data = nil
 	w.restart()
 	w.once(t)
-	if w.tracker.created != 2 || len(w.store.data) != 2 {
-		t.Fatalf("created %d, state %d", w.tracker.created, len(w.store.data))
+	if w.tracker.created != 2 {
+		t.Fatalf("created %d", w.tracker.created)
+	}
+	w.source.delete(id(1))
+	w.later(t)
+	w.later(t)
+	if !slices.Equal(w.tracker.deleted, []string{"item1"}) {
+		t.Fatalf("deleted %v", w.tracker.deleted)
+	}
+}
+
+func TestFailedAdoptionKeepsTheStartTime(t *testing.T) {
+	w := newWorld()
+	w.store.data = nil
+	w.tracker.listErr = fmt.Errorf("down")
+	if err := w.sync.Once(t.Context()); err == nil {
+		t.Fatal("expected the failure")
+	}
+	first := w.store.data[metaKey]
+	w.tracker.listErr = nil
+	w.later(t)
+	if got := w.store.data[metaKey]; got != strings.Replace(first, "}", `,"adopted":true}`, 1) {
+		t.Fatalf("meta %s, was %s", got, first)
 	}
 }
 
@@ -99,16 +139,8 @@ func TestBadPageRecordsNothing(t *testing.T) {
 	if err := w.sync.Once(t.Context()); err == nil {
 		t.Fatal("expected an error")
 	}
-	if w.tracker.created != 0 || len(w.store.data) != 0 {
+	if w.tracker.created != 0 || len(w.store.data) != 1 {
 		t.Fatalf("created %d, state %v", w.tracker.created, w.store.data)
-	}
-}
-
-func TestIntakeDisabled(t *testing.T) {
-	w := newWorld(post(1, "#req one"))
-	w.tracker.intakeOff = true
-	if err := w.sync.Once(t.Context()); err == nil || w.tracker.created != 0 {
-		t.Fatalf("created %d, %v", w.tracker.created, err)
 	}
 }
 
@@ -129,26 +161,6 @@ func TestAuthorLimit(t *testing.T) {
 	}
 }
 
-func TestLabelIsRetried(t *testing.T) {
-	w := newWorld(post(1, "#req one"), post(2, "#req two"))
-	w.tracker.labelErr = fmt.Errorf("forbidden")
-	w.once(t)
-	if w.tracker.created != 2 {
-		t.Fatalf("labelling blocked imports: %d", w.tracker.created)
-	}
-	w.tracker.labelCalls = 0
-	w.once(t)
-	if w.tracker.labelCalls != 1 {
-		t.Fatalf("retries stop at the first failure, got %d", w.tracker.labelCalls)
-	}
-	w.tracker.labelErr = nil
-	w.tracker.items["item1"].Detail.Labels = []string{"bug"}
-	w.once(t)
-	if got := w.tracker.items["item1"].Detail.Labels; !slices.Equal(got, []string{"bug", "lab"}) {
-		t.Fatalf("labels %v", got)
-	}
-}
-
 func TestAuthorIsForgottenForUntrackedPosts(t *testing.T) {
 	w := newWorld(post(1, "#req one"), post(2, "#req"))
 	w.once(t)
@@ -164,7 +176,7 @@ func TestStateStaysSmall(t *testing.T) {
 	w := newWorld(post(1, "#req one"))
 	w.once(t)
 	var e entry
-	if err := json.Unmarshal([]byte(w.store.data[id(1)]), &e); err != nil || e.Outcome != imported || e.Item != "item1" || !e.Labelled {
+	if err := json.Unmarshal([]byte(w.store.data[id(1)]), &e); err != nil || e.Outcome != imported || e.Item != "item1" {
 		t.Fatalf("entry %+v, %v", e, err)
 	}
 	if len(w.store.data[id(1)]) > 200 {

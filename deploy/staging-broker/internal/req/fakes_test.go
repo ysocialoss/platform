@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ysocialoss/platform/deploy/staging-broker/internal/plane"
+	"github.com/ysocialoss/platform/deploy/staging-broker/internal/youtrack"
 	"github.com/ysocialoss/platform/deploy/staging-broker/internal/ysocial"
 )
 
@@ -70,22 +70,22 @@ func (s *source) delete(ids ...string) {
 }
 
 type tracker struct {
-	items      map[string]*plane.IntakeItem
-	order      []string
-	created    int
-	deleted    []string
-	createErr  func(name string, n int) error
-	labelErr   error
-	intakeOff  bool
-	labelCalls int
+	items     map[string]*youtrack.Issue
+	order     []string
+	created   int
+	deleted   []string
+	drafts    []youtrack.Draft
+	createErr func(name string, n int) error
+	listErr   error
 }
 
-func (t *tracker) Project(context.Context, string) (plane.Project, error) {
-	return plane.Project{ID: "p1", Identifier: "YS", IntakeView: !t.intakeOff}, nil
-}
+func (t *tracker) ProjectID(context.Context, string) (string, error) { return "p1", nil }
 
-func (t *tracker) IntakeItems(context.Context, string) ([]plane.IntakeItem, error) {
-	var out []plane.IntakeItem
+func (t *tracker) Issues(context.Context, string) ([]youtrack.Issue, error) {
+	if t.listErr != nil {
+		return nil, t.listErr
+	}
+	var out []youtrack.Issue
 	for _, key := range t.order {
 		if item, ok := t.items[key]; ok {
 			out = append(out, *item)
@@ -94,65 +94,60 @@ func (t *tracker) IntakeItems(context.Context, string) ([]plane.IntakeItem, erro
 	return out, nil
 }
 
-func (t *tracker) CreateIntakeItem(_ context.Context, _, name, description string) (string, error) {
+func (t *tracker) Issue(_ context.Context, id string) (youtrack.Issue, error) {
+	if item, ok := t.items[id]; ok {
+		return *item, nil
+	}
+	return youtrack.Issue{}, youtrack.ErrNotFound
+}
+
+func (t *tracker) Create(_ context.Context, draft youtrack.Draft) (string, error) {
 	if t.createErr != nil {
-		if err := t.createErr(name, t.created); err != nil {
+		if err := t.createErr(draft.Summary, t.created); err != nil {
 			return "", err
 		}
 	}
 	t.created++
 	key := "item" + strconv.Itoa(t.created)
 	if t.items == nil {
-		t.items = map[string]*plane.IntakeItem{}
+		t.items = map[string]*youtrack.Issue{}
 	}
-	t.items[key] = &plane.IntakeItem{IssueID: key, Status: -2, Detail: plane.Detail{Name: name, Description: description}}
+	t.items[key] = &youtrack.Issue{ID: key, Summary: draft.Summary, Description: draft.Description, CustomFields: draft.Fields}
 	t.order = append(t.order, key)
+	t.drafts = append(t.drafts, draft)
 	return key, nil
 }
 
-func (t *tracker) DeleteIntakeItem(_ context.Context, _, issue string) error {
-	if _, ok := t.items[issue]; !ok {
-		return plane.ErrNotFound
+func (t *tracker) Delete(_ context.Context, id string) error {
+	if _, ok := t.items[id]; !ok {
+		return youtrack.ErrNotFound
 	}
-	delete(t.items, issue)
-	t.deleted = append(t.deleted, issue)
+	delete(t.items, id)
+	t.deleted = append(t.deleted, id)
 	return nil
 }
 
-func (t *tracker) WorkItem(context.Context, string, string) (plane.Detail, error) {
-	return plane.Detail{}, plane.ErrNotFound
-}
-
-func (t *tracker) UpdateWorkItem(_ context.Context, _, issue string, update plane.WorkItemUpdate) error {
-	if update.Labels != nil {
-		t.labelCalls++
-		if t.labelErr != nil {
-			return t.labelErr
-		}
-	}
-	item, ok := t.items[issue]
+func (t *tracker) Update(_ context.Context, id, summary, description string) error {
+	item, ok := t.items[id]
 	if !ok {
-		return plane.ErrNotFound
+		return youtrack.ErrNotFound
 	}
-	if update.Name != "" {
-		item.Detail.Name = update.Name
+	if summary != "" {
+		item.Summary = summary
 	}
-	if update.Description != "" {
-		item.Detail.Description = update.Description
-	}
-	if update.Labels != nil {
-		item.Detail.Labels = update.Labels
-	}
+	item.Description = description
 	return nil
 }
 
-func (t *tracker) EnsureLabel(context.Context, string, string) (string, error) { return "lab", nil }
+func (t *tracker) move(id, state string) {
+	t.items[id].CustomFields = []youtrack.Field{youtrack.Choice("Stage", "StateIssueCustomField", state)}
+}
 
 func (t *tracker) names() []string {
 	var out []string
 	for _, key := range t.order {
 		if item, ok := t.items[key]; ok {
-			out = append(out, item.Detail.Name)
+			out = append(out, item.Summary)
 		}
 	}
 	return out
@@ -176,16 +171,16 @@ type world struct {
 }
 
 func newWorld(posts ...ysocial.Post) *world {
-	w := &world{source: &source{posts: posts}, tracker: &tracker{}, store: &store{}, now: start.Add(24 * time.Hour)}
+	w := &world{source: &source{posts: posts}, tracker: &tracker{}, store: &store{data: map[string]string{metaKey: fmt.Sprintf(`{"since":%d,"adopted":true}`, start.Unix())}}, now: start.Add(24 * time.Hour)}
 	w.restart()
 	return w
 }
 
 func (w *world) restart() {
 	w.sync = &Sync{
-		Config: Config{Topic: "req", Project: "YS", Label: "User-Request", PublicURL: base, AuthorLimit: 10, DeleteLimit: 3,
+		Config: Config{Topic: "req", Project: "YS", Intake: "Intake", Fields: []youtrack.Field{youtrack.Choice("Stage", "StateIssueCustomField", "Intake")}, PublicURL: base, AuthorLimit: 10, DeleteLimit: 3,
 			Settle: 15 * time.Minute, Interval: time.Minute, FullEvery: time.Hour, Confirm: 30 * time.Minute},
-		Source: w.source, Plane: w.tracker, Store: w.store,
+		Source: w.source, Tracker: w.tracker, Store: w.store,
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Now: func() time.Time { return w.now },
 	}
@@ -204,4 +199,4 @@ func (w *world) later(t *testing.T) {
 	w.once(t)
 }
 
-var badRequest = plane.StatusError{Code: http.StatusBadRequest}
+var badRequest = youtrack.StatusError{Code: http.StatusBadRequest}
