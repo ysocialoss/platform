@@ -44,6 +44,7 @@ export function BlurhashImage({
   height,
   blurhash,
   maxHeight,
+  fill = false,
   className,
   onError,
 }: {
@@ -53,6 +54,7 @@ export function BlurhashImage({
   height: number;
   blurhash: string | null;
   maxHeight: number;
+  fill?: boolean;
   className?: string;
   onError?: () => void;
 }): ReactNode {
@@ -82,8 +84,8 @@ export function BlurhashImage({
   };
   return (
     <span
-      className={cn("relative block max-w-full overflow-hidden", className)}
-      style={{ aspectRatio: `${width} / ${height}`, width: `${boxWidth}px` }}
+      className={cn("relative block max-w-full overflow-hidden", fill && "size-full", className)}
+      style={fill ? undefined : { aspectRatio: `${width} / ${height}`, width: `${boxWidth}px` }}
     >
       {blurhash && !settled && (
         <BlurhashCanvas
