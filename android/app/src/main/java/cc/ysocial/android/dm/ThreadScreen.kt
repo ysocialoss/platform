@@ -155,6 +155,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.res.pluralStringResource
 import cc.ysocial.android.voicechat.LocalVoiceChat
 import cc.ysocial.android.voicechat.VoiceChatTarget
+import cc.ysocial.android.presence.StatusBadge
 
 /** Quick reactions, like the web client's. */
 private val reactionChoices = listOf("👍", "❤️", "😂", "🎉", "😮", "🙏", "👀")
@@ -337,7 +338,10 @@ private fun ThreadHeader(context: ConversationContext?, onBack: () -> Unit, onSe
                 modifier = Modifier.weight(1f).clip(Corners.xl).clickable(onClick = onInfo).padding(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ConversationAvatar(context, Modifier.size(36.dp))
+                Box(Modifier.size(36.dp)) {
+                    ConversationAvatar(context, Modifier.fillMaxSize())
+                    if (!context.isGroup) StatusBadge(context.peer.id, 36.dp)
+                }
                 Spacer(Modifier.size(10.dp))
                 Column {
                     PaintedName(
