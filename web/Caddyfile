@@ -82,6 +82,25 @@
 		}
 	}
 
+	@invitebot {
+		path_regexp invite ^/messages/invite/([0-9a-fA-F-]{36})/?$
+		header_regexp User-Agent (?i)(bot|crawl|spider|slurp|facebookexternalhit|embedly|preview|whatsapp|telegram|discord|slack|signal|mastodon|bluesky|skype|vkshare|pinterest|linkedin|twitter|imessage)
+	}
+	handle @invitebot {
+		rewrite * /api/og/invites/{re.invite.1}
+		reverse_proxy {$API_UPSTREAM:127.0.0.1:3100} {
+			transport http {
+				dial_timeout 3s
+			}
+			@fallback status 4xx 5xx
+			handle_response @fallback {
+				rewrite * /index.html
+				root * {$WEB_ROOT:dist}
+				file_server
+			}
+		}
+	}
+
 	@eventsub host events.ysocial.cc
 	handle @eventsub {
 		redir https://ysocial.cc/events 302

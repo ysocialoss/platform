@@ -792,6 +792,13 @@
       "when": 1798120800000,
       "tag": "0117_new_year_rockets",
       "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1798900000000,
+      "tag": "0118_dm_invite_links",
+      "breakpoints": true
     }
   ]
 }

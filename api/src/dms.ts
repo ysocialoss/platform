@@ -7,7 +7,7 @@ import { z } from "zod";
 import { AuthError } from "./auth/provider.ts";
 import { requireApprovedUser, requireUser } from "./auth/request.ts";
 import { db } from "./db/index.ts";
-import { type DmSystemEvent, dmAttachments, dmCallParticipants, dmCalls, dmConversations, dmDevices, dmMembers, dmMessages, dmPollVotes, dmReactions, dmReceipts, mediaDeletions, notifications, users } from "./db/schema.ts";
+import { type DmSystemEvent, dmAttachments, dmCallParticipants, dmCalls, dmConversations, dmDevices, dmInviteLinks, dmMembers, dmMessages, dmPollVotes, dmReactions, dmReceipts, mediaDeletions, notifications, users } from "./db/schema.ts";
 import { activeMemberIds, activeMembers, insertSystemMessage, latestSequence, memberOf } from "./dm-members.ts";
 import { discardStagedUpload, stageMediaUpload } from "./storage/media-lifecycle.ts";
 import { getAvatar, requireAvatarStorage } from "./storage/r2.ts";
@@ -23,6 +23,7 @@ import { previewIconForPost, previewImageForPost, previewsForPost } from "./link
 import { publishDmChange, publishDmDeviceChange } from "./dm-events.ts";
 import { eraseDmMessage } from "./dm-removal.ts";
 import { blockState } from "./blocks.ts";
+import { inviteAvatarLimit, inviteLinkInput, readInviteLink } from "./dm-invite-links.ts";
 
 const router = Router();
 const previewAuthor = alias(users, "chat_preview_author");
@@ -909,6 +910,81 @@ router.post("/conversations/:id/leave", async (req, res) => {
     await leaveGroup(tx, conversation, viewer.id, input.deviceId);
   });
   res.sendStatus(204);
+});
+
+router.post("/conversations/:id/invite-links", async (req, res) => {
+  const { viewer, id, input } = await readManagement(req, z.strictObject({ deviceId: identifier, ...inviteLinkInput }));
+  await limitUser("dm_conversation", viewer.id);
+  const linkId = await db.transaction(async (tx) => {
+    requireManager(await lockConversation(tx, viewer.id, id));
+    const [link] = await tx.insert(dmInviteLinks).values({
+      conversationId: id,
+      createdBy: viewer.id,
+      maxUses: input.maxUses,
+      expiresAt: input.expiresInSeconds === null ? null : new Date(Date.now() + input.expiresInSeconds * 1000),
+    }).returning({ id: dmInviteLinks.id });
+    return link!.id;
+  });
+  res.json({ id: linkId });
+});
+
+router.get("/invite-links/:linkId", async (req, res) => {
+  const viewer = await requireApprovedUser(req);
+  const invite = await readInviteLink(db, parseInput(identifier, req.params.linkId));
+  if (!invite) throw new AuthError(404, "dm_invite_link_not_found");
+  const joined = invite.members.some((row) => row.id === viewer.id);
+  const shown = invite.state !== "unavailable" || joined;
+  res.json({
+    id: invite.link.id,
+    state: invite.state,
+    conversationId: joined ? invite.link.conversationId : null,
+    name: shown ? invite.name : null,
+    memberCount: shown ? invite.members.length : 0,
+    members: shown
+      ? invite.members.slice(0, inviteAvatarLimit).map(({ id, handle, displayName, avatarUrl }) => ({ id, handle, displayName, avatarUrl }))
+      : [],
+  });
+});
+
+router.post("/invite-links/:linkId/join", async (req, res) => {
+  const viewer = await requireUser(req);
+  await limitUser("dm_conversation", viewer.id);
+  const linkId = parseInput(identifier, req.params.linkId);
+  const { deviceId } = parseInput(z.strictObject({ deviceId: identifier }), req.body);
+  await requireDeviceAccess(req, viewer.id, deviceId, JSON.stringify(req.body));
+  const conversationId = await db.transaction(async (tx) => {
+    const found = await readInviteLink(tx, linkId);
+    if (!found) throw new AuthError(404, "dm_invite_link_not_found");
+    const id = found.link.conversationId;
+    await tx.select({ id: dmConversations.id }).from(dmConversations).where(eq(dmConversations.id, id)).for("update");
+    const invite = await readInviteLink(tx, linkId);
+    if (!invite) throw new AuthError(404, "dm_invite_link_not_found");
+    if (invite.members.some((row) => row.id === viewer.id)) return id;
+    if (invite.state === "unavailable") throw new AuthError(404, "dm_invite_link_not_found");
+    if (invite.state !== "active") throw new AuthError(410, `dm_invite_link_${invite.state}`);
+    const current = await activeMemberIds(tx, id);
+    const pendingSelf = current.includes(viewer.id);
+    if (!pendingSelf && current.length >= groupLimit) throw new AuthError(409, "dm_group_limit");
+    const [self] = await lockAccounts(tx, [viewer.id]);
+    if (!self?.approvedAt || self.bannedAt) throw new AuthError(403, "dm_conversation_unavailable");
+    if (self.optedOut) throw new AuthError(403, "dm_opted_out");
+    const blocks = await blockState(tx, viewer.id, invite.link.createdBy);
+    if (blocks.blocking || blocks.blockedBy) throw new AuthError(403, "dm_blocked");
+    requireActive(await readDevice(viewer.id, deviceId, tx));
+    const now = new Date();
+    const values = { role: "member" as const, status: "accepted" as const, invitedBy: invite.link.createdBy, joinedAt: now, joinedSequence: 0n, hiddenAt: null, leftAt: null };
+    await tx.insert(dmMembers).values({ conversationId: id, userId: viewer.id, ...values })
+      .onConflictDoUpdate({ target: [dmMembers.conversationId, dmMembers.userId], set: values });
+    await tx.update(dmInviteLinks).set({ uses: sql`${dmInviteLinks.uses} + 1` }).where(eq(dmInviteLinks.id, linkId));
+    await tx.update(notifications).set({ readAt: now }).where(and(
+      eq(notifications.recipientId, viewer.id), eq(notifications.conversationId, id), isNull(notifications.readAt),
+    ));
+    await insertSystemMessage(tx, id, deviceId, { type: "joined", actorId: viewer.id });
+    await tx.update(dmConversations).set({ lastMessageAt: now }).where(eq(dmConversations.id, id));
+    await publishRoster(tx, id, [...current, viewer.id]);
+    return id;
+  });
+  res.json({ conversationId });
 });
 
 const cursor = z.string().regex(/^[1-9][0-9]{0,18}$/).transform((value) => BigInt(value))
