@@ -103,21 +103,21 @@ class AccountApisTest {
 
     @Test
     fun selectsDefaultAndRemovesCustomBanners() = runTest {
-        assertEquals(listOf("banner.avif", "banner2.avif", "banner3.avif"), defaultBannerNames().toList())
-        assertEquals("/banners/banner2.avif", defaultBannerUrl("banner2.avif"))
-        assertTrue(isDefaultBannerUrl(defaultBannerUrl("banner3.avif")))
+        assertEquals(listOf("faces", "cats", "glowing-hat"), defaultBannerNames().toList())
+        assertEquals("/api/banners/default/cats", defaultBannerUrl("cats"))
+        assertTrue(isDefaultBannerUrl(defaultBannerUrl("glowing-hat")))
         assertFalse(isDefaultBannerUrl(null))
         assertFalse(isDefaultBannerUrl("https://static.klipy.com/test/banner.webp"))
 
-        val api = AccountApi(client("""{"bannerUrl": "/banners/banner2.avif"}"""))
-        assertEquals("/banners/banner2.avif", api.setDefaultBanner("banner2.avif"))
+        val api = AccountApi(client("""{"bannerUrl": "/api/banners/default/cats"}"""))
+        assertEquals("/api/banners/default/cats", api.setDefaultBanner("cats"))
         assertEquals("PUT /api/banners/me/default", requests.last())
-        assertEquals("""{"name":"banner2.avif"}""", bodies.last())
+        assertEquals("""{"id":"cats"}""", bodies.last())
 
         val removed = AccountApi(
-            client("", HttpStatusCode.NoContent, "X-Banner-Url" to "/banners/banner2.avif"),
+            client("", HttpStatusCode.NoContent, "X-Banner-Url" to "/api/banners/default/cats"),
         ).removeBanner()
-        assertEquals("/banners/banner2.avif", removed)
+        assertEquals("/api/banners/default/cats", removed)
         assertEquals("DELETE /api/banners/me", requests.last())
     }
 

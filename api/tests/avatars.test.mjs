@@ -808,7 +808,7 @@ await test("avatar upload, persistence, access, and failures", async (t) => {
           headers,
         });
         assert.equal(removed.status, 204);
-        assert.equal(removed.headers.get("x-banner-url"), "/banners/banner.avif");
+        assert.equal(removed.headers.get("x-banner-url"), "/api/banners/default/faces");
         await assertObjectDeleted(animated.data.bannerUrl.replace("/api/", ""));
         await assertObjectDeleted(still.data.bannerUrl.replace("/api/", ""));
         assert.equal(
@@ -818,11 +818,18 @@ await test("avatar upload, persistence, access, and failures", async (t) => {
         const reloaded = await fetch(
           `${origin}/api/profiles/avatar_alice`,
         ).then((res) => res.json());
-        assert.equal(reloaded.profile.bannerUrl, "/banners/banner.avif");
+        assert.equal(reloaded.profile.bannerUrl, "/api/banners/default/faces");
       },
     );
     await t.test("default banner URL points to the web's static asset", async () => {
-      const defaultUrl = "/banners/banner.avif";
+      for (const id of ["faces", "cats", "glowing-hat"]) {
+        const image = await fetch(`${origin}/api/banners/default/${id}`);
+        assert.equal(image.status, 200);
+        assert.match(image.headers.get("content-type"), /^image\/webp/);
+        assert.ok((await image.arrayBuffer()).byteLength > 0);
+      }
+      assert.equal((await fetch(`${origin}/api/banners/default/unknown`)).status, 404);
+      const defaultUrl = "/api/banners/default/faces";
       const bobProfile = await fetch(`${origin}/api/profiles/avatar_bob`).then((res) => res.json());
       assert.equal(bobProfile.profile.bannerUrl, defaultUrl);
       assert.equal(bobProfile.profile.bannerCrop, null);
@@ -834,7 +841,7 @@ await test("avatar upload, persistence, access, and failures", async (t) => {
         "SELECT banner_key, banner_external_url, banner_default FROM users WHERE id = $1",
         [bob.id],
       );
-      assert.deepEqual(row, { banner_key: null, banner_external_url: null, banner_default: "banner.avif" });
+      assert.deepEqual(row, { banner_key: null, banner_external_url: null, banner_default: "faces" });
       if (!live) {
         const { sweepUnusedMedia } = await import("../src/storage/media-sweep.ts");
         const { flushMediaDeletions } = await import("../src/storage/media-lifecycle.ts");
@@ -848,7 +855,7 @@ await test("avatar upload, persistence, access, and failures", async (t) => {
         const invalid = await fetch(`${origin}/api/banners/me/default`, {
           method: "PUT",
           headers: jsonHeaders,
-          body: JSON.stringify({ name }),
+          body: JSON.stringify({ id: name }),
         });
         assert.equal(invalid.status, 400);
       }
@@ -861,10 +868,10 @@ await test("avatar upload, persistence, access, and failures", async (t) => {
       const pick = await fetch(`${origin}/api/banners/me/default`, {
         method: "PUT",
         headers: jsonHeaders,
-        body: JSON.stringify({ name: "banner2.avif" }),
+        body: JSON.stringify({ id: "cats" }),
       });
       assert.equal(pick.status, 200);
-      const secondUrl = "/banners/banner2.avif";
+      const secondUrl = "/api/banners/default/cats";
       assert.equal((await pick.json()).bannerUrl, secondUrl);
       await assertObjectDeleted(custom.replace("/api/", ""));
       const profile = await fetch(`${origin}/api/profiles/avatar_alice`).then((res) => res.json());
@@ -875,7 +882,7 @@ await test("avatar upload, persistence, access, and failures", async (t) => {
       const session = await fetch(`${origin}/auth/me`, { headers }).then((res) => res.json());
       assert.equal(session.user.bannerUrl, secondUrl);
       const bobStill = await fetch(`${origin}/api/profiles/avatar_bob`).then((res) => res.json());
-      assert.equal(bobStill.profile.bannerUrl, "/banners/banner.avif");
+      assert.equal(bobStill.profile.bannerUrl, "/api/banners/default/faces");
 
       const uploadedAgain = await fetch(
         `${origin}/api/banners/me?crop=${encodeURIComponent(JSON.stringify({ x: 0, y: 0, width: 1, height: 1 }))}`,
@@ -892,10 +899,10 @@ await test("avatar upload, persistence, access, and failures", async (t) => {
       const reset = await fetch(`${origin}/api/banners/me/default`, {
         method: "PUT",
         headers: jsonHeaders,
-        body: JSON.stringify({ name: "banner.avif" }),
+        body: JSON.stringify({ id: "faces" }),
       });
       assert.equal(reset.status, 200);
-      assert.equal((await reset.json()).bannerUrl, "/banners/banner.avif");
+      assert.equal((await reset.json()).bannerUrl, "/api/banners/default/faces");
     });
     await t.test(
       "KLIPY selection saves the external URL without uploading to R2",

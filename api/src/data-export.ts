@@ -19,7 +19,7 @@ export async function collectExport(userId: string) {
   const id = sql`${userId}::uuid`;
   const [profile] = await rows(sql`
     select id, handle, display_name, bio, pronouns, colour, role, badges, approved_at, banned_at, ban_reason,
-      avatar_key, banner_key, banner_crop, banner_external_url, navigation, muted_notification_kinds,
+      avatar_key, banner_key, banner_crop, banner_external_url, banner_default, navigation, muted_notification_kinds,
       hide_notification_content, dm_opted_out, notification_prompt_dismissed, identity_avatar_hidden,
       name_paints_disabled, name_paint_animations_disabled, feed_personalize, feed_choice_at,
       terms_version, terms_accepted_at, age_confirmed_at, changelog_seen_at, created_at, updated_at

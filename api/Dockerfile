@@ -25,6 +25,7 @@ ENV MALLOC_MMAP_THRESHOLD_=131072 MALLOC_TRIM_THRESHOLD_=131072
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY package.json ./
 COPY src ./src
+COPY assets ./assets
 COPY scripts ./scripts
 # Migrations run from this image: node src/db/migrate.ts.
 COPY drizzle ./drizzle

@@ -135,6 +135,7 @@ test("legal, data rights, moderation transparency and safety", async (t) => {
       const chat = await post(alice, "my voice chat");
       await query("INSERT INTO voice_chats (post_id, host_id, audience, muted_ids, ended_at) VALUES ($1, $2, 'people', ARRAY[$3::uuid], now())", [chat, alice.id, bob.id]);
       await query("INSERT INTO voice_chat_invitees (post_id, user_id) VALUES ($1, $2)", [chat, bob.id]);
+      await query("UPDATE users SET banner_default = $1 WHERE id = $2", ["cats", alice.id]);
       const response = await call(alice, "GET", "/api/me/export");
       assert.equal(response.status, 200);
       assert.equal(response.headers.get("content-type"), "application/zip");
@@ -143,6 +144,7 @@ test("legal, data rights, moderation transparency and safety", async (t) => {
         assert.ok(files[file], file);
       const read = (file) => JSON.parse(strFromU8(files[file]));
       assert.equal(read("profile.json").handle, "alice");
+      assert.equal(read("profile.json").banner_default, "cats");
       assert.ok(read("posts.json").some((row) => row.content === "my exported post"));
       assert.equal(read("social.json").likes.length, 1);
       assert.equal(read("feed_events.json").length, 1);

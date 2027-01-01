@@ -131,7 +131,7 @@ class AccountApi(private val client: HttpClient) {
             timeout { requestTimeoutMillis = WRITE_TIMEOUT_MS }
         }.decode<BannerResponse>().bannerUrl
 
-    /** `PUT /api/banners/me/default`: one of the built-in banners (`banner.avif`, `banner2.avif`, `banner3.avif`). */
+    /** `PUT /api/banners/me/default`: one of the built-in banners (`faces`, `cats`, `glowing-hat`). */
     suspend fun setDefaultBanner(name: String): String =
         client.put("api/banners/me/default") {
             contentType(ContentType.Application.Json)
@@ -200,7 +200,7 @@ class AccountApi(private val client: HttpClient) {
     private data class BannerGif(val token: String, val crop: BannerCrop)
 
     @Serializable
-    private data class DefaultBanner(val name: String)
+    private data class DefaultBanner(val id: String)
 
     @Serializable
     private data class DeleteRequest(val handle: String)

@@ -5,6 +5,7 @@ import {
 import { bannerCropSchema } from "./storage/banner-crop.ts";
 import { searchGifs, selectedGifUrl } from "./storage/klipy.ts";
 import { Router } from "express";
+import { fileURLToPath } from "node:url";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { requireProfileOwner } from "./auth/request.ts";
@@ -13,9 +14,9 @@ import { db } from "./db/index.ts";
 import { users } from "./db/schema.ts";
 import { stageBannerUpload } from "./storage/profile-upload.ts";
 import { getAvatar } from "./storage/r2.ts";
-import { defaultBannerNames, defaultBannerPath } from "./user-data.ts";
+import { defaultBannerIds, defaultBannerPath } from "./user-data.ts";
 
-const defaultBannerNameSchema = z.enum(defaultBannerNames);
+const defaultBannerIdSchema = z.enum(defaultBannerIds);
 
 const router = Router();
 router.use((_req, res, next) => {
@@ -63,12 +64,12 @@ router.put("/me/default", async (req, res) => {
   const viewer = await requireProfileOwner(req);
   await limitUser("profile_update", viewer.id);
   const input = z
-    .strictObject({ name: defaultBannerNameSchema })
+    .strictObject({ id: defaultBannerIdSchema })
     .safeParse(req.body);
   if (!input.success) throw new AuthError(400, "invalid_banner");
   await db
     .update(users)
-    .set({ bannerDefault: input.data.name, updatedAt: new Date() })
+    .set({ bannerDefault: input.data.id, updatedAt: new Date() })
     .where(eq(users.id, viewer.id));
   await replaceProfileMedia(viewer.id, {
     kind: "banner",
@@ -76,7 +77,7 @@ router.put("/me/default", async (req, res) => {
     url: null,
     crop: null,
   });
-  res.json({ bannerUrl: `${defaultBannerPath}${input.data.name}` });
+  res.json({ bannerUrl: `${defaultBannerPath}${input.data.id}` });
 });
 router.delete("/me", async (req, res) => {
   const viewer = await requireProfileOwner(req);
@@ -94,10 +95,21 @@ router.delete("/me", async (req, res) => {
   res
     .set(
       "X-Banner-Url",
-      `${defaultBannerPath}${row?.bannerDefault ?? defaultBannerNames[0]}`,
+      `${defaultBannerPath}${row?.bannerDefault ?? defaultBannerIds[0]}`,
     )
     .status(204)
     .end();
+});
+const defaultBannerFiles: Record<(typeof defaultBannerIds)[number], string> = {
+  faces: "banner.webp",
+  cats: "banner2.webp",
+  "glowing-hat": "banner3.webp",
+};
+router.get("/default/:id", (req, res) => {
+  const id = defaultBannerIdSchema.safeParse(req.params.id);
+  if (!id.success) throw new AuthError(404, "banner_not_found");
+  res.set("Cache-Control", "public, max-age=86400");
+  res.sendFile(defaultBannerFiles[id.data], { root: fileURLToPath(new URL("../assets/banners/", import.meta.url)) });
 });
 router.get("/:file", async (req, res) => {
   const file = z

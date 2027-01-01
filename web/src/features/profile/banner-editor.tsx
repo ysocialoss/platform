@@ -75,9 +75,9 @@ type BannerSelection =
   | { kind: "gif"; url: string; token: string };
 
 const defaultBannerDescriptions = new Map([
-  ["banner.avif", "Green ysocial hats with different faces"],
-  ["banner2.avif", "Cats with the text No banner!?"],
-  ["banner3.avif", "Glowing green hat on a dark green hat pattern"],
+  ["faces", "Green ysocial hats with different faces"],
+  ["cats", "Cats with the text No banner!?"],
+  ["glowing-hat", "Glowing green hat on a dark green hat pattern"],
 ]);
 
 const defaultBannerPresets = defaultBannerNames().map((name) => ({
@@ -231,6 +231,7 @@ function BannerPicker({
   const savingDefault = useRef(false);
   async function chooseDefault(name: string) {
     if (busy || savingDefault.current) return;
+    if (current && !isDefaultBannerUrl(current) && !window.confirm("Replacing your current banner will permanently delete it. Continue?")) return;
     savingDefault.current = true;
     setBusy(true);
     setError("");

@@ -263,9 +263,9 @@ private data class DefaultBannerPreset(val name: String, val path: String, val d
 private val defaultBannerPresets: List<DefaultBannerPreset> =
     defaultBannerNames().map { name ->
         val description = when (name) {
-            "banner.avif" -> R.string.banner_default_faces
-            "banner2.avif" -> R.string.banner_default_no_banner
-            "banner3.avif" -> R.string.banner_default_glowing_hat
+            "faces" -> R.string.banner_default_faces
+            "cats" -> R.string.banner_default_no_banner
+            "glowing-hat" -> R.string.banner_default_glowing_hat
             else -> R.string.banner_defaults
         }
         DefaultBannerPreset(name, defaultBannerUrl(name), description)
@@ -284,6 +284,7 @@ internal fun BannerEditor(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var choice by remember { mutableStateOf<BannerChoice?>(null) }
+    var pendingDefault by remember { mutableStateOf<DefaultBannerPreset?>(null) }
     var gifsOpen by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -311,6 +312,18 @@ internal fun BannerEditor(
             if (picture == null) error = context.getString(R.string.banner_too_large) else choice = BannerChoice.Upload(picture)
         }
     }
+    pendingDefault?.let { preset ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pendingDefault = null },
+            title = { Text(stringResource(R.string.banner_replace_title)) },
+            text = { Text(stringResource(R.string.banner_replace_message)) },
+            confirmButton = { TextButton(onClick = {
+                pendingDefault = null
+                run { onChanged(api.setDefaultBanner(preset.name), null) }
+            }) { Text(stringResource(R.string.banner_replace_confirm)) } },
+            dismissButton = { TextButton(onClick = { pendingDefault = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
     ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.banner), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -329,9 +342,10 @@ internal fun BannerEditor(
                                 shape = Corners.md,
                             )
                             .clickable(enabled = !busy, role = Role.Button) {
-                                run {
-                                    val url = api.setDefaultBanner(preset.name)
-                                    onChanged(url, null)
+                                if (current != null && !isDefaultBannerUrl(current)) {
+                                    pendingDefault = preset
+                                } else {
+                                    run { onChanged(api.setDefaultBanner(preset.name), null) }
                                 }
                             },
                     ) {
