@@ -5,7 +5,7 @@ import express, { Router, type Request } from "express";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { AuthError } from "./auth/provider.ts";
-import { requireApprovedUser, requireUser } from "./auth/request.ts";
+import { readViewerId, requireApprovedUser, requireUser } from "./auth/request.ts";
 import { db } from "./db/index.ts";
 import { type DmSystemEvent, dmAttachments, dmCallParticipants, dmCalls, dmConversations, dmDevices, dmInviteLinks, dmMembers, dmMessages, dmPollVotes, dmReactions, dmReceipts, mediaDeletions, notifications, users } from "./db/schema.ts";
 import { activeMemberIds, activeMembers, insertSystemMessage, latestSequence, memberOf } from "./dm-members.ts";
@@ -929,10 +929,10 @@ router.post("/conversations/:id/invite-links", async (req, res) => {
 });
 
 router.get("/invite-links/:linkId", async (req, res) => {
-  const viewer = await requireApprovedUser(req);
+  const viewerId = await readViewerId(req);
   const invite = await readInviteLink(db, parseInput(identifier, req.params.linkId));
   if (!invite) throw new AuthError(404, "dm_invite_link_not_found");
-  const joined = invite.members.some((row) => row.id === viewer.id);
+  const joined = invite.members.some((row) => row.id === viewerId);
   const shown = invite.state !== "unavailable" || joined;
   res.json({
     id: invite.link.id,

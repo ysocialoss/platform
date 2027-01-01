@@ -31,6 +31,7 @@ export function systemText(event: SystemEvent, people: ReadonlyMap<string, DmUse
     case "added": return `${actor} added ${targets}`;
     case "removed": return `${actor} removed ${targets}`;
     case "left": return `${actor} left the group`;
+    case "joined": return `${actor} joined with an invite link`;
     case "renamed": return event.name ? `${actor} renamed the group to “${event.name}”` : `${actor} removed the group name`;
     case "promoted": return `${actor} made ${targets} an owner`;
     case "demoted": return `${actor} removed ${targets} as owner`;

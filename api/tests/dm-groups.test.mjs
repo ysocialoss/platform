@@ -291,6 +291,9 @@ test("group DMs manage roles, rosters, history and read receipts", async (t) => 
       assert.equal(preview.conversationId, null);
       assert.deepEqual(preview.members.map(({ handle }) => handle), [host.handle, friend.handle]);
 
+      const anonymous = await (await fetch(base + "/api/dms/invite-links/" + link)).json();
+      assert.deepEqual([anonymous.name, anonymous.conversationId], ["Linked", null]);
+
       const meta = await (await fetch(base + "/api/og/invites/" + link)).text();
       assert.match(meta, /og:title" content="Join Linked · 2 members"/);
 
