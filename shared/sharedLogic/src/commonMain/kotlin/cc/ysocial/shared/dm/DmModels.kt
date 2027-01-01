@@ -167,6 +167,8 @@ data class SystemEvent(
     val call: CallStatus? = null,
 ) {
     companion object {
+        const val JOINED = "joined"
+
         /** [actorId] started a call. */
         const val CALL = "call"
 
@@ -174,6 +176,32 @@ data class SystemEvent(
         const val IDENTITY_CHANGED = "identity_changed"
     }
 }
+
+@Serializable
+data class GroupInvite(
+    val id: String,
+    val state: String,
+    val conversationId: String? = null,
+    val name: String? = null,
+    val memberCount: Int = 0,
+    val members: List<GroupInviteMember> = emptyList(),
+) {
+    companion object {
+        const val ACTIVE = "active"
+        const val EXPIRED = "expired"
+        const val USED_UP = "used_up"
+        const val UNAVAILABLE = "unavailable"
+    }
+}
+
+@Serializable
+data class GroupInviteMember(val id: String, val handle: String, val displayName: String? = null, val avatarUrl: String? = null)
+
+@Serializable
+internal data class CreatedInviteLink(val id: String)
+
+@Serializable
+internal data class JoinedGroup(val conversationId: String)
 
 /** A call in the chat history: [endedAt] is null while it's going on, [joinedIds] is who was ever in it. */
 @Serializable

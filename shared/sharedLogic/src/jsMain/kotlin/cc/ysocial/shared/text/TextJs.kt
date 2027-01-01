@@ -88,6 +88,30 @@ class MarkdownJs private constructor() {
     }
 }
 
+@JsExport
+@JsName("GroupInviteLinks")
+class GroupInviteLinksJs private constructor() {
+    companion object {
+        @JsStatic
+        val useLimits: Array<Int?> = GroupInviteLinks.useLimits.toTypedArray()
+
+        @JsStatic
+        val lifetimes: Array<Int?> = GroupInviteLinks.lifetimes.toTypedArray()
+
+        @JsStatic
+        fun url(origin: String, inviteId: String): String = GroupInviteLinks.url(origin, inviteId)
+
+        @JsStatic
+        fun idOf(href: String, ownHosts: Array<String>? = null): String? = GroupInviteLinks.idOf(href, hosts(ownHosts))
+
+        @JsStatic
+        fun extract(content: String, ownHosts: Array<String>? = null): dynamic {
+            val result = GroupInviteLinks.extract(content, hosts(ownHosts))
+            return plainObject("text" to result.text, "inviteIds" to result.inviteIds.toTypedArray())
+        }
+    }
+}
+
 /** [Emoji] for JS/TypeScript. */
 @JsExport
 @JsName("Emoji")

@@ -226,6 +226,18 @@ class DmApi(private val client: HttpClient, private val clock: () -> Long = { Cl
         signed(HttpMethod.Post, "/conversations/$conversationId/leave", device) {}
     }
 
+
+    suspend fun createInviteLink(conversationId: String, maxUses: Int?, expiresInSeconds: Int?, device: LocalDevice): String =
+        signed(HttpMethod.Post, "/conversations/$conversationId/invite-links", device) {
+            put("maxUses", maxUses?.let(::JsonPrimitive) ?: JsonNull)
+            put("expiresInSeconds", expiresInSeconds?.let(::JsonPrimitive) ?: JsonNull)
+        }.decode<CreatedInviteLink>().id
+
+    suspend fun inviteLink(inviteId: String): GroupInvite = call(HttpMethod.Get, "/invite-links/$inviteId").decode()
+
+    suspend fun joinInviteLink(inviteId: String, device: LocalDevice): String =
+        signed(HttpMethod.Post, "/invite-links/$inviteId/join", device) {}.decode<JoinedGroup>().conversationId
+
     // ---- Messages ----
 
     /** The newest page, or the page [before] / [after] a sequence number. Oldest first. */
