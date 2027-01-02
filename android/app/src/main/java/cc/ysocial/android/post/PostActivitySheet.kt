@@ -24,12 +24,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import cc.ysocial.android.ui.components.OutlinedButton
 import androidx.compose.material3.Text
-import cc.ysocial.android.ui.components.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -61,22 +58,9 @@ import cc.ysocial.shared.contract.PostActivityPage
 import cc.ysocial.shared.contract.PostActivityType
 import cc.ysocial.shared.contract.PostActivityUser
 import cc.ysocial.shared.network.ApiError
-import com.composables.icons.lucide.R as LucideR
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import cc.ysocial.android.ui.components.PaintedName
-
-/** "Activity" in the post view's header: opens who liked, reposted, quoted and voted. */
-@Composable
-internal fun PostActivityButton(post: Post, api: PostsApi, modifier: Modifier = Modifier) {
-    var open by remember(post.id) { mutableStateOf(false) }
-    TextButton(onClick = { open = true }, modifier = modifier) {
-        val color = MaterialTheme.colorScheme.onSurface
-        Icon(painterResource(LucideR.drawable.lucide_ic_activity), null, Modifier.size(16.dp), tint = color)
-        Text(stringResource(R.string.post_activity_button), color = color, modifier = Modifier.padding(start = 6.dp))
-    }
-    if (open) PostActivitySheet(post, api, onDismiss = { open = false })
-}
 
 /** Null is the voters tab, which only public polls have. */
 private val PostActivityType?.label: Int
@@ -98,7 +82,7 @@ private val PostActivityType?.empty: Int
 /** A drawer with a swipeable tab per kind of activity, like the web's post activity dialog. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PostActivitySheet(post: Post, api: PostsApi, onDismiss: () -> Unit) {
+internal fun PostActivitySheet(post: Post, api: PostsApi, onDismiss: () -> Unit) {
     val voterOptions = post.attachments.poll?.takeUnless { it.anonymous }?.options
     val tabs: List<PostActivityType?> = PostActivityType.entries + if (voterOptions != null) listOf(null) else emptyList()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)

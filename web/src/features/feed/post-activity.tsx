@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { Activity } from "lucide-react";
 import { Link } from "react-router";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -13,7 +12,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api, errorMessage, type Poll } from "@/lib/api";
@@ -247,21 +245,18 @@ function VoterActivity({
 export function PostActivity({
   postId,
   poll,
+  open,
+  onOpenChange,
 }: {
   postId: string;
   poll: Poll | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const close = useCallback(() => setOpen(false), []);
+  const close = useCallback(() => onOpenChange(false), [onOpenChange]);
   const voterOptions = poll && !poll.anonymous ? poll.options : null;
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger
-        render={<Button variant="ghost" size="sm" className="ml-auto" />}
-      >
-        <Activity aria-hidden="true" />
-        Activity
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Post activity</DialogTitle>
