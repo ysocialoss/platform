@@ -58,6 +58,7 @@ import cc.ysocial.android.R
 import cc.ysocial.android.post.AvatarSize
 import cc.ysocial.android.post.LocalPostTranslations
 import cc.ysocial.android.post.Post
+import cc.ysocial.android.post.PostActivitySheet
 import cc.ysocial.android.post.TranslationState
 import com.composables.icons.lucide.R as LucideR
 import kotlinx.coroutines.launch
@@ -114,6 +115,9 @@ fun PostMenuHost(controller: PostMenuController, avatarUrl: String?) {
     controller.confirmingDelete?.let {
         DeletePostDialog(onConfirm = controller::confirmDelete, onDismiss = controller::cancelDelete)
     }
+    controller.activity?.let {
+        PostActivitySheet(it, controller.postsApi, onDismiss = controller::closeActivity)
+    }
     controller.explaining?.let { WhyShownDialog(it, onDismiss = controller::closeExplanation) }
     controller.editor?.let { PostEditorDialog(controller, it, avatarUrl) }
     controller.report?.let { ReportSheet(controller, it) }
@@ -158,6 +162,10 @@ private fun PostMenuSheet(controller: PostMenuController, target: MenuTarget) {
 
     ModalBottomSheet(onDismissRequest = controller::closeMenu, sheetState = sheetState) {
         Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+            MenuRow(
+                LucideR.drawable.lucide_ic_activity,
+                stringResource(R.string.post_activity_button),
+            ) { choose { controller.startActivity(post) } }
             if (editable) {
                 MenuRow(LucideR.drawable.lucide_ic_pencil, stringResource(R.string.edit_post)) {
                     choose { controller.edit(post) }

@@ -189,7 +189,6 @@ fun PostScreen(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
-                thread?.let { PostActivityButton(it.post, api, Modifier.padding(end = 4.dp)) }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
             val loaded = thread

@@ -4,7 +4,7 @@ import { PostImages } from "./post-images";
 import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { timeAgo } from "@/lib/time-ago";
-import { Bookmark, BookmarkOff, Check, Ellipsis, Info, Languages, LoaderCircle, Pencil, Pin, PinOff, Trash2, X } from "lucide-react";
+import { Activity, Bookmark, BookmarkOff, Check, Ellipsis, Info, Languages, LoaderCircle, Pencil, Pin, PinOff, Trash2, X } from "lucide-react";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { IconButton } from "@/components/ui/icon-button";
@@ -15,6 +15,7 @@ import { ProfileHoverLink } from "@/features/profile/profile-hover-link";
 import { MentionLink } from "./mention-text";
 import { MentionTextarea } from "./mention-textarea";
 import { PostActions } from "./post-actions";
+import { PostActivity } from "./post-activity";
 import { currentVoiceChat, joinVoiceChat } from "@/lib/voice-chat";
 import { PostText } from "./post-text";
 import { languageName, usePostTranslation, useTranslationAvailable } from "@/lib/translation";
@@ -85,8 +86,10 @@ export function PostCard({
   const [content, setContent] = useState(post.content);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [explaining, setExplaining] = useState(false);
+  const [activityOpen, setActivityOpen] = useState(false);
   const deleteMounted = useOpenedOnce(confirmDelete);
   const explainMounted = useOpenedOnce(explaining);
+  const activityMounted = useOpenedOnce(activityOpen);
   const mine = feed.canPost && post.author.id === feed.viewerId;
   const editable = useBefore(mine ? post.editExpiresAt : undefined);
   const translationAvailable = useTranslationAvailable();
@@ -359,6 +362,12 @@ export function PostCard({
                       </IconButton>
                     }
                     items={[
+                      {
+                        kind: "action" as const,
+                        icon: Activity,
+                        label: "Activity",
+                        onClick: () => setActivityOpen(true),
+                      },
                       ...(translatable ? [translateAction] : []),
                       ...(editable
                         ? [{ kind: "action" as const, icon: Pencil, label: "Edit post", onClick: startEditing }]
@@ -396,6 +405,12 @@ export function PostCard({
                 className="-my-1.5 shrink-0"
                 label="Post options"
                 actions={[
+                  {
+                    label: "Activity",
+                    icon: Activity,
+                    immediate: true,
+                    onSelect: () => setActivityOpen(true),
+                  },
                   ...(translatable
                     ? [{
                         label: translateAction.label,
@@ -583,6 +598,14 @@ export function PostCard({
           )}
         </div>
       </div>
+      {activityMounted && (
+        <PostActivity
+          postId={post.id}
+          poll={post.poll ?? null}
+          open={activityOpen}
+          onOpenChange={setActivityOpen}
+        />
+      )}
       {explainable && explainMounted && (
         <WhyThisPostDialog
           open={explaining}

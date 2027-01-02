@@ -22,7 +22,6 @@ import { DisplayName } from "@/components/display-name";
 import { PostCard } from "./post-card";
 import { NewPostDialog } from "./feed-floaters";
 import { PostComposer } from "./post-composer";
-import { PostActivity } from "./post-activity";
 import { useFeed, type FeedState } from "./use-feed";
 import { getActionRevision, isPostHidden, rememberPosts } from "./optimistic-actions";
 import { acknowledgePosts } from "./post-outbox";
@@ -251,13 +250,6 @@ export function Thread({
         <h1 className="text-lg font-semibold">
           {data?.ancestors.length ? "Thread" : "Post"}
         </h1>
-        {post && !error && (
-          <PostActivity
-            key={post.id}
-            postId={post.id}
-            poll={post.poll}
-          />
-        )}
       </header>
       {wasDeleted ? (
         <p role="status" className="py-6 text-sm text-muted-foreground">

@@ -87,6 +87,12 @@ class PostMenuController(
     var confirmingDelete by mutableStateOf<Post?>(null)
         private set
 
+    /** The post whose activity (likes, reposts, quotes, votes) is open. */
+    var activity by mutableStateOf<Post?>(null)
+        private set
+
+    internal val postsApi: PostsApi get() = posts
+
     /** The answer to "Why am I seeing this?" being shown. */
     var explaining by mutableStateOf<WhyShown?>(null)
         private set
@@ -109,6 +115,7 @@ class PostMenuController(
         pinned.clear()
         menu = null
         confirmingDelete = null
+        activity = null
         explaining = null
         report = null
         reportResult = null
@@ -220,6 +227,14 @@ class PostMenuController(
 
     fun closeMenu() {
         menu = null
+    }
+
+    fun startActivity(post: Post) {
+        activity = post
+    }
+
+    fun closeActivity() {
+        activity = null
     }
 
     fun explain(why: WhyShown) {
