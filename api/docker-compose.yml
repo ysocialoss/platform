@@ -1,0 +1,97 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ysocial
+      POSTGRES_USER: ysocial
+      POSTGRES_PASSWORD: ysocial
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+        - ysocial_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ysocial -d ysocial"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "${PORT:-3100}:${PORT:-3100}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - ysocial_network
+    environment:
+      - DATABASE_URL=postgresql://ysocial:ysocial@localhost:5432/ysocial
+      - PORT=3100
+      - APP_ORIGIN=http://localhost:3000
+      - APP_REDIRECT_URIS=ysocial://auth/callback
+      - ADMIN_ORIGIN=http://localhost:3200
+      - CNS_CLIENT_ID=ysocial
+      - APP_REDIRECT_URIS=ysocial://auth/callback
+      - CNS_DISCOVERY_URL=https://api.cns-preview.de/.well-known/openid-configuration
+      - CNS_LOGIN_URL=https://accounts.cns-preview.de/login
+      - CNS_API_ORIGIN=https://api.cns-preview.de
+      - CNS_WEBHOOK_SECRET=
+      - SESSION_ENCRYPTION_KEY=
+      - NODE_ENV=development
+      - NSFW_CHECK_URL=http://127.0.0.1:8000
+      - GITHUB_CLIENT_ID=
+      - GITHUB_CLIENT_SECRET=
+      - GITHUB_PUBLIC_READ_TOKEN=
+      - R2_ENDPOINT=http://localhost:9000
+      - R2_BUCKET=avatars
+      - R2_ACCESS_KEY_ID=minioadmin
+      - R2_SECRET_ACCESS_KEY=minioadmin
+      - KLIPY_API_KEY=
+      - DEEZER_REQUESTS_PER_WINDOW=15
+      - SONGLINK_API_KEY=
+      - SONGLINK_REQUESTS_PER_MINUTE=2
+      - VAPID_PUBLIC_KEY=
+      - VAPID_PRIVATE_KEY=
+      - VAPID_SUBJECT=
+      - LIVE_MAX_STREAMS=2000
+      - DISCORD_CLIENT_ID=
+      - DISCORD_CLIENT_SECRET=
+      - TWITCH_CLIENT_ID=
+      - TWITCH_CLIENT_SECRET=
+      - STEAM_API_KEY=
+      - DOMAIN_CONNECT_PRIVATE_KEY=
+      - OPERATOR_NAME=
+      - OPERATOR_ADDRESS=
+      - OPERATOR_EMAIL=
+      - PRIVACY_EMAIL=
+      - ABUSE_EMAIL=
+      - PHOTODNA_URL=
+      - PHOTODNA_KEY=
+      - TRUST_PROXY=
+      - CLIENT_IP_HEADER=
+      - RATE_LIMITS_ENABLED=true
+      - RATE_LIMIT_IP_PER_MINUTE=600
+      - INVITES_PER_USER=5
+      - TRANSLATE_URL=
+      - TRANSLATE_API_KEY=      - LIVEKIT_URL=ws://localhost:7880
+      - LIVEKIT_API_URL=
+      - LIVEKIT_API_KEY=devkey
+      - LIVEKIT_API_SECRET=devsecret-change-me-devsecret-change-me
+      - VOICE_CHAT_MAX_PARTICIPANTS=50  
+      - CELEBRATIONS_TEST_NOW=
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:${PORT:-3845}/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  postgres_data:
+
+networks:
+  ysocial_network:
+    driver: bridge
