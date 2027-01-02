@@ -34,9 +34,22 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	// Database
 	pool, err := database.Open(context.Background(), cfg)
 	if err != nil {
 		return fmt.Errorf("open database: %w", err)
+	}
+
+	database.TestMigrationsUnchanged()
+
+	err = database.CheckConnection(ctx, pool)
+	if err != nil {
+		return fmt.Errorf("check database connection: %w", err)
+	}
+
+	err = database.MigrateAll(ctx, pool)
+	if err != nil {
+		return fmt.Errorf("apply migrations: %w", err)
 	}
 
 	healthChecks := health.New(pool)

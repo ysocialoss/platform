@@ -28,7 +28,7 @@ services:
     networks:
       - ysocial_network
     environment:
-      - DATABASE_URL=postgresql://ysocial:ysocial@localhost:5432/ysocial
+      - DATABASE_URL=postgresql://ysocial:ysocial@postgres:5432/ysocial
       - PORT=3100
       - APP_ORIGIN=http://localhost:3000
       - APP_REDIRECT_URIS=ysocial://auth/callback
@@ -80,7 +80,7 @@ services:
       - LIVEKIT_API_URL=
       - LIVEKIT_API_KEY=devkey
       - LIVEKIT_API_SECRET=devsecret-change-me-devsecret-change-me
-      - VOICE_CHAT_MAX_PARTICIPANTS=50  
+      - VOICE_CHAT_MAX_PARTICIPANTS=50
       - CELEBRATIONS_TEST_NOW=
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:${PORT:-3845}/health || exit 1"]

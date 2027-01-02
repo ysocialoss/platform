@@ -26,3 +26,13 @@ func Open(ctx context.Context, cfg config.Config) (*pgxpool.Pool, error) {
 
 	return pgxpool.NewWithConfig(ctx, poolConfig)
 }
+
+func CheckConnection(ctx context.Context, pool *pgxpool.Pool) error {
+	if pool == nil {
+		return fmt.Errorf("pool is nil")
+	}
+	pingCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+
+	return pool.Ping(pingCtx)
+}
